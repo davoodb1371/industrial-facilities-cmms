@@ -17,6 +17,8 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+    public DbSet<PreventiveMaintenancePlan> PreventiveMaintenancePlans => Set<PreventiveMaintenancePlan>();
+    public DbSet<PreventiveMaintenanceOccurrence> PreventiveMaintenanceOccurrences => Set<PreventiveMaintenanceOccurrence>();
     public DbSet<WorkOrderStatusHistory> WorkOrderStatusHistories => Set<WorkOrderStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -238,6 +240,48 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.HasOne<Tenant>()
                 .WithMany()
                 .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<PreventiveMaintenancePlan>(entity =>
+        {
+            entity.ToTable("PreventiveMaintenancePlans", table =>
+            {
+                table.HasCheckConstraint("CK_PreventiveMaintenancePlans_Frequency", "\"Frequency\" IN ('Days', 'Weeks', 'Months', 'Years')");
+                table.HasCheckConstraint("CK_PreventiveMaintenancePlans_Interval", "\"IntervalValue\" BETWEEN 1 AND 365");
+                table.HasCheckConstraint("CK_PreventiveMaintenancePlans_AnchorDay", "\"AnchorDayOfMonth\" BETWEEN 1 AND 31");
+                table.HasCheckConstraint("CK_PreventiveMaintenancePlans_LeadTime", "\"LeadTimeDays\" BETWEEN 0 AND 365");
+            });
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(2000);
+            entity.Property(x => x.Frequency).HasConversion<string>().HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AnchorDayOfMonth).IsRequired();
+            entity.Property(x => x.AnchorIsMonthEnd).IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.NextDueOn, x.IsActive });
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PreventiveMaintenanceOccurrence>(entity =>
+        {
+            entity.ToTable("PreventiveMaintenanceOccurrences");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.PlanId, x.DueOn }).IsUnique();
+            entity.HasIndex(x => x.WorkOrderId).IsUnique();
+            entity.HasOne<PreventiveMaintenancePlan>().WithMany()
+                .HasForeignKey(x => new { x.PlanId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<WorkOrder>().WithMany()
+                .HasForeignKey(x => new { x.WorkOrderId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

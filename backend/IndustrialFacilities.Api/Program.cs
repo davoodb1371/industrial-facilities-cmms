@@ -2,7 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
-using IndustrialFacilities.Api.Features.WorkOrders;
+using IndustrialFacilities.Api.Features.WorkOrders;using IndustrialFacilities.Api.Features.PreventiveMaintenance;
+
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -130,6 +131,7 @@ app.MapGet("/api/v1/info", () =>
 
 app.MapAssetRegistryEndpoints();
 app.MapWorkOrderEndpoints();
+app.MapPreventiveMaintenanceEndpoints();
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
 {
