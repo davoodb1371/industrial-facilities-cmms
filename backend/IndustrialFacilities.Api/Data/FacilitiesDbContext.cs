@@ -16,6 +16,8 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+    public DbSet<WorkOrderStatusHistory> WorkOrderStatusHistories => Set<WorkOrderStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -166,7 +168,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.ToTable("TenantMembershipRoles", table =>
                 table.HasCheckConstraint(
                     "CK_TenantMembershipRoles_RoleCode",
-                    "\"RoleCode\" IN ('TenantAdmin', 'AssetManager', 'AssetViewer')"));
+                    "\"RoleCode\" IN ('TenantAdmin', 'AssetManager', 'AssetViewer', 'MaintenancePlanner', 'Technician')"));
             entity.HasKey(x => new { x.MembershipId, x.RoleCode });
             entity.Property(x => x.RoleCode).HasMaxLength(40).IsRequired();
             entity.HasIndex(x => x.RoleCode);
@@ -176,6 +178,54 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<WorkOrder>(entity =>
+        {
+            entity.ToTable("WorkOrders", table =>
+            {
+                table.HasCheckConstraint("CK_WorkOrders_Type", "\"WorkOrderType\" IN ('Corrective', 'Preventive', 'Inspection', 'Emergency')");
+                table.HasCheckConstraint("CK_WorkOrders_Priority", "\"Priority\" IN ('Low', 'Medium', 'High', 'Critical')");
+                table.HasCheckConstraint("CK_WorkOrders_Status", "\"Status\" IN ('Open', 'Assigned', 'InProgress', 'OnHold', 'Completed', 'Cancelled')");
+                table.HasCheckConstraint("CK_WorkOrders_ActualDuration", "\"ActualDurationMinutes\" IS NULL OR \"ActualDurationMinutes\" >= 0");
+            });
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId });
+            entity.Property(x => x.WorkOrderNumber).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(2000);
+            entity.Property(x => x.WorkPerformed).HasColumnType("text");
+            entity.Property(x => x.WorkOrderType).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Priority).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.WorkOrderNumber }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.SiteId, x.Status, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.AssignedToUserId, x.Status, x.DueAtUtc });
+            entity.HasOne<Site>()
+                .WithMany()
+                .HasForeignKey(x => new { x.SiteId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WorkOrderStatusHistory>(entity =>
+        {
+            entity.ToTable("WorkOrderStatusHistory");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Comment).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.TenantId, x.WorkOrderId, x.ChangedAtUtc });
+            entity.HasOne<WorkOrder>()
+                .WithMany()
+                .HasForeignKey(x => new { x.WorkOrderId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<AuditEvent>(entity =>
         {
             entity.ToTable("AuditEvents");

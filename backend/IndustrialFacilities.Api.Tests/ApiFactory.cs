@@ -108,6 +108,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         await db.Database.ExecuteSqlRawAsync(
             """
             TRUNCATE TABLE
+                "WorkOrderStatusHistory",
+                "WorkOrders",
                 "TenantMembershipRoles",
                 "TenantMemberships",
                 "AuditEvents",

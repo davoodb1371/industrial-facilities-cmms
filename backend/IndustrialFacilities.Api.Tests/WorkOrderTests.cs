@@ -1,0 +1,175 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Features.WorkOrders;
+using IndustrialFacilities.Api.Security;
+using Xunit;
+
+namespace IndustrialFacilities.Api.Tests;
+
+[Collection("Database integration tests")]
+public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
+{
+    private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
+    private readonly ApiFactory _factory;
+    private HttpClient _client = null!;
+
+    public WorkOrderTests(ApiFactory factory) => _factory = factory;
+
+    public async Task InitializeAsync()
+    {
+        await _factory.ResetDatabaseAsync();
+        _client = _factory.CreateAuthenticatedClient();
+    }
+
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Work_order_can_be_created_and_listed_within_tenant()
+    {
+        var created = await CreateOrderAsync();
+        Assert.Equal(WorkOrderStatus.Open, created.Status);
+        Assert.Equal(ApiFactory.TenantA, created.TenantId);
+
+        using var response = await _client.GetAsync("/api/v1/work-orders");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = await response.Content.ReadFromJsonAsync<List<WorkOrderResponse>>(JsonOptions);
+        Assert.NotNull(items);
+        Assert.Contains(items, item => item.Id == created.Id);
+    }
+
+    [Fact]
+    public async Task Work_order_is_not_visible_from_another_tenant()
+    {
+        var created = await CreateOrderAsync();
+        using var otherTenantClient = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var response = await otherTenantClient.GetAsync($"/api/v1/work-orders/{created.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Work_order_requires_active_same_tenant_membership_for_assignee()
+    {
+        var created = await CreateOrderAsync();
+        using var response = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/assign",
+            new { assignedToUserId = Guid.NewGuid(), expectedVersion = created.Version, comment = "Invalid assignee" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Work_order_lifecycle_requires_assignment_then_start_then_completion()
+    {
+        var created = await CreateOrderAsync();
+        using (var assign = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/assign",
+            new { assignedToUserId = ApiFactory.TestUser, expectedVersion = created.Version, comment = "Assigned for test" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+        }
+
+        await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.Technician);
+        using (var start = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/start",
+            new { expectedVersion = 2, comment = "Started for test" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        }
+
+        using var complete = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/complete",
+            new { expectedVersion = 3, workPerformed = "Inspection and repair completed", actualDurationMinutes = 75, comment = "Completed for test" });
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+        var result = await complete.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(WorkOrderStatus.Completed, result.Status);
+        Assert.Equal(75, result.ActualDurationMinutes);
+        Assert.Equal(4, result.Version);
+    }
+
+    [Fact]
+    public async Task Open_work_order_cannot_be_completed_without_starting()
+    {
+        var created = await CreateOrderAsync();
+        using var response = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/complete",
+            new { expectedVersion = created.Version, workPerformed = "Not allowed", actualDurationMinutes = 1, comment = "Invalid transition" });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Asset_viewer_cannot_create_work_orders()
+    {
+        await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.AssetViewer);
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/work-orders",
+            new
+            {
+                workOrderNumber = "WO-VIEWER-DENIED",
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                title = "Viewer cannot create",
+                description = (string?)null,
+                workOrderType = "corrective",
+                priority = "low",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            });
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Work_order_cannot_reference_an_asset_from_another_site_or_tenant()
+    {
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/work-orders",
+            new
+            {
+                workOrderNumber = "WO-CROSS-TENANT",
+                siteId = ApiFactory.SiteA,
+                assetId = Guid.NewGuid(),
+                title = "Invalid asset reference",
+                description = "A random asset must not be accepted",
+                workOrderType = "corrective",
+                priority = "high",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        return options;
+    }
+
+    private async Task<WorkOrderResponse> CreateOrderAsync()
+    {
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/work-orders",
+            new
+            {
+                workOrderNumber = "WO-" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant(),
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                title = "Inspect pump bearing",
+                description = "Check bearing noise and temperature",
+                workOrderType = "corrective",
+                priority = "high",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(result);
+        return result;
+    }
+}

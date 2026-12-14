@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -68,6 +69,30 @@ builder.Services.AddAuthorization(options =>
             .AddRequirements(new TenantMembershipRequirement(
                 TenantRoleCodes.TenantAdmin,
                 TenantRoleCodes.AssetManager)));
+
+    options.AddPolicy(AuthenticationPolicies.WorkOrderRead, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.AssetViewer,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.WorkOrderWrite, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner)));
+
+    options.AddPolicy(AuthenticationPolicies.WorkOrderExecute, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
 });
 
 var app = builder.Build();
@@ -104,6 +129,7 @@ app.MapGet("/api/v1/info", () =>
     .WithName("ProductInfo");
 
 app.MapAssetRegistryEndpoints();
+app.MapWorkOrderEndpoints();
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
 {
