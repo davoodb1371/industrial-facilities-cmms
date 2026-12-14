@@ -32,12 +32,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.AddAuthentication(options =>
             {
-                options.DefaultAuthenticateScheme = TestAuthenticationHandler.Scheme;
-                options.DefaultChallengeScheme = TestAuthenticationHandler.Scheme;
-                options.DefaultForbidScheme = TestAuthenticationHandler.Scheme;
+                options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
+                options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
+                options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
             })
             .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
-                TestAuthenticationHandler>(TestAuthenticationHandler.Scheme, _ => { });
+                TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
         });
     }
 

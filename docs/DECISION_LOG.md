@@ -123,3 +123,12 @@ This file is the durable record of decisions that affect product scope, architec
 - **Consequences:** Restore must be rerun and dependency audit must pass. Do not suppress NU1903 or disable NuGet Audit. Review transitive dependencies whenever the .NET runtime or auth packages are upgraded.
 - **Evidence:** https://github.com/advisories/GHSA-jhxf-6qff-p2jg and https://www.nuget.org/packages/Microsoft.Bcl.Cryptography
 - **Review:** After Product CI on the updated asset-registry branch.
+
+## D-013 — Align Entity Framework Core patch versions
+
+- **Date:** 2026-12-14
+- **Status:** Accepted; CI verification pending
+- **Context:** The first PostgreSQL integration-test build reported an assembly reference conflict between Microsoft.EntityFrameworkCore.Relational 10.0.15 and 10.0.16. The test authentication handler also exposed a compiler warning/error because its `Scheme` constant hid a base-class member.
+- **Decision:** Pin Microsoft.EntityFrameworkCore, Microsoft.EntityFrameworkCore.Relational, and Microsoft.EntityFrameworkCore.Design to 10.0.16 across API and test projects. Rename the test scheme constant to `SchemeName` and import ILoggerFactory explicitly.
+- **Consequences:** All EF Core assemblies use the same servicing patch; future package updates must be applied consistently and verified by integration CI.
+- **Review:** After Product CI confirms restore, build, migration, and PostgreSQL integration tests.
