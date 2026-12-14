@@ -26,4 +26,4 @@ app.MapGet("/api/v1/info", () =>
 
 app.Run();
 
-public partial class Program;
+public partial class Program { }
