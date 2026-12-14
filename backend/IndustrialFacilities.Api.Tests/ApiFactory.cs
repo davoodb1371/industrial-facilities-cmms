@@ -96,6 +96,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
         var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
 
+        // IFCMMS_TEST_DATABASE_SAFETY_GUARD
+        var databaseName = db.Database.GetDbConnection().Database;
+        if (!string.Equals(databaseName, "ifcmms_test", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Refusing to reset non-test database '{databaseName}'. Expected 'ifcmms_test'.");
+        }
+
+
         await migrator.ApplyAsync();
         await db.Database.ExecuteSqlRawAsync(
             """
