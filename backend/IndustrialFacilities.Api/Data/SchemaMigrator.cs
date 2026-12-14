@@ -46,7 +46,11 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
         }
 
         var sql = await ReadMigrationSqlAsync(cancellationToken);
-        await db.Database.ExecuteSqlRawAsync(sql, cancellationToken);
+        await using var migrationCommand = connection.CreateCommand();
+        migrationCommand.Transaction = transaction.GetDbTransaction();
+        migrationCommand.CommandText = sql;
+        await migrationCommand.ExecuteNonQueryAsync(cancellationToken);
+
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""INSERT INTO "__SchemaMigrations" ("MigrationId", "AppliedAtUtc") VALUES ({MigrationId}, {DateTimeOffset.UtcNow});""",
             cancellationToken);
