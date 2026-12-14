@@ -142,3 +142,22 @@ This file is the durable record of decisions that affect product scope, architec
 - **Evidence:** Product CI run 21 passed all five jobs; 12 API tests passed against PostgreSQL 18 with zero skipped. Run: https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49233158708
 - **Consequences:** Preserve PostgreSQL integration testing as a required CI gate for future schema and asset-registry changes.
 - **Review:** When authentication issuance and the Flutter UI integration are implemented.
+
+## D-015 — Tenant-scoped membership is the authorization source of truth
+
+- **Date:** 2026-12-14
+- **Status:** Accepted for the API authorization model
+- **Context:** A user can work for multiple factories/tenants and have different permissions in each. Role claims in a long-lived token can be stale after a role change or membership revocation.
+- **Decision:** Store one TenantMembership per TenantId/UserId pair and one or more TenantMembershipRole rows per membership. AssetRead/AssetWrite authorization queries the active membership and allowed roles in PostgreSQL on each request. Token role claims are not the authorization source of truth.
+- **Consequences:** Membership revocation and role changes take effect on the next API request. Identity provisioning must create memberships through a trusted workflow; client-supplied tenant/user/role fields are never trusted.
+- **Review:** After the OIDC issuer and tenant membership administration workflow are implemented.
+
+## D-016 — Standard OIDC authorization code with PKCE for mobile and desktop
+
+- **Date:** 2026-12-14
+- **Status:** Accepted architecture direction; proof of concept pending
+- **Context:** Android and Windows are public native clients. Secrets embedded in APK/desktop binaries cannot be treated as confidential, and a proprietary username/password endpoint would complicate security and interoperability.
+- **Decision:** Use ASP.NET Core Identity for account lifecycle and OpenIddict stable 7.10.1 for OAuth 2.0/OpenID Connect server capabilities. Native clients use Authorization Code with PKCE S256 through the external system browser. Public clients have no embedded client secret. Refresh tokens rotate and replay/reuse is detected.
+- **Consequences:** Implement exact redirect URI registration, state/nonce validation, audience/scope restrictions, short-lived access tokens, revocation, secure OS token storage, signing/encryption key rotation, and integration tests. Do not use ROPC/password grant or implicit flow.
+- **Evidence:** RFC 9700 and official OpenIddict ASP.NET Core/EF Core documentation; see `docs/IDENTITY_ACCESS_SPEC_FA.md`.
+- **Review:** Before enabling external sign-in or shipping a client that stores refresh tokens.

@@ -14,6 +14,8 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<FunctionalLocation> FunctionalLocations => Set<FunctionalLocation>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -143,6 +145,35 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .HasForeignKey(x => new { x.ParentAssetId, x.TenantId, x.SiteId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<TenantMembership>(entity =>
+        {
+            entity.ToTable("TenantMemberships");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.IsActive });
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TenantMembershipRole>(entity =>
+        {
+            entity.ToTable("TenantMembershipRoles", table =>
+                table.HasCheckConstraint(
+                    "CK_TenantMembershipRoles_RoleCode",
+                    "\"RoleCode\" IN ('TenantAdmin', 'AssetManager', 'AssetViewer')"));
+            entity.HasKey(x => new { x.MembershipId, x.RoleCode });
+            entity.Property(x => x.RoleCode).HasMaxLength(40).IsRequired();
+            entity.HasIndex(x => x.RoleCode);
+            entity.HasOne<TenantMembership>()
+                .WithMany()
+                .HasForeignKey(x => x.MembershipId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AuditEvent>(entity =>

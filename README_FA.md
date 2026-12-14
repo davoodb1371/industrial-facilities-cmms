@@ -56,6 +56,7 @@
 | [مدل مفهومی داده](docs/CONCEPTUAL_DATA_MODEL_FA.md) | موجودیت‌ها و روابط پایه |
 | [وضعیت فاز صفر و نمونه فنی](docs/PHASE_ZERO_STATUS_FA.md) | وضعیت واقعی، محدودیت‌ها و گام بعد |
 | [مشخصات بانک تجهیزات](docs/ASSET_REGISTRY_SPEC_FA.md) | API، شناسنامه و فیلدهای پویا |
+| [مشخصات هویت و دسترسی](docs/IDENTITY_ACCESS_SPEC_FA.md) | عضویت tenant، نقش‌ها و ورود امن |
 
 ## وضعیت فعلی
 

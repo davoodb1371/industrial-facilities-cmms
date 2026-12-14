@@ -1,5 +1,6 @@
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -16,6 +17,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public static readonly Guid SiteA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     public static readonly Guid SiteB = Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
     public static readonly Guid TestUser = Guid.Parse("99999999-9999-4999-8999-999999999999");
+    public static readonly Guid MembershipA = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
+    public static readonly Guid MembershipB = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000002");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -41,13 +44,50 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         });
     }
 
-    public HttpClient CreateAuthenticatedClient(Guid? tenantId = null, string role = "AssetManager")
+    public HttpClient CreateAuthenticatedClient(Guid? tenantId = null, Guid? userId = null)
     {
         var client = CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-Authenticated", "true");
         client.DefaultRequestHeaders.Add("X-Test-Tenant", (tenantId ?? TenantA).ToString());
-        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        client.DefaultRequestHeaders.Add("X-Test-User", (userId ?? TestUser).ToString());
         return client;
+    }
+
+    public async Task SetMembershipRolesAsync(Guid tenantId, params string[] roleCodes)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        var membership = await db.TenantMemberships.SingleAsync(
+            x => x.TenantId == tenantId && x.UserId == TestUser);
+
+        var existingRoles = await db.TenantMembershipRoles
+            .Where(x => x.MembershipId == membership.Id)
+            .ToListAsync();
+        db.TenantMembershipRoles.RemoveRange(existingRoles);
+
+        var now = DateTimeOffset.UtcNow;
+        db.TenantMembershipRoles.AddRange(roleCodes.Select(roleCode =>
+            new TenantMembershipRole
+            {
+                MembershipId = membership.Id,
+                RoleCode = roleCode,
+                AssignedAtUtc = now,
+                AssignedByUserId = TestUser
+            }));
+
+        await db.SaveChangesAsync();
+    }
+
+    public async Task SetMembershipActiveAsync(Guid tenantId, bool isActive)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        var membership = await db.TenantMemberships.SingleAsync(
+            x => x.TenantId == tenantId && x.UserId == TestUser);
+        membership.IsActive = isActive;
+        membership.RevokedAtUtc = isActive ? null : DateTimeOffset.UtcNow;
+        membership.Version++;
+        await db.SaveChangesAsync();
     }
 
     public async Task ResetDatabaseAsync()
@@ -60,6 +100,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         await db.Database.ExecuteSqlRawAsync(
             """
             TRUNCATE TABLE
+                "TenantMembershipRoles",
+                "TenantMemberships",
                 "AuditEvents",
                 "Assets",
                 "FunctionalLocations",
@@ -107,6 +149,40 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 TimeZoneId = "Asia/Tehran",
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
+            });
+
+        db.TenantMemberships.AddRange(
+            new TenantMembership
+            {
+                Id = MembershipA,
+                TenantId = TenantA,
+                UserId = TestUser,
+                IsActive = true,
+                CreatedAtUtc = now
+            },
+            new TenantMembership
+            {
+                Id = MembershipB,
+                TenantId = TenantB,
+                UserId = TestUser,
+                IsActive = true,
+                CreatedAtUtc = now
+            });
+
+        db.TenantMembershipRoles.AddRange(
+            new TenantMembershipRole
+            {
+                MembershipId = MembershipA,
+                RoleCode = TenantRoleCodes.AssetManager,
+                AssignedAtUtc = now,
+                AssignedByUserId = TestUser
+            },
+            new TenantMembershipRole
+            {
+                MembershipId = MembershipB,
+                RoleCode = TenantRoleCodes.AssetManager,
+                AssignedAtUtc = now,
+                AssignedByUserId = TestUser
             });
 
         await db.SaveChangesAsync();

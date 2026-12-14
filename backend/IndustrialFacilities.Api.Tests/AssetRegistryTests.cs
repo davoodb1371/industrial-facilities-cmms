@@ -6,6 +6,7 @@ using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Domain.Enums;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -309,9 +310,10 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
     [Fact]
     public async Task Asset_viewer_cannot_create_asset_family()
     {
-        using var viewer = _factory.CreateAuthenticatedClient(
+        await _factory.SetMembershipRolesAsync(
             ApiFactory.TenantA,
-            role: "AssetViewer");
+            TenantRoleCodes.AssetViewer);
+        using var viewer = _factory.CreateAuthenticatedClient(ApiFactory.TenantA);
 
         using var response = await viewer.PostAsJsonAsync(
             "/api/v1/asset-families",
@@ -322,6 +324,50 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+
+    [Fact]
+    public async Task Authenticated_user_without_tenant_membership_is_forbidden()
+    {
+        using var unassignedUser = _factory.CreateAuthenticatedClient(
+            ApiFactory.TenantA,
+            Guid.Parse("77777777-7777-4777-8777-777777777777"));
+
+        using var response = await unassignedUser.GetAsync("/api/v1/assets");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Revoked_tenant_membership_is_forbidden_on_the_next_request()
+    {
+        await _factory.SetMembershipActiveAsync(ApiFactory.TenantA, false);
+
+        using var response = await _client.GetAsync("/api/v1/assets");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Membership_roles_are_isolated_between_tenants()
+    {
+        await _factory.SetMembershipRolesAsync(
+            ApiFactory.TenantA,
+            TenantRoleCodes.AssetViewer);
+
+        using var tenantAClient = _factory.CreateAuthenticatedClient(ApiFactory.TenantA);
+        using var tenantBClient = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+
+        using var tenantAWrite = await tenantAClient.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "PUMP", name = "پمپ" });
+        using var tenantBWrite = await tenantBClient.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "PUMP", name = "پمپ" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, tenantAWrite.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, tenantBWrite.StatusCode);
     }
 
     [Fact]

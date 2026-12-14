@@ -50,9 +50,7 @@ The artifacts are engineering prototypes, not production releases. Authenticatio
 - [Print form standard](docs/PRINT_FORM_STANDARD_FA.md)
 - [Management reporting specification](docs/REPORTING_SPEC_FA.md)
 - [Conceptual data model](docs/CONCEPTUAL_DATA_MODEL_FA.md)
-- [Print form standard](docs/PRINT_FORM_STANDARD_FA.md)
-- [Management reporting specification](docs/REPORTING_SPEC_FA.md)
-- [Conceptual data model](docs/CONCEPTUAL_DATA_MODEL_FA.md)
+- [Identity and tenant access specification](docs/IDENTITY_ACCESS_SPEC_FA.md)
 
 ## Repository and licensing
 

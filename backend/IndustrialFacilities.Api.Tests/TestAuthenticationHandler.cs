@@ -1,8 +1,9 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace IndustrialFacilities.Api.Tests;
 
@@ -30,15 +31,17 @@ public sealed class TestAuthenticationHandler : AuthenticationHandler<Authentica
             ? tenantHeader.ToString()
             : ApiFactory.TenantA.ToString();
 
-        var role = Request.Headers.TryGetValue("X-Test-Role", out var roleHeader)
-            ? roleHeader.ToString()
-            : "AssetManager";
+        var userId = Request.Headers.TryGetValue("X-Test-User", out var userHeader) &&
+                     Guid.TryParse(userHeader.ToString(), out var parsedUserId)
+            ? parsedUserId
+            : ApiFactory.TestUser;
 
         var claims = new[]
         {
-            new Claim("sub", ApiFactory.TestUser.ToString()),
+            new Claim("sub", userId.ToString()),
             new Claim("tenant_id", tenantId),
-            new Claim("role", role)
+            // Deliberately over-privileged legacy claim: API authorization must ignore it.
+            new Claim("role", TenantRoleCodes.TenantAdmin)
         };
 
         var identity = new ClaimsIdentity(claims, SchemeName, "sub", "role");

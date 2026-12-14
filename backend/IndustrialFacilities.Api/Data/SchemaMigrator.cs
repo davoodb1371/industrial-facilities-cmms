@@ -6,7 +6,15 @@ namespace IndustrialFacilities.Api.Data;
 
 public sealed class SchemaMigrator(FacilitiesDbContext db)
 {
-    private const string MigrationId = "001_InitialAssetRegistry";
+    private static readonly MigrationDefinition[] Migrations =
+    [
+        new(
+            "001_InitialAssetRegistry",
+            "IndustrialFacilities.Api.Data.Sql.001_InitialAssetRegistry.sql"),
+        new(
+            "002_TenantMembershipAccess",
+            "IndustrialFacilities.Api.Data.Sql.002_TenantMembershipAccess.sql")
+    ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
     {
@@ -23,49 +31,53 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             cancellationToken);
 
         var connection = db.Database.GetDbConnection();
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = """
-            SELECT EXISTS (
-                SELECT 1 FROM "__SchemaMigrations" WHERE "MigrationId" = @migrationId
-            );
-            """;
 
-        var migrationParameter = command.CreateParameter();
-        migrationParameter.ParameterName = "migrationId";
-        migrationParameter.Value = MigrationId;
-        command.Parameters.Add(migrationParameter);
-
-        var alreadyApplied = (bool)(await command.ExecuteScalarAsync(cancellationToken)
-            ?? throw new InvalidOperationException("Could not read schema migration history."));
-
-        if (alreadyApplied)
+        foreach (var migration in Migrations)
         {
-            await transaction.CommitAsync(cancellationToken);
-            return;
+            await using var checkCommand = connection.CreateCommand();
+            checkCommand.Transaction = transaction.GetDbTransaction();
+            checkCommand.CommandText = """
+                SELECT EXISTS (
+                    SELECT 1 FROM "__SchemaMigrations" WHERE "MigrationId" = @migrationId
+                );
+                """;
+
+            var migrationParameter = checkCommand.CreateParameter();
+            migrationParameter.ParameterName = "migrationId";
+            migrationParameter.Value = migration.Id;
+            checkCommand.Parameters.Add(migrationParameter);
+
+            var alreadyApplied = (bool)(await checkCommand.ExecuteScalarAsync(cancellationToken)
+                ?? throw new InvalidOperationException("Could not read schema migration history."));
+
+            if (alreadyApplied)
+            {
+                continue;
+            }
+
+            var sql = await ReadMigrationSqlAsync(migration.ResourceName, cancellationToken);
+            await using var migrationCommand = connection.CreateCommand();
+            migrationCommand.Transaction = transaction.GetDbTransaction();
+            migrationCommand.CommandText = sql;
+            await migrationCommand.ExecuteNonQueryAsync(cancellationToken);
+
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""INSERT INTO "__SchemaMigrations" ("MigrationId", "AppliedAtUtc") VALUES ({migration.Id}, {DateTimeOffset.UtcNow});""",
+                cancellationToken);
         }
-
-        var sql = await ReadMigrationSqlAsync(cancellationToken);
-        await using var migrationCommand = connection.CreateCommand();
-        migrationCommand.Transaction = transaction.GetDbTransaction();
-        migrationCommand.CommandText = sql;
-        await migrationCommand.ExecuteNonQueryAsync(cancellationToken);
-
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""INSERT INTO "__SchemaMigrations" ("MigrationId", "AppliedAtUtc") VALUES ({MigrationId}, {DateTimeOffset.UtcNow});""",
-            cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static async Task<string> ReadMigrationSqlAsync(CancellationToken cancellationToken)
+    private static async Task<string> ReadMigrationSqlAsync(
+        string resourceName,
+        CancellationToken cancellationToken)
     {
-        const string resourceName =
-            "IndustrialFacilities.Api.Data.Sql.001_InitialAssetRegistry.sql";
-
         await using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Embedded migration resource '{resourceName}' was not found.");
         using var reader = new StreamReader(stream);
         return await reader.ReadToEndAsync(cancellationToken);
     }
+
+    private sealed record MigrationDefinition(string Id, string ResourceName);
 }

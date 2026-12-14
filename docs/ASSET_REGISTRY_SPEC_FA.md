@@ -215,3 +215,7 @@ Queryهای اولیه فهرست:
 ## وضعیت اعتبارسنجی
 
 این برش در Product CI شماره ۲۱ روی commit `eb287f8f6a522a769e6b7548884d4a63d2ef783b` با موفقیت build و تست شده است. هر ۱۲ تست API روی PostgreSQL 18 موفق شدند. این تأیید خودکار، جایگزین اتصال به IdP واقعی، تست میدانی و بازبینی امنیت production نیست.
+
+## ۱۱. منبع نهایی نقش‌ها
+
+در شاخه `feature/tenant-membership-access`، نقش مجاز از جدول TenantMembershipRoles متصل به عضویت فعال کاربر در tenant انتخاب‌شده خوانده می‌شود. API به role claim توکن برای اعطای AssetRead یا AssetWrite اعتماد نمی‌کند. بنابراین نقش Viewer حتی در صورت وجود claim نقش بالاتر در توکن نمی‌تواند عملیات write انجام دهد. جزئیات مدل در `docs/IDENTITY_ACCESS_SPEC_FA.md` ثبت شده است.

@@ -101,3 +101,9 @@ Artifactهای همین commit:
 7. سپس موتور Job Plan و برنامه‌ریزی تقویمی/کارکردی.
 
 **قاعده:** هیچ مرحله‌ای با ظاهر صفحه یا موفقیت build به‌تنهایی تکمیل‌شده محسوب نمی‌شود؛ API، داده، مجوز، خطا، تاریخچه و تست باید همراه آن کامل باشند.
+
+## ۸. مرحله بعدی — هویت و دسترسی چندمستاجری
+
+در شاخه `feature/tenant-membership-access`، مدل TenantMembership/TenantMembershipRole و migration شماره ۰۰۲ افزوده شده است. Authorization API اکنون نقش واقعی عضویت را از PostgreSQL می‌خواند، نه از role claim توکن. آزمون‌های عدم عضویت، لغو عضویت، نقش Viewer و تفاوت نقش یک کاربر بین دو tenant اضافه شده‌اند.
+
+صدور توکن OIDC و مدیریت حساب کاربری هنوز در این شاخه پیاده‌سازی نشده است. جهت فنی مصوب: ASP.NET Core Identity + OpenIddict stable 7.10.1، Authorization Code + PKCE S256، مرورگر خارجی و refresh-token rotation. این مرحله پیش از اتصال عملی UI به API تکمیل می‌شود.

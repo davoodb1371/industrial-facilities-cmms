@@ -1,10 +1,10 @@
-using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -14,6 +14,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
+builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=127.0.0.1;Port=5432;Database=ifcmms_dev;Username=ifcmms;Password=local_dev_only";
@@ -57,17 +58,16 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthenticationPolicies.AssetRead, policy =>
         policy.RequireAuthenticatedUser()
-            .RequireRole("TenantAdmin", "AssetManager", "AssetViewer")
-            .RequireAssertion(context =>
-                Guid.TryParse(context.User.FindFirstValue("tenant_id"), out _) &&
-                Guid.TryParse(context.User.FindFirstValue("sub"), out _)));
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.AssetViewer)));
 
     options.AddPolicy(AuthenticationPolicies.AssetWrite, policy =>
         policy.RequireAuthenticatedUser()
-            .RequireRole("TenantAdmin", "AssetManager")
-            .RequireAssertion(context =>
-                Guid.TryParse(context.User.FindFirstValue("tenant_id"), out _) &&
-                Guid.TryParse(context.User.FindFirstValue("sub"), out _)));
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager)));
 });
 
 var app = builder.Build();
@@ -81,7 +81,7 @@ app.MapGet("/health/live", () =>
     {
         status = "ok",
         service = "industrial-facilities-cmms-api",
-        apiVersion = "0.2.0"
+        apiVersion = "0.3.0"
     }))
     .WithName("Liveness");
 
@@ -98,8 +98,8 @@ app.MapGet("/api/v1/info", () =>
     Results.Ok(new
     {
         product = "Industrial Facilities CMMS",
-        apiVersion = "0.2.0",
-        status = "asset-registry-foundation"
+        apiVersion = "0.3.0",
+        status = "tenant-membership-authorization"
     }))
     .WithName("ProductInfo");
 
