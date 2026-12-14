@@ -45,6 +45,9 @@ No production application, signed installer, Android APK, Windows executable, ce
 - [Test strategy](docs/TEST_STRATEGY_FA.md)
 - [Research register](docs/RESEARCH_REGISTER_FA.md)
 - [Decision log](docs/DECISION_LOG.md)
+- [Print form standard](docs/PRINT_FORM_STANDARD_FA.md)
+- [Management reporting specification](docs/REPORTING_SPEC_FA.md)
+- [Conceptual data model](docs/CONCEPTUAL_DATA_MODEL_FA.md)
 
 ## Repository and licensing
 
