@@ -176,3 +176,11 @@ API نباید tenant را از body یا query معمولی برای تعیین
 در تست‌های یکپارچه، test token عمداً claim نقش `TenantAdmin` دارد؛ اما نقش واقعی عضویت از جداول TenantMembershipRoles خوانده می‌شود. در نتیجه عضویت `AssetViewer` نمی‌تواند write انجام دهد. این تست از اعتماد تصادفی به role claim جلوگیری می‌کند.
 
 این مرحله هنوز حساب کاربری، ورود، بازیابی رمز، صدور access/refresh token یا OIDC endpoint را پیاده‌سازی نمی‌کند. UserId در این برش subject شناسه‌شده توسط issuer مورد اعتماد است و صدور/مدیریت کاربر به مرحله OpenIddict + ASP.NET Core Identity موکول شده است.
+
+## ۱۳. نتیجه اعتبارسنجی اولیه عضویت و مجوز
+
+در Product CI شماره ۲۷ روی commit `bf643dc4164d4bb7f80e254fc92de9cabcc28ad5`، migration شماره ۰۰۲ و Authorization Handler با PostgreSQL 18 اجرا شدند. هر ۱۵ تست API موفق شدند؛ صفر شکست و صفر skipped. تست‌ها شامل کاربر فاقد عضویت، لغو عضویت، تفاوت نقش یک کاربر بین دو tenant و رد عملیات write برای عضویت Viewer با وجود role claim بالاتر در test token هستند.
+
+اجرای CI: https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49237337690
+
+این نتیجه فقط پایه عضویت و authorization را اعتبارسنجی می‌کند. صدور توکن OIDC، مدیریت کاربران، دعوت‌نامه، reset password، MFA و اتصال مرورگر خارجی هنوز در مرحله بعد هستند.

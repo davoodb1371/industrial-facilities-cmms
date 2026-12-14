@@ -161,3 +161,13 @@ This file is the durable record of decisions that affect product scope, architec
 - **Consequences:** Implement exact redirect URI registration, state/nonce validation, audience/scope restrictions, short-lived access tokens, revocation, secure OS token storage, signing/encryption key rotation, and integration tests. Do not use ROPC/password grant or implicit flow.
 - **Evidence:** RFC 9700 and official OpenIddict ASP.NET Core/EF Core documentation; see `docs/IDENTITY_ACCESS_SPEC_FA.md`.
 - **Review:** Before enabling external sign-in or shipping a client that stores refresh tokens.
+
+## D-017 — Validate tenant membership authorization against PostgreSQL
+
+- **Date:** 2026-12-14
+- **Status:** Accepted for the membership authorization foundation
+- **Context:** The tenant-scoped authorization handler must not rely on role claims that can become stale or be over-privileged.
+- **Decision:** Add PostgreSQL integration tests for an authenticated user without membership, revoked membership, different per-tenant roles, and a test token carrying `TenantAdmin` while database membership is only `AssetViewer`. The write operation must be rejected based on the database membership.
+- **Evidence:** Product CI run 27 passed all five jobs; 15 API integration tests passed against PostgreSQL 18 with zero failed/skipped. https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49237337690
+- **Consequences:** Database-backed membership authorization remains mandatory for tenant-scoped API policies. OIDC account/token issuance is a separate follow-up.
+- **Review:** After OpenIddict OIDC endpoints and membership administration workflow are implemented.
