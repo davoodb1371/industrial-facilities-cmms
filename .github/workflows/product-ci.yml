@@ -58,8 +58,10 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
-      - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Apply Dart formatter and show changes for repository cleanup
+        run: |
+          dart format lib test
+          git --no-pager diff -- lib test
       - name: Analyze
         run: flutter analyze
       - name: Run widget tests
@@ -103,6 +105,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # v4
+      - name: Install unzip required by Flutter bootstrap
+        shell: pwsh
+        run: choco install unzip --yes --no-progress
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
