@@ -14,7 +14,7 @@ class AppHomePage extends StatelessWidget {
           actions: const [
             Padding(
               padding: EdgeInsetsDirectional.only(end: 16),
-              child: Icon(Icons.factory_outlined),
+              child: Icon(Icons.settings_outlined),
             ),
           ],
         ),
