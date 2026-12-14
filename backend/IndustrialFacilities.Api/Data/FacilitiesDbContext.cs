@@ -1,0 +1,163 @@
+using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace IndustrialFacilities.Api.Data;
+
+public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> options)
+    : DbContext(options)
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<AssetFamily> AssetFamilies => Set<AssetFamily>();
+    public DbSet<AssetType> AssetTypes => Set<AssetType>();
+    public DbSet<FunctionalLocation> FunctionalLocations => Set<FunctionalLocation>();
+    public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Tenant>(entity =>
+        {
+            entity.ToTable("Tenants");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<Site>(entity =>
+        {
+            entity.ToTable("Sites");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.TimeZoneId).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetFamily>(entity =>
+        {
+            entity.ToTable("AssetFamilies");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetType>(entity =>
+        {
+            entity.ToTable("AssetTypes");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.SpecificationSchemaJson)
+                .HasColumnType("jsonb")
+                .IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetFamilyId, x.Code }).IsUnique();
+            entity.HasOne<AssetFamily>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetFamilyId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FunctionalLocation>(entity =>
+        {
+            entity.ToTable("FunctionalLocations");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId, x.SiteId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.SiteId, x.Code }).IsUnique();
+            entity.HasOne<Site>()
+                .WithMany()
+                .HasForeignKey(x => new { x.SiteId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FunctionalLocation>()
+                .WithMany()
+                .HasForeignKey(x => new { x.ParentLocationId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Asset>(entity =>
+        {
+            entity.ToTable("Assets");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId, x.SiteId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.TagNumber).HasMaxLength(80);
+            entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(2000);
+            entity.Property(x => x.Manufacturer).HasMaxLength(160);
+            entity.Property(x => x.Model).HasMaxLength(160);
+            entity.Property(x => x.SerialNumber).HasMaxLength(120);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Criticality).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.SpecificationsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            entity.HasIndex(x => new { x.SiteId, x.TagNumber })
+                .IsUnique()
+                .HasFilter("\"TagNumber\" IS NOT NULL");
+            entity.HasOne<Site>()
+                .WithMany()
+                .HasForeignKey(x => new { x.SiteId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AssetType>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetTypeId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FunctionalLocation>()
+                .WithMany()
+                .HasForeignKey(x => new { x.FunctionalLocationId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.ParentAssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AuditEvent>(entity =>
+        {
+            entity.ToTable("AuditEvents");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.EntityType).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Action).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.CorrelationId).HasMaxLength(100);
+            entity.Property(x => x.DetailsJson).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.EntityType, x.EntityId, x.OccurredAtUtc });
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

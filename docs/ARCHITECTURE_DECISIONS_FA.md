@@ -27,6 +27,14 @@
 | ذخیره فایل | abstraction مستقل؛ فایل محلی در On-prem و object storage سازگار با S3 در Hosted | عکس، نقشه، PDF و مدارک فنی | دسترسی مجاز، checksum، retention و backup |
 | CI/CD | GitHub Actions | تست تکرارپذیر و artifact قابل ردیابی | عدم افشای secrets؛ pin کردن Actionها و مدیریت امضای انتشار |
 
+### نسخه بسته‌های دیتابیس در شروع ماژول دارایی
+
+برای API مبتنی بر .NET 10، EF Core 10.0.16 و Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4 انتخاب شده‌اند. Provider نسخه 10.0.4 با EF Core 10 سازگار است و حداقل EF Core 10.0.15 را درخواست می‌کند. نسخه 10.0.16 این شرط را برآورده می‌کند. این نسخه‌ها در فایل csproj pin می‌شوند و تغییر آن‌ها باید با CI و بررسی سازگاری انجام شود.
+
+منابع نسخه‌ها:
+- https://www.nuget.org/packages/Microsoft.EntityFrameworkCore/10.0.16
+- https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.4
+
 ## ۳. چرا Flutter برای دو کلاینت؟
 
 طبق صفحه رسمی پلتفرم‌های Flutter در زمان بررسی، Flutter 3.50 از Android و Windows 10/11 پشتیبانی می‌کند. این موضوع آن را گزینه مناسب برای Proof of Concept می‌کند؛ اما به معنی تأیید خودکار همه pluginهای مورد نیاز نیست.

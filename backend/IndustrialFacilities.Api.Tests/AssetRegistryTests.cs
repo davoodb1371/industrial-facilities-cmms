@@ -1,0 +1,433 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using IndustrialFacilities.Api.Data;
+using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Features.Assets;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace IndustrialFacilities.Api.Tests;
+
+public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifetime
+{
+    private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
+    private readonly ApiFactory _factory;
+    private HttpClient _client = null!;
+
+    public AssetRegistryTests(ApiFactory factory)
+    {
+        _factory = factory;
+    }
+
+    public async Task InitializeAsync()
+    {
+        await _factory.ResetDatabaseAsync();
+        _client = _factory.CreateAuthenticatedClient();
+    }
+
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Unauthenticated_user_cannot_read_assets()
+    {
+        using var unauthenticated = _factory.CreateClient();
+        using var response = await unauthenticated.GetAsync("/api/v1/assets");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Asset_family_creation_is_tenant_scoped_and_audited()
+    {
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new
+            {
+                code = "PUMP",
+                name = "پمپ",
+                description = "خانواده تجهیزات پمپاژ"
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await ReadJsonAsync<AssetFamilyResponse>(response);
+        Assert.Equal("PUMP", created.Code);
+        Assert.Equal("پمپ", created.Name);
+
+        using var duplicateResponse = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new
+            {
+                code = "pump",
+                name = "پمپ تکراری"
+            });
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+
+
+        using var otherTenant = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var otherResponse = await otherTenant.GetAsync("/api/v1/asset-families");
+        var otherFamilies = await ReadJsonAsync<List<AssetFamilyResponse>>(otherResponse);
+        Assert.Empty(otherFamilies);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        var audit = await db.AuditEvents.SingleAsync(
+            x => x.TenantId == ApiFactory.TenantA &&
+                 x.EntityType == "AssetFamily" &&
+                 x.EntityId == created.Id);
+
+        Assert.Equal(ApiFactory.TestUser, audit.ActorUserId);
+        Assert.Equal("Created", audit.Action);
+    }
+
+    [Fact]
+    public async Task Dynamic_equipment_schema_accepts_valid_asset_specifications()
+    {
+        var assetTypeId = await CreatePumpTypeAsync();
+
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-101",
+                tagNumber = "P-101",
+                name = "پمپ آب خنک‌کن",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                manufacturer = "نمونه سازنده",
+                model = "CP-100",
+                status = "inService",
+                criticality = "high",
+                specifications = new
+                {
+                    powerKw = 15.5m,
+                    flowM3H = 42.0m
+                }
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var asset = await ReadJsonAsync<AssetResponse>(response);
+
+        Assert.Equal("P-101", asset.Code);
+        Assert.Equal(ApiFactory.SiteA, asset.SiteId);
+        Assert.Equal(AssetStatus.InService, asset.Status);
+        Assert.Equal(15.5m, asset.Specifications.GetProperty("powerKw").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Required_dynamic_specification_cannot_be_omitted()
+    {
+        var assetTypeId = await CreatePumpTypeAsync();
+
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-102",
+                name = "پمپ بدون اطلاعات کامل",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                specifications = new
+                {
+                    flowM3H = 30.0m
+                }
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        Assert.False(await db.Assets.AnyAsync(x => x.TenantId == ApiFactory.TenantA && x.Code == "P-102"));
+    }
+
+    [Fact]
+    public async Task Asset_cannot_reference_another_tenants_equipment_type()
+    {
+        using var tenantB = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var familyResponse = await tenantB.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "PUMP", name = "پمپ" });
+        var family = await ReadJsonAsync<AssetFamilyResponse>(familyResponse);
+
+        using var typeResponse = await tenantB.PostAsJsonAsync(
+            $"/api/v1/asset-families/{family.Id}/types",
+            new
+            {
+                code = "CENTRIFUGAL",
+                name = "پمپ سانتریفیوژ",
+                specificationSchema = new { fields = Array.Empty<object>() }
+            });
+        var assetType = await ReadJsonAsync<AssetTypeResponse>(typeResponse);
+
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-999",
+                name = "تجهیز غیرمجاز",
+                siteId = ApiFactory.SiteA,
+                assetTypeId = assetType.Id,
+                specifications = new { }
+            });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Asset_update_uses_optimistic_concurrency_version()
+    {
+        var assetTypeId = await CreatePumpTypeAsync();
+        using var createResponse = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-103",
+                name = "پمپ اولیه",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                specifications = new { powerKw = 5.0m }
+            });
+        var created = await ReadJsonAsync<AssetResponse>(createResponse);
+
+        var updateBody = new
+        {
+            expectedVersion = 1,
+            name = "پمپ اصلاح‌شده",
+            functionalLocationId = (Guid?)null,
+            tagNumber = "P-103",
+            description = "به‌روزرسانی‌شده",
+            manufacturer = "سازنده",
+            model = "M-1",
+            serialNumber = "SN-103",
+            status = "standby",
+            criticality = "medium",
+            specifications = new { powerKw = 7.5m }
+        };
+
+        using var updateResponse = await _client.PutAsJsonAsync(
+            $"/api/v1/assets/{created.Id}",
+            updateBody);
+
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        var updated = await ReadJsonAsync<AssetResponse>(updateResponse);
+        Assert.Equal(2, updated.Version);
+        Assert.Equal("پمپ اصلاح‌شده", updated.Name);
+
+        using var staleResponse = await _client.PutAsJsonAsync(
+            $"/api/v1/assets/{created.Id}",
+            updateBody);
+
+        Assert.Equal(HttpStatusCode.Conflict, staleResponse.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        var updateAudit = await db.AuditEvents.SingleAsync(
+            x => x.TenantId == ApiFactory.TenantA &&
+                 x.EntityType == "Asset" &&
+                 x.EntityId == created.Id &&
+                 x.Action == "Updated");
+        using var auditDocument = JsonDocument.Parse(updateAudit.DetailsJson);
+        Assert.Equal(1, auditDocument.RootElement.GetProperty("previousVersion").GetInt32());
+        Assert.Equal(2, auditDocument.RootElement.GetProperty("newVersion").GetInt32());
+
+    }
+
+
+    [Fact]
+    public async Task Site_and_functional_location_hierarchy_is_created_and_tenant_scoped()
+    {
+        using var siteResponse = await _client.PostAsJsonAsync(
+            "/api/v1/sites",
+            new
+            {
+                code = "PLANT-C",
+                name = "کارخانه آزمایشی",
+                description = "سایت تست بانک تجهیزات",
+                timeZoneId = "Asia/Tehran"
+            });
+
+        Assert.Equal(HttpStatusCode.Created, siteResponse.StatusCode);
+        var site = await ReadJsonAsync<SiteResponse>(siteResponse);
+        Assert.Equal("PLANT-C", site.Code);
+        Assert.Equal("Asia/Tehran", site.TimeZoneId);
+
+        using var parentResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/sites/{site.Id}/locations",
+            new
+            {
+                code = "UTIL",
+                name = "تأسیسات عمومی",
+                description = "مکان سطح اول",
+                parentLocationId = (Guid?)null
+            });
+
+        Assert.Equal(HttpStatusCode.Created, parentResponse.StatusCode);
+        var parent = await ReadJsonAsync<FunctionalLocationResponse>(parentResponse);
+
+        using var childResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/sites/{site.Id}/locations",
+            new
+            {
+                code = "BOILER",
+                name = "موتورخانه دیگ",
+                description = "مکان فرزند",
+                parentLocationId = parent.Id
+            });
+
+        Assert.Equal(HttpStatusCode.Created, childResponse.StatusCode);
+        var child = await ReadJsonAsync<FunctionalLocationResponse>(childResponse);
+        Assert.Equal(parent.Id, child.ParentLocationId);
+
+        using var listResponse = await _client.GetAsync($"/api/v1/sites/{site.Id}/locations");
+        var locations = await ReadJsonAsync<List<FunctionalLocationResponse>>(listResponse);
+
+        Assert.Equal(2, locations.Count);
+        Assert.Contains(locations, x => x.Id == parent.Id);
+        Assert.Contains(locations, x => x.Id == child.Id && x.ParentLocationId == parent.Id);
+
+        using var otherTenant = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var otherTenantSitesResponse = await otherTenant.GetAsync("/api/v1/sites");
+        var otherTenantSites = await ReadJsonAsync<List<SiteResponse>>(otherTenantSitesResponse);
+        Assert.DoesNotContain(otherTenantSites, x => x.Id == site.Id);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        var siteAudit = await db.AuditEvents.SingleAsync(
+            x => x.TenantId == ApiFactory.TenantA &&
+                 x.EntityType == "Site" &&
+                 x.EntityId == site.Id);
+        Assert.Equal("Created", siteAudit.Action);
+    }
+
+    [Fact]
+    public async Task Asset_viewer_cannot_create_asset_family()
+    {
+        using var viewer = _factory.CreateAuthenticatedClient(
+            ApiFactory.TenantA,
+            role: "AssetViewer");
+
+        using var response = await viewer.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new
+            {
+                code = "PUMP",
+                name = "پمپ"
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Dynamic_specification_rejects_values_with_wrong_data_type()
+    {
+        var assetTypeId = await CreatePumpTypeAsync();
+
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-104",
+                name = "پمپ با توان نامعتبر",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                specifications = new
+                {
+                    powerKw = "15.5 kW"
+                }
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        Assert.False(await db.Assets.AnyAsync(
+            x => x.TenantId == ApiFactory.TenantA && x.Code == "P-104"));
+    }
+
+    [Fact]
+    public async Task Dynamic_specification_rejects_undefined_fields()
+    {
+        var assetTypeId = await CreatePumpTypeAsync();
+
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-105",
+                name = "پمپ با فیلد تعریف‌نشده",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                specifications = new
+                {
+                    powerKw = 15.5m,
+                    voltageV = 400
+                }
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private async Task<Guid> CreatePumpTypeAsync()
+    {
+        using var familyResponse = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "PUMP", name = "پمپ" });
+
+        Assert.Equal(HttpStatusCode.Created, familyResponse.StatusCode);
+        var family = await ReadJsonAsync<AssetFamilyResponse>(familyResponse);
+
+        using var typeResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/asset-families/{family.Id}/types",
+            new
+            {
+                code = "CENTRIFUGAL",
+                name = "پمپ سانتریفیوژ",
+                specificationSchema = new
+                {
+                    fields = new object[]
+                    {
+                        new
+                        {
+                            code = "powerKw",
+                            label = "توان",
+                            dataType = "decimal",
+                            unit = "kW",
+                            required = true
+                        },
+                        new
+                        {
+                            code = "flowM3H",
+                            label = "دبی",
+                            dataType = "decimal",
+                            unit = "m3/h",
+                            required = false
+                        }
+                    }
+                }
+            });
+
+        Assert.Equal(HttpStatusCode.Created, typeResponse.StatusCode);
+        var type = await ReadJsonAsync<AssetTypeResponse>(typeResponse);
+        return type.Id;
+    }
+
+    private static async Task<T> ReadJsonAsync<T>(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<T>(JsonOptions))!;
+    }
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        return options;
+    }
+}

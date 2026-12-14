@@ -80,3 +80,12 @@
 | تاریخ | بازبین | تغییر |
 |---|---|---|
 | ۱۴ دسامبر ۲۰۲۶ | تیم پروژه | ایجاد دفتر منابع اولیه و ثبت لینک‌های رسمی |
+
+## ۹. بازبینی امنیت وابستگی‌های .NET — ۱۴ دسامبر ۲۰۲۶
+
+در اولین CI شاخه `feature/asset-registry-core`، NuGet Audit هشدار High با شناسه GHSA-jhxf-6qff-p2jg / CVE-2026-128145 را برای وابستگی transitive `Microsoft.Bcl.Cryptography 10.0.2` تشخیص داد. این هشدار به‌صورت خطای restore عمل کرد، چون پروژه هشدارها را به خطا تبدیل می‌کند.
+
+طبق advisory رسمی GitHub، نسخه‌های Microsoft.Bcl.Cryptography از 10.0.0 تا 10.0.15 آسیب‌پذیر و نسخه 10.0.16 اصلاح‌شده است. برای جلوگیری از انتخاب نسخه transitive قدیمی، نسخه 10.0.16 به‌صورت مستقیم در پروژه API pin شده است. CI باید مجدداً restore و audit را اجرا کند؛ تا آن زمان اصلاح صرفاً ثبت شده و تأییدشده محسوب نمی‌شود.
+
+- Advisory: https://github.com/advisories/GHSA-jhxf-6qff-p2jg
+- NuGet package/version history: https://www.nuget.org/packages/Microsoft.Bcl.Cryptography

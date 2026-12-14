@@ -2,7 +2,7 @@ name: Product CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -27,6 +27,22 @@ jobs:
   api:
     name: Build and test .NET API
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: ifcmms_test
+          POSTGRES_USER: ifcmms
+          POSTGRES_PASSWORD: ifcmms_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ifcmms -d ifcmms_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=ifcmms_test;Username=ifcmms;Password=ifcmms_test_password
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # v4
