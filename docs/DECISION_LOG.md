@@ -1,0 +1,105 @@
+# Project Decision Log — IF-CMMS
+
+This file is the durable record of decisions that affect product scope, architecture, safety, standards, data, or release policy. New decisions must be appended; do not silently rewrite history.
+
+## Decision record format
+
+- ID
+- Date
+- Status: Proposed / Accepted / Superseded / Rejected
+- Context
+- Decision
+- Consequences and risks
+- Evidence and review date
+
+---
+
+## D-001 — Project independence
+
+- **Date:** 2026-12-14
+- **Status:** Accepted
+- **Context:** The product discussed in this project is not the existing DABERIA application.
+- **Decision:** Create and maintain a completely independent repository named `davoodb1371/industrial-facilities-cmms`. No source code, backend, database schema, branding, or configuration is imported from DABERIA or `DABERIA-Mobile-Connect`.
+- **Consequences:** Separate repository, roadmap, architecture, release identity, tests, and product documentation.
+- **Review:** Only revisit if the product owner explicitly requests a documented integration.
+
+## D-002 — Public repository without an automatic open-source grant
+
+- **Date:** 2026-12-14
+- **Status:** Accepted
+- **Context:** Public visibility makes review and CI artifacts accessible, but the product is intended for commercial sale.
+- **Decision:** Keep the repository Public. Do not add a license file until the owner chooses a licensing and commercial distribution policy.
+- **Consequences:** Public repository visibility does not grant reuse or redistribution permission. No credentials, real customer data, private certificates, signing keys, or sensitive facility documents may be committed.
+- **Review:** Before first external contribution or commercial release.
+
+## D-003 — Android and Windows are first-class clients
+
+- **Date:** 2026-12-14
+- **Status:** Accepted
+- **Context:** Both mobile field operations and desktop planning/reporting are required product outcomes.
+- **Decision:** Android and Windows Desktop must be supported as first-class deliverables. Core business rules, permissions, history, and data contracts must remain consistent.
+- **Consequences:** A capability parity matrix and platform-specific acceptance tests are required. The user experience may differ by device and persona.
+- **Review:** At MVP architecture gate.
+
+## D-004 — Global capability benchmark
+
+- **Date:** 2026-12-14
+- **Status:** Accepted
+- **Context:** The product must be informed by established CMMS/EAM capabilities worldwide.
+- **Decision:** Maintain a live benchmark of global products and official references. Translate requirements independently; do not copy proprietary code, protected text, trademarks, or distinctive UI.
+- **Consequences:** Product requirements must cite benchmark source and explain our independent implementation and acceptance test.
+- **Review:** At least each major release.
+
+## D-005 — Evidence-based maintenance plans
+
+- **Date:** 2026-12-14
+- **Status:** Accepted
+- **Context:** Maintenance intervals and acceptance limits vary by equipment model, OEM instructions, service conditions, criticality, and applicable requirements.
+- **Decision:** Generic daily/weekly/monthly/seasonal/semiannual/annual/overhaul schedules are templates only. Each enabled Job Plan must record its technical source, revision, owner/approver, trigger, work method, competency, and acceptance criteria.
+- **Consequences:** No universal maintenance interval will be hard-coded as a legal or technical requirement.
+- **Review:** During every family-library approval.
+
+## D-006 — Proposed cross-platform technology baseline
+
+- **Date:** 2026-12-14
+- **Status:** Proposed pending proof of concept
+- **Context:** The product must deliver Android and Windows clients, central APIs, offline work, controlled sync, and commercial distribution.
+- **Decision:** Evaluate Flutter 3.50 for client applications, ASP.NET Core on .NET 10 LTS for backend APIs, and PostgreSQL 18 for the central database. SQLite is the local-store candidate.
+- **Consequences:** Before acceptance, test printer integration, Persian PDF/RTL, Windows packaging, Android camera/QR, local encryption, offline conflict handling, API contracts, and deployment.
+- **Review:** Before committing the main application scaffold.
+
+## D-007 — Modular monolith first
+
+- **Date:** 2026-12-14
+- **Status:** Accepted as an architectural principle
+- **Context:** Early microservices would increase deployment and support complexity before scale and boundaries are understood.
+- **Decision:** Begin with a modular monolith and explicit domain boundaries. Extract services only when measurable scale, team ownership, or operational requirements justify it.
+- **Consequences:** Domain boundaries, APIs, migrations, and module ownership must be documented and tested.
+- **Review:** Architecture reviews at each major phase.
+
+## D-008 — Audit and document integrity
+
+- **Date:** 2026-12-14
+- **Status:** Accepted as a product requirement
+- **Context:** Maintenance evidence and signed reports may be used in audits, safety reviews, or contractual disputes.
+- **Decision:** Approved records must not be silently overwritten or deleted. Corrections create linked amendments/events with actor, timestamp, reason, and approval. Final document versions carry identifiers and integrity hashes.
+- **Consequences:** Append-oriented audit history, controlled access, retention, export, backup, and restoration tests are required. Legal suitability of electronic signatures must be separately reviewed.
+- **Review:** Before approval workflow and document generation are released.
+
+## D-009 — Offline-first field work
+
+- **Date:** 2026-12-14
+- **Status:** Accepted as a product requirement
+- **Context:** Industrial areas may have weak or no network access.
+- **Decision:** Critical field workflows must run offline from a deliberately scoped local cache and synchronize safely later.
+- **Consequences:** Outbox/inbox, idempotency keys, version checks, conflict workflows, secure local storage, and visible sync state are required.
+- **Review:** During mobile architecture proof of concept.
+
+## D-010 — No claim of ISO certification or legal compliance by software alone
+
+- **Date:** 2026-12-14
+- **Status:** Accepted
+- **Context:** Software forms and features cannot certify a customer’s management system or replace a competent inspection authority.
+- **Decision:** The product may support evidence collection, document control, approvals, audit trails, and requirement mapping. Claims of certification or regulatory compliance require the customer’s processes and appropriate external/competent assessment.
+- **Consequences:** Marketing, forms, and documentation must use precise language.
+- **Review:** Before public beta and marketing release.
