@@ -113,3 +113,13 @@ This file is the durable record of decisions that affect product scope, architec
 - **Consequences:** Schema migrations, PostgreSQL integration tests, JWT/OIDC issuer configuration, dynamic field validation, and migration review are required. The initial specification DSL is deliberately smaller than full JSON Schema and will evolve with backward-compatibility rules.
 - **Evidence:** NuGet compatibility metadata and docs/ASSET_REGISTRY_SPEC_FA.md.
 - **Review:** Before merging the asset-registry feature and before the next migration.
+
+## D-012 — Pin patched Microsoft.Bcl.Cryptography dependency
+
+- **Date:** 2026-12-14
+- **Status:** Accepted; CI verification pending
+- **Context:** Product CI run 14 blocked .NET restore because NuGet Audit found Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, high severity) as a transitive dependency.
+- **Decision:** Pin Microsoft.Bcl.Cryptography 10.0.16 directly in the API project. The official advisory identifies 10.0.16 as patched for the affected 10.0.x line.
+- **Consequences:** Restore must be rerun and dependency audit must pass. Do not suppress NU1903 or disable NuGet Audit. Review transitive dependencies whenever the .NET runtime or auth packages are upgraded.
+- **Evidence:** https://github.com/advisories/GHSA-jhxf-6qff-p2jg and https://www.nuget.org/packages/Microsoft.Bcl.Cryptography
+- **Review:** After Product CI on the updated asset-registry branch.
