@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKDOWN_LINK = re.compile(r"!?[[^]]*]((<[^>]+>|[^)]+))")
+MARKDOWN_LINK = re.compile(r"! ?\\[[^\\]]*\\]\\((<[^>]+>|[^)]+)\\)".replace("! ?", "!?"))
 REFERENCE_LINK = re.compile(r"^\[[^\]]+\]:\s*(\S+)", re.MULTILINE)
 FENCE = re.compile(r"^\s*\x60{3,}.*?^\s*\x60{3,}\s*$", re.MULTILINE | re.DOTALL)
 
@@ -28,6 +28,9 @@ REQUIRED_FILES = [
     "docs/TEST_STRATEGY_FA.md",
     "docs/RESEARCH_REGISTER_FA.md",
     "docs/DECISION_LOG.md",
+    "docs/PRINT_FORM_STANDARD_FA.md",
+    "docs/REPORTING_SPEC_FA.md",
+    "docs/CONCEPTUAL_DATA_MODEL_FA.md",
 ]
 
 
