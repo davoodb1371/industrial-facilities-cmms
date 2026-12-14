@@ -28,9 +28,9 @@ This repository is the source of truth for a new, standalone product focused on 
 
 ## Current status
 
-The public repository, Phase 0 research pack, Flutter Android/Windows shell, and .NET API are established. Product CI run 13 passed all five jobs and produced temporary Android and Windows proof-of-concept artifacts. The first operational backend slice is under development on feature/asset-registry-core: tenant-scoped sites, asset families/types, functional locations, asset records, dynamic specifications, audit events, PostgreSQL schema migration, and integration tests.
+The public repository, Phase 0 research pack, Flutter Android/Windows shell, and .NET API are established. The first tenant-scoped asset-registry backend slice is implemented on feature/asset-registry-core, including sites, asset families/types, functional locations, asset records, dynamic specifications, audit events, PostgreSQL migration, and integration tests. Product CI run 18 passed all five jobs; all eight API tests passed against PostgreSQL 18, and Android/Windows proof-of-concept artifacts were produced.
 
-The artifacts are engineering prototypes, not production releases. Authentication requires a configured trusted JWT/OIDC issuer. No production installer, production APK, certification, or regulatory approval is claimed.
+The artifacts are engineering prototypes, not production releases. Authentication requires a configured trusted JWT/OIDC issuer. The Flutter shell is not yet connected to the asset registry. No production installer, production APK, certification, or regulatory approval is claimed.
 
 ## Documentation
 

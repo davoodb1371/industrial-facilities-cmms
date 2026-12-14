@@ -1,7 +1,7 @@
 # وضعیت اجرایی پروژه — فاز صفر و برش اول بانک تجهیزات
 
 - تاریخ آخرین بازبینی: ۱۴ دسامبر ۲۰۲۶
-- نسخه وضعیت: 0.2
+- نسخه وضعیت: 0.3
 - مخزن: https://github.com/davoodb1371/industrial-facilities-cmms
 - شاخه اصلی: `main`
 - شاخه توسعه بانک تجهیزات: `feature/asset-registry-core`
@@ -33,8 +33,9 @@
 - [x] طراحی واکنش‌گرا برای اندازه موبایل و دسکتاپ.
 - [x] widget test.
 - [x] تولید runnerهای Android و Windows در CI.
+- [x] اجرای موفق Dart format، Flutter analyze و widget tests در Product CI شماره ۱۸.
 
-این نسخه صرفاً پوسته اولیه رابط کاربری است؛ هنوز فرم‌ها و عملیات واقعی بانک تجهیزات در UI موبایل و Windows متصل نشده‌اند.
+این نسخه هنوز پوسته اولیه رابط کاربری است؛ عملیات واقعی بانک تجهیزات در UI موبایل و Windows متصل نشده‌اند.
 
 ## ۴. Backend و بانک تجهیزات
 
@@ -47,50 +48,56 @@
 - [x] Functional Location درختی.
 - [x] Asset با Tag، سازنده، مدل، سریال، وضعیت و Criticality.
 - [x] Specification Schema پویا برای ویژگی‌های اختصاصی هر Asset Type.
-- [x] اعتبارسنجی نوع داده و Required fields در مشخصات تجهیز.
+- [x] اعتبارسنجی نوع داده، فیلدهای اجباری و رد فیلدهای ناشناخته.
 - [x] فیلتر Tenant/Site در Foreign Keyهای مرکب و مجوزهای API.
 - [x] AuditEvent برای ایجاد و ویرایش داده‌های اصلی.
 - [x] Version و optimistic concurrency برای ویرایش Asset.
 - [x] SQL migration شماره 001 با history table.
-- [x] تست‌های یکپارچه با PostgreSQL واقعی در GitHub Actions — در انتظار نتیجه CI شاخه.
+- [x] تست‌های یکپارچه با PostgreSQL 18 واقعی.
 
 **محدودیت‌های برش فعلی:** اتصال به صادرکننده JWT/OIDC واقعی باید با Authority/Audience مشتری پیکربندی شود؛ صدور توکن و مدیریت کاربران هنوز ماژول مستقل دارند. Import/Export تجهیزات، QR، ضمیمه‌ها، تاریخچه جابه‌جایی، روش امتیازدهی بحرانی‌بودن و UI عملیاتی در مراحل بعد هستند.
 
-## ۵. نتیجه ساخت و تست نمونه فنی اولیه
+## ۵. نتیجه قطعی GitHub Actions
 
-GitHub Actions — Product CI شماره ۱۳، روی commit `980d4286c6a243151953daee73d00711bf0e717d`:
+Product CI شماره ۱۸، روی commit `f0816853acaeec97c32ac31d62a68cc6376fe15b`: **موفق — ۵ از ۵ job**
 
 | Job | نتیجه |
 |---|---|
 | Documentation integrity | موفق |
-| .NET API build + integration tests | موفق |
+| .NET API build + PostgreSQL integration tests | موفق |
 | Flutter format + analyze + widget tests | موفق |
 | Android debug APK | موفق |
 | Windows desktop build | موفق |
 
-دو Artifact آزمایشی برای Android و Windows ساخته شده‌اند. این Artifactها خروجی نمونه فنی 0.1 هستند، نه انتشار تجاری یا نسخه عملیاتی بانک تجهیزات.
+تست‌های API: **۸ موفق، صفر شکست، صفر skipped**. تست‌ها شامل دو endpoint پایه، رد کاربر بدون احراز هویت، جداسازی tenant، ثبت audit، اعتبارسنجی مشخصات پویا، جلوگیری از استفاده از نوع تجهیز tenant دیگر و optimistic concurrency هستند.
 
-اجرای شماره ۱۳:
-https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49226411967
+لینک اجرای موفق:
+https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49231993066
 
-## ۶. خط CI برای برش اول بانک تجهیزات
+Artifactهای همین commit:
+- Android Debug APK: `if-cmms-android-debug` — Artifact ID `16726061802`.
+- Windows x64 POC: `if-cmms-windows-x64-poc` — Artifact ID `16725399376`.
+- تاریخ انقضای فعلی Artifactها: ۲۸ دسامبر ۲۰۲۶.
 
-شاخه `feature/asset-registry-core` اکنون دارای موارد زیر است:
-- سرویس PostgreSQL در job تست API.
-- تست‌های tenant isolation، authorization، validation پویا، audit trail و optimistic concurrency.
-- SQL migration درون اسمبلی API.
-- تست format، analyzer، Flutter، Android و Windows از همان pipeline محصول.
+این فایل‌ها نمونه فنی هستند، نه انتشار تجاری یا نسخه عملیاتی نهایی. نصب روی گوشی واقعی و Windows مشتری، امضای انتشار، امنیت و تست پذیرش میدانی هنوز انجام نشده‌اند.
 
-نتیجه CI این شاخه باید پس از push/PR جداگانه بررسی شود. تا پیش از موفقیت همه jobها، این برش «تأییدشده» تلقی نمی‌شود.
+## ۶. خطاهای کشف‌شده و اصلاح‌شده در CI
+
+در مسیر رسیدن به اجرای موفق، CI این موارد را کشف کرد و اصلاحات ثبت شد:
+- آسیب‌پذیری High در Microsoft.Bcl.Cryptography 10.0.2؛ نسخه اصلاح‌شده 10.0.16 به‌صورت صریح pin شد و NuGet restore موفق شد.
+- ناهماهنگی نسخه اسمبلی‌های EF Core Relational؛ بسته‌های EF Core و Relational روی 10.0.16 هم‌تراز شدند.
+- تداخل نام Scheme در TestAuthenticationHandler و نبود import ILoggerFactory اصلاح شد.
+- تفسیر ناخواسته آکولاد JSONB توسط ExecuteSqlRawAsync اصلاح شد؛ فایل SQL migration اکنون از DbCommand در همان transaction اجرا می‌شود.
 
 ## ۷. گام بعدی
 
-پس از سبز شدن CI و بازبینی کد بانک تجهیزات:
-1. ایجاد PR و ادغام کنترل‌شده به main.
-2. ساخت UI بانک تجهیزات در Flutter برای Android و Windows.
-3. فرم ایجاد خانواده و نوع تجهیز با Specification Schema قابل تعریف توسط مدیر.
-4. فرم شناسنامه دارایی، مکان عملکردی، درخت زیرتجهیز و جست‌وجو.
-5. QR/Barcode، import Excel و گزارش خطای ورود گروهی.
-6. سپس موتور Job Plan و برنامه‌ریزی تقویمی/کارکردی.
+برش اول بانک تجهیزات روی شاخه توسعه CI را گذرانده است. گام بعدی:
+1. بازبینی Pull Request و ادغام کنترل‌شده به main.
+2. تکمیل هویت و احراز هویت سازمانی با صادرکننده معتبر JWT/OIDC و مدیریت کاربران/نقش‌ها.
+3. ساخت UI بانک تجهیزات در Flutter برای Android و Windows.
+4. فرم ایجاد خانواده و نوع تجهیز با Specification Schema قابل تعریف توسط مدیر.
+5. فرم شناسنامه دارایی، مکان عملکردی، درخت زیرتجهیز و جست‌وجو.
+6. QR/Barcode، import Excel و گزارش خطای ورود گروهی.
+7. سپس موتور Job Plan و برنامه‌ریزی تقویمی/کارکردی.
 
 **قاعده:** هیچ مرحله‌ای با ظاهر صفحه یا موفقیت build به‌تنهایی تکمیل‌شده محسوب نمی‌شود؛ API، داده، مجوز، خطا، تاریخچه و تست باید همراه آن کامل باشند.
