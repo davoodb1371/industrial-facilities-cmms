@@ -28,9 +28,9 @@ This repository is the source of truth for a new, standalone product focused on 
 
 ## Current status
 
-The independent public repository and Phase 0 reference documents have been created. A small Flutter UI shell and .NET 10 API proof of concept are now tracked, with GitHub Actions workflows defined for documentation checks, API tests, Flutter tests, Android debug APK builds, and Windows desktop builds.
+The public repository, Phase 0 research pack, Flutter Android/Windows shell, and .NET API are established. Product CI run 13 passed all five jobs and produced temporary Android and Windows proof-of-concept artifacts. The first operational backend slice is under development on feature/asset-registry-core: tenant-scoped sites, asset families/types, functional locations, asset records, dynamic specifications, audit events, PostgreSQL schema migration, and integration tests.
 
-The proof of concept is not a production application. No successful CI run, signed installer, production Android APK, production Windows installer, certification, or regulatory approval is claimed until the corresponding workflow and device acceptance tests have passed.
+The artifacts are engineering prototypes, not production releases. Authentication requires a configured trusted JWT/OIDC issuer. No production installer, production APK, certification, or regulatory approval is claimed.
 
 ## Documentation
 
@@ -45,6 +45,7 @@ The proof of concept is not a production application. No successful CI run, sign
 - [Test strategy](docs/TEST_STRATEGY_FA.md)
 - [Research register](docs/RESEARCH_REGISTER_FA.md)
 - [Decision log](docs/DECISION_LOG.md)
+- [Asset registry specification](docs/ASSET_REGISTRY_SPEC_FA.md)
 - [Phase 0 and proof-of-concept status](docs/PHASE_ZERO_STATUS_FA.md)
 - [Print form standard](docs/PRINT_FORM_STANDARD_FA.md)
 - [Management reporting specification](docs/REPORTING_SPEC_FA.md)

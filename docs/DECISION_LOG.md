@@ -103,3 +103,13 @@ This file is the durable record of decisions that affect product scope, architec
 - **Decision:** The product may support evidence collection, document control, approvals, audit trails, and requirement mapping. Claims of certification or regulatory compliance require the customer’s processes and appropriate external/competent assessment.
 - **Consequences:** Marketing, forms, and documentation must use precise language.
 - **Review:** Before public beta and marketing release.
+
+## D-011 — PostgreSQL-backed asset registry and dynamic equipment specifications
+
+- **Date:** 2026-12-14
+- **Status:** Accepted for the first asset-registry implementation
+- **Context:** The product must support new equipment families and equipment-specific technical fields without changing application code, while isolating each customer's records.
+- **Decision:** Implement a tenant-scoped asset registry using PostgreSQL, EF Core 10.0.16, and Npgsql EF provider 10.0.4. Separate Site, Functional Location, Asset Family, Asset Type, and physical Asset. Asset Type owns a versionable JSON specification schema; Asset stores validated values. Use composite tenant/site foreign keys, server-side tenant claims, append-only audit events, and optimistic version checks.
+- **Consequences:** Schema migrations, PostgreSQL integration tests, JWT/OIDC issuer configuration, dynamic field validation, and migration review are required. The initial specification DSL is deliberately smaller than full JSON Schema and will evolve with backward-compatibility rules.
+- **Evidence:** NuGet compatibility metadata and docs/ASSET_REGISTRY_SPEC_FA.md.
+- **Review:** Before merging the asset-registry feature and before the next migration.

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: ifcmms-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ifcmms_dev
+      POSTGRES_USER: ifcmms
+      POSTGRES_PASSWORD: local_dev_only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ifcmms_postgres_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ifcmms -d ifcmms_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ifcmms_postgres_dev:

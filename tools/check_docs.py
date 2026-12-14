@@ -30,6 +30,7 @@ REQUIRED_FILES = [
     "docs/PRINT_FORM_STANDARD_FA.md",
     "docs/REPORTING_SPEC_FA.md",
     "docs/CONCEPTUAL_DATA_MODEL_FA.md",
+    "docs/ASSET_REGISTRY_SPEC_FA.md",
 ]
 
 

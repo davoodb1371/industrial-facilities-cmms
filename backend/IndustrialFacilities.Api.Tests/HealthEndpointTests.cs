@@ -32,6 +32,6 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Industrial Facilities CMMS", body, StringComparison.Ordinal);
-        Assert.Contains("proof-of-concept", body, StringComparison.Ordinal);
+        Assert.Contains("asset-registry-foundation", body, StringComparison.Ordinal);
     }
 }

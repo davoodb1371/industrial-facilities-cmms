@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Domain.Enums;
 using IndustrialFacilities.Api.Features.Assets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -106,7 +107,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
 
         Assert.Equal("P-101", asset.Code);
         Assert.Equal(ApiFactory.SiteA, asset.SiteId);
-        Assert.Equal("inService", asset.Status.ToString().ToLowerInvariant());
+        Assert.Equal(AssetStatus.InService, asset.Status);
         Assert.Equal(15.5m, asset.Specifications.GetProperty("powerKw").GetDecimal());
     }
 
