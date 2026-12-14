@@ -33,7 +33,7 @@
 - [x] طراحی واکنش‌گرا برای اندازه موبایل و دسکتاپ.
 - [x] widget test.
 - [x] تولید runnerهای Android و Windows در CI.
-- [x] اجرای موفق Dart format، Flutter analyze و widget tests در Product CI شماره ۱۸.
+- [x] اجرای موفق Dart format، Flutter analyze و widget tests در Product CI شماره ۲۱.
 
 این نسخه هنوز پوسته اولیه رابط کاربری است؛ عملیات واقعی بانک تجهیزات در UI موبایل و Windows متصل نشده‌اند.
 

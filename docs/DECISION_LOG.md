@@ -132,3 +132,13 @@ This file is the durable record of decisions that affect product scope, architec
 - **Decision:** Pin Microsoft.EntityFrameworkCore, Microsoft.EntityFrameworkCore.Relational, and Microsoft.EntityFrameworkCore.Design to 10.0.16 across API and test projects. Rename the test scheme constant to `SchemeName` and import ILoggerFactory explicitly.
 - **Consequences:** All EF Core assemblies use the same servicing patch; future package updates must be applied consistently and verified by integration CI.
 - **Review:** After Product CI confirms restore, build, migration, and PostgreSQL integration tests.
+
+## D-014 — Validate the first asset-registry slice with PostgreSQL integration tests
+
+- **Date:** 2026-12-14
+- **Status:** Accepted for the current PR; production readiness remains out of scope
+- **Context:** The first asset-registry implementation needed evidence beyond compilation and smoke tests.
+- **Decision:** Add integration tests for site and functional-location hierarchy, tenant visibility, AssetViewer write prohibition, duplicate family codes, invalid and undefined dynamic specification values, and audit details after asset update.
+- **Evidence:** Product CI run 21 passed all five jobs; 12 API tests passed against PostgreSQL 18 with zero skipped. Run: https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49233158708
+- **Consequences:** Preserve PostgreSQL integration testing as a required CI gate for future schema and asset-registry changes.
+- **Review:** When authentication issuance and the Flutter UI integration are implemented.
