@@ -41,7 +41,7 @@ public sealed class TestAuthenticationHandler : AuthenticationHandler<Authentica
             new Claim("role", role)
         };
 
-        var identity = new ClaimsIdentity(claims, Scheme, "sub", "role");
+        var identity = new ClaimsIdentity(claims, SchemeName, "sub", "role");
         var principal = new ClaimsPrincipal(identity);
         var ticket = new AuthenticationTicket(principal, SchemeName);
 
