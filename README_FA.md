@@ -51,6 +51,9 @@
 | [راهبرد تست](docs/TEST_STRATEGY_FA.md) | تست واحد، یکپارچه، میدانی و انتشار |
 | [دفتر تحقیقات](docs/RESEARCH_REGISTER_FA.md) | منابع و وضعیت اعتبارسنجی |
 | [دفتر تصمیم‌ها](docs/DECISION_LOG.md) | تاریخچه تغییرات و تصمیم‌های رسمی |
+| [استاندارد فرم‌های قابل چاپ](docs/PRINT_FORM_STANDARD_FA.md) | سربرگ، نسخه‌بندی و PDF |
+| [مشخصات گزارش‌های مدیریتی](docs/REPORTING_SPEC_FA.md) | KPI و گزارش‌های مدیریتی |
+| [مدل مفهومی داده](docs/CONCEPTUAL_DATA_MODEL_FA.md) | موجودیت‌ها و روابط پایه |
 
 ## وضعیت فعلی
 
