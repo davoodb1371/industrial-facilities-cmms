@@ -4,12 +4,11 @@
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKDOWN_LINK = re.compile(r"! ?\\[[^\\]]*\\]\\((<[^>]+>|[^)]+)\\)".replace("! ?", "!?"))
+MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\((<[^>]+>|[^)]+)\)")
 REFERENCE_LINK = re.compile(r"^\[[^\]]+\]:\s*(\S+)", re.MULTILINE)
 FENCE = re.compile(r"^\s*\x60{3,}.*?^\s*\x60{3,}\s*$", re.MULTILINE | re.DOTALL)
 
