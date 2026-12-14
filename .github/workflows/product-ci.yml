@@ -58,10 +58,8 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
-      - name: Apply Dart formatter and show changes for repository cleanup
-        run: |
-          dart format lib test
-          git --no-pager diff -- lib test
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
         run: flutter analyze
       - name: Run widget tests

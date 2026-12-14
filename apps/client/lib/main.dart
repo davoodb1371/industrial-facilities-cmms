@@ -18,10 +18,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
       title: 'مدیریت نگهداری تأسیسات',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fa'),
-      supportedLocales: const [
-        Locale('fa'),
-        Locale('en'),
-      ],
+      supportedLocales: const [Locale('fa'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: seedColor),
