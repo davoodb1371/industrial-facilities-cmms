@@ -28,9 +28,9 @@ This repository is the source of truth for a new, standalone product focused on 
 
 ## Current status
 
-The independent public repository has been created. Phase 0 establishes the product charter, global capability benchmark, equipment taxonomy, evidence-based maintenance rules, standards mapping, architecture decisions, roadmap, research register, and test strategy.
+The independent public repository and Phase 0 reference documents have been created. A small Flutter UI shell and .NET 10 API proof of concept are now tracked, with GitHub Actions workflows defined for documentation checks, API tests, Flutter tests, Android debug APK builds, and Windows desktop builds.
 
-No production application, signed installer, Android APK, Windows executable, certification, or regulatory approval is claimed at this stage.
+The proof of concept is not a production application. No successful CI run, signed installer, production Android APK, production Windows installer, certification, or regulatory approval is claimed until the corresponding workflow and device acceptance tests have passed.
 
 ## Documentation
 
@@ -45,6 +45,10 @@ No production application, signed installer, Android APK, Windows executable, ce
 - [Test strategy](docs/TEST_STRATEGY_FA.md)
 - [Research register](docs/RESEARCH_REGISTER_FA.md)
 - [Decision log](docs/DECISION_LOG.md)
+- [Phase 0 and proof-of-concept status](docs/PHASE_ZERO_STATUS_FA.md)
+- [Print form standard](docs/PRINT_FORM_STANDARD_FA.md)
+- [Management reporting specification](docs/REPORTING_SPEC_FA.md)
+- [Conceptual data model](docs/CONCEPTUAL_DATA_MODEL_FA.md)
 - [Print form standard](docs/PRINT_FORM_STANDARD_FA.md)
 - [Management reporting specification](docs/REPORTING_SPEC_FA.md)
 - [Conceptual data model](docs/CONCEPTUAL_DATA_MODEL_FA.md)
