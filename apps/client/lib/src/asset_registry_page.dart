@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
+import 'equipment_starter_catalog.dart';
 
 class AssetRegistryPage extends StatefulWidget {
   const AssetRegistryPage({super.key});
@@ -18,6 +20,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _families = [];
+  List<Map<String, dynamic>> _locations = [];
   bool _loading = false;
   String _search = '';
 
@@ -73,11 +76,22 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         api.listSites(),
         api.listAssetFamilies(),
       ]);
+      final sites = results[1];
+      final locationLists = await Future.wait(
+        sites.map((site) => api.listFunctionalLocations(site['id'].toString())),
+      );
+      final locations = <Map<String, dynamic>>[];
+      for (var index = 0; index < locationLists.length; index++) {
+        for (final location in locationLists[index]) {
+          locations.add({...location, 'siteId': sites[index]['id']});
+        }
+      }
       if (!mounted) return;
       setState(() {
         _assets = results[0];
-        _sites = results[1];
+        _sites = sites;
         _families = results[2];
+        _locations = locations;
       });
     } catch (error) {
       _message(_errorText(error));
@@ -393,6 +407,253 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     }
   }
 
+  Future<void> _installStarterCatalog() async {
+    final api = _api;
+    if (api == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('افزودن کتابخانه پایه تجهیزات'),
+          content: const Text(
+            'خانواده‌ها و انواع رایج تجهیزات صنعتی همراه با فیلدهای اختصاصی به بانک این سازمان افزوده می‌شوند. داده‌های موجود تغییر نمی‌کنند و موارد تکراری رد می‌شوند.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('افزودن کتابخانه'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    var addedFamilies = 0;
+    var addedTypes = 0;
+    var skippedTypes = 0;
+    setState(() => _loading = true);
+    try {
+      final families = await api.listAssetFamilies();
+      for (final group in industrialEquipmentStarterCatalog) {
+        final familyCode = group['code'].toString();
+        Map<String, dynamic>? family;
+        for (final item in families) {
+          if (item['code'].toString().toUpperCase() == familyCode.toUpperCase()) {
+            family = item;
+            break;
+          }
+        }
+        if (family == null) {
+          family = await api.createAssetFamily({
+            'code': familyCode,
+            'name': group['name'],
+            'description': group['description'],
+          });
+          families.add(family);
+          addedFamilies++;
+        }
+
+        final familyId = family['id'].toString();
+        final existingTypes = await api.listAssetTypes(familyId);
+        for (final rawType in group['types'] as List) {
+          final type = Map<String, dynamic>.from(rawType as Map);
+          final typeCode = type['code'].toString();
+          if (existingTypes.any(
+            (item) => item['code'].toString().toUpperCase() == typeCode.toUpperCase(),
+          )) {
+            skippedTypes++;
+            continue;
+          }
+          await api.createAssetType(familyId, {
+            'code': typeCode,
+            'name': type['name'],
+            'description': type['description'],
+            'specificationSchema': {'fields': type['fields']},
+          });
+          addedTypes++;
+        }
+      }
+      await _load();
+      _message(
+        'کتابخانه آماده شد: $addedFamilies خانواده و $addedTypes نوع جدید؛ $skippedTypes نوع تکراری رد شد.',
+      );
+    } catch (error) {
+      _message(
+        'موارد ثبت‌شده حفظ شده‌اند. برای افزودن موارد باقی‌مانده دوباره اجرا کنید. ' +
+            _errorText(error),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createFunctionalLocation() async {
+    final api = _api;
+    if (api == null || _sites.isEmpty) return;
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final description = TextEditingController();
+    var siteId = _sites.first['id'].toString();
+    String? parentLocationId;
+
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final parentLocations = _locations
+              .where((location) =>
+                  location['siteId'].toString() == siteId &&
+                  location['id'].toString() != parentLocationId)
+              .toList();
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('تعریف مکان عملکردی'),
+              content: SizedBox(
+                width: 520,
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: siteId,
+                      decoration: const InputDecoration(labelText: 'سایت *'),
+                      items: _sites
+                          .map((item) => DropdownMenuItem<String>(
+                                value: item['id'].toString(),
+                                child: Text(item['name'].toString()),
+                              ))
+                          .toList(),
+                      onChanged: (value) => setDialogState(() {
+                        if (value != null) {
+                          siteId = value;
+                          parentLocationId = null;
+                        }
+                      }),
+                    ),
+                    TextField(
+                      controller: code,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'کد مکان *',
+                        hintText: 'مثلاً UTL-BOILER-01',
+                      ),
+                    ),
+                    TextField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'عنوان مکان *'),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: parentLocationId,
+                      decoration: const InputDecoration(labelText: 'مکان والد (اختیاری)'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون والد / سطح اصلی'),
+                        ),
+                        ...parentLocations.map((item) => DropdownMenuItem<String?>(
+                              value: item['id'].toString(),
+                              child: Text(
+                                item['code'].toString() + ' - ' + item['name'].toString(),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => parentLocationId = value),
+                    ),
+                    TextField(
+                      controller: description,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(labelText: 'شرح'),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('انصراف'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    if (code.text.trim().isEmpty || name.text.trim().isEmpty) return;
+                    Navigator.pop(dialogContext, {
+                      'siteId': siteId,
+                      'body': {
+                        'code': code.text.trim().toUpperCase(),
+                        'name': name.text.trim(),
+                        'description': description.text.trim().isEmpty
+                            ? null
+                            : description.text.trim(),
+                        'parentLocationId': parentLocationId,
+                      },
+                    });
+                  },
+                  child: const Text('ثبت مکان'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    code.dispose();
+    name.dispose();
+    description.dispose();
+    if (body == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.createFunctionalLocation(
+        body['siteId'].toString(),
+        Map<String, dynamic>.from(body['body'] as Map),
+      );
+      await _load();
+      _message('مکان عملکردی در درخت سایت ثبت شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  int _assetDepth(Map<String, dynamic> asset) {
+    var depth = 0;
+    var parentId = asset['parentAssetId']?.toString();
+    final visited = <String>{asset['id'].toString()};
+    while (parentId != null && parentId.isNotEmpty && depth < 20) {
+      if (!visited.add(parentId)) break;
+      Map<String, dynamic>? parent;
+      for (final candidate in _assets) {
+        if (candidate['id'].toString() == parentId) {
+          parent = candidate;
+          break;
+        }
+      }
+      if (parent == null) break;
+      depth++;
+      parentId = parent['parentAssetId']?.toString();
+    }
+    return depth;
+  }
+
+  String _locationLabel(Object? locationId) {
+    if (locationId == null) return 'ثبت نشده';
+    for (final location in _locations) {
+      if (location['id'].toString() == locationId.toString()) {
+        return location['code'].toString() + ' - ' + location['name'].toString();
+      }
+    }
+    return locationId.toString();
+  }
+
   Future<void> _createAsset() async {
     final api = _api;
     if (api == null) {
@@ -420,6 +681,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final booleanValues = <String, bool>{};
     final enumValues = <String, String?>{};
     var siteId = _sites.first['id'].toString();
+    var locations = _locations
+        .where((location) => location['siteId'].toString() == siteId)
+        .toList();
+    String? functionalLocationId;
+    String? parentAssetId;
     var criticality = 'medium';
     var status = 'inService';
     var loadingTypes = false;
@@ -519,8 +785,64 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                               ))
                           .toList(),
                       onChanged: (value) {
-                        if (value != null) setDialogState(() => siteId = value);
+                        if (value != null) {
+                          setDialogState(() {
+                            siteId = value;
+                            locations = _locations
+                                .where((location) =>
+                                    location['siteId'].toString() == siteId)
+                                .toList();
+                            functionalLocationId = null;
+                            parentAssetId = null;
+                          });
+                        }
                       },
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: functionalLocationId,
+                      decoration: const InputDecoration(
+                        labelText: 'مکان عملکردی درخت سایت (اختیاری)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون مکان مشخص'),
+                        ),
+                        ...locations.map((item) => DropdownMenuItem<String?>(
+                              value: item['id'].toString(),
+                              child: Text(
+                                item['code'].toString() + ' - ' + item['name'].toString(),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => functionalLocationId = value),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: parentAssetId,
+                      decoration: const InputDecoration(
+                        labelText: 'تجهیز والد (برای ساخت درخت تجهیز)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون والد / تجهیز اصلی'),
+                        ),
+                        ..._assets
+                            .where((item) =>
+                                item['siteId'].toString() == siteId &&
+                                item['status'] != 'retired')
+                            .map((item) => DropdownMenuItem<String?>(
+                                  value: item['id'].toString(),
+                                  child: Text(
+                                    item['code'].toString() + ' - ' + item['name'].toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => parentAssetId = value),
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: familyId,
@@ -696,6 +1018,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                             'name': name.text.trim(),
                             'siteId': siteId,
                             'assetTypeId': typeId,
+                            'functionalLocationId': functionalLocationId,
+                            'parentAssetId': parentAssetId,
                             'tagNumber': tag.text.trim().isEmpty ? null : tag.text.trim(),
                             'manufacturer': manufacturer.text.trim().isEmpty ? null : manufacturer.text.trim(),
                             'model': model.text.trim().isEmpty ? null : model.text.trim(),
@@ -761,6 +1085,25 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                 _detailRow('وضعیت', _statusLabel(asset['status'])),
                 _detailRow('بحرانی‌بودن', _criticalityLabel(asset['criticality'])),
                 _detailRow('شناسه تجهیز', asset['id']),
+                _detailRow('مکان عملکردی', _locationLabel(asset['functionalLocationId'])),
+                _detailRow('تجهیز والد', _parentAssetLabel(asset['parentAssetId'])),
+                const Divider(),
+                const Text(
+                  'برچسب QR تجهیز',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: QrImageView(
+                    data: 'IFCMMS:ASSET:' + asset['id'].toString(),
+                    version: QrVersions.auto,
+                    size: 190,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                Center(
+                  child: SelectableText('IFCMMS:ASSET:' + asset['id'].toString()),
+                ),
                 const Divider(),
                 const Text(
                   'مشخصات اختصاصی تجهیز',
@@ -781,6 +1124,16 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         ),
       ),
     );
+  }
+
+  String _parentAssetLabel(Object? parentId) {
+    if (parentId == null) return 'بدون والد';
+    for (final parent in _assets) {
+      if (parent['id'].toString() == parentId.toString()) {
+        return parent['code'].toString() + ' - ' + parent['name'].toString();
+      }
+    }
+    return parentId.toString();
   }
 
   Widget _detailRow(String label, Object? value) => Padding(
@@ -848,7 +1201,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         asset['model'],
       ];
       return fields.any((value) => value?.toString().toLowerCase().contains(_search) == true);
-    }).toList();
+    }).toList()
+      ..sort((left, right) {
+        final depthOrder = _assetDepth(left).compareTo(_assetDepth(right));
+        return depthOrder != 0
+            ? depthOrder
+            : left['code'].toString().compareTo(right['code'].toString());
+      });
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -862,6 +1221,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                 onSelected: (value) {
                   if (value == 'family') _createFamily();
                   if (value == 'type') _createType();
+                  if (value == 'catalog') _installStarterCatalog();
+                  if (value == 'location') _createFunctionalLocation();
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(
@@ -877,6 +1238,22 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     child: ListTile(
                       leading: Icon(Icons.tune),
                       title: Text('تعریف نوع و مشخصات فنی'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'catalog',
+                    child: ListTile(
+                      leading: Icon(Icons.post_add),
+                      title: Text('افزودن کتابخانه پایه تجهیزات'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'location',
+                    child: ListTile(
+                      leading: Icon(Icons.account_tree_outlined),
+                      title: Text('تعریف مکان عملکردی'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -959,7 +1336,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                               separatorBuilder: (_, __) => const SizedBox(height: 8),
                               itemBuilder: (context, index) {
                                 final asset = visibleAssets[index];
-                                return Card(
+                                final depth = _assetDepth(asset);
+                                return Padding(
+                                  padding: EdgeInsetsDirectional.only(start: depth * 18.0),
+                                  child: Card(
                                   child: ListTile(
                                     leading: CircleAvatar(
                                       child: Icon(
@@ -983,6 +1363,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                     isThreeLine: true,
                                     trailing: const Icon(Icons.chevron_left),
                                     onTap: () => _showAssetDetails(asset),
+                                  ),
                                   ),
                                 );
                               },

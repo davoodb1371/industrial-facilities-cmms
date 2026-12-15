@@ -53,6 +53,21 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listSites() =>
       _getList('/api/v1/sites');
 
+  Future<List<Map<String, dynamic>>> listFunctionalLocations(
+    String siteId,
+  ) =>
+      _getList('/api/v1/sites/' + siteId + '/locations');
+
+  Future<Map<String, dynamic>> createFunctionalLocation(
+    String siteId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/sites/' + siteId + '/locations',
+        body: body,
+      ));
+
   Future<List<Map<String, dynamic>>> listAssetFamilies() =>
       _getList('/api/v1/asset-families');
 
