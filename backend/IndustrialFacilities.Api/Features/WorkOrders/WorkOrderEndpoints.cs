@@ -95,6 +95,12 @@ public static class WorkOrderEndpoints
                 cancellationToken);
             if (!assetExists) return Results.ValidationProblem(new Dictionary<string, string[]> { ["assetId"] = ["The asset does not belong to the selected site and tenant or is retired."] });
         }
+        if (request.FormTemplateId.HasValue && !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
+                x => x.Id == request.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
+                cancellationToken))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["formTemplateId"] = ["The selected form template is inactive or belongs to another tenant."]
+            });
 
         var duplicate = await db.WorkOrders.AnyAsync(
             x => x.TenantId == actor.TenantId && x.WorkOrderNumber == request.WorkOrderNumber.Trim(),
@@ -108,6 +114,7 @@ public static class WorkOrderEndpoints
             TenantId = actor.TenantId,
             SiteId = request.SiteId,
             AssetId = request.AssetId,
+            FormTemplateId = request.FormTemplateId,
             WorkOrderNumber = request.WorkOrderNumber.Trim(),
             Title = request.Title.Trim(),
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
@@ -269,7 +276,7 @@ public static class WorkOrderEndpoints
     };
 
     private static WorkOrderResponse ToResponse(WorkOrder order) => new(
-        order.Id, order.TenantId, order.SiteId, order.AssetId, order.WorkOrderNumber,
+        order.Id, order.TenantId, order.SiteId, order.AssetId, order.FormTemplateId, order.WorkOrderNumber,
         order.Title, order.Description, order.WorkOrderType, order.Priority, order.Status,
         order.RequestedByUserId, order.AssignedToUserId, order.RequestedAtUtc,
         order.ScheduledStartAtUtc, order.DueAtUtc, order.StartedAtUtc, order.CompletedAtUtc,
@@ -285,7 +292,8 @@ public sealed record CreateWorkOrderRequest(
     WorkOrderType WorkOrderType,
     WorkOrderPriority Priority,
     DateTimeOffset? ScheduledStartAtUtc,
-    DateTimeOffset? DueAtUtc);
+    DateTimeOffset? DueAtUtc,
+    Guid? FormTemplateId = null);
 
 public sealed record AssignWorkOrderRequest(Guid AssignedToUserId, int ExpectedVersion, string? Comment);
 public sealed record ChangeWorkOrderVersionRequest(int ExpectedVersion, string? Comment);
@@ -296,6 +304,7 @@ public sealed record WorkOrderResponse(
     Guid TenantId,
     Guid SiteId,
     Guid? AssetId,
+    Guid? FormTemplateId,
     string WorkOrderNumber,
     string Title,
     string? Description,

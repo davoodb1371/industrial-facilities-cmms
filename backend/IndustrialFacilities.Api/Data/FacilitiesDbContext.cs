@@ -214,6 +214,12 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ControlledFormTemplate>().WithMany()
+                .HasForeignKey(x => new { x.FormTemplateId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.TenantId, x.FormTemplateId })
+                .HasFilter("\"FormTemplateId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<WorkOrderStatusHistory>(entity =>
@@ -269,6 +275,12 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ControlledFormTemplate>().WithMany()
+                .HasForeignKey(x => new { x.FormTemplateId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.TenantId, x.FormTemplateId })
+                .HasFilter("\"FormTemplateId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<PreventiveMaintenanceOccurrence>(entity =>

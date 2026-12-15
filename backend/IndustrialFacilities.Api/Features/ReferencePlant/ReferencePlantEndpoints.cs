@@ -213,12 +213,12 @@ public static class ReferencePlantEndpoints
             assetsCreated++;
         }
 
+        var existingForms = await db.ControlledFormTemplates
+            .Where(x => x.TenantId == actor.TenantId)
+            .ToListAsync(cancellationToken);
+
         if (request.IncludeForms)
         {
-            var existingForms = await db.ControlledFormTemplates
-                .Where(x => x.TenantId == actor.TenantId)
-                .ToListAsync(cancellationToken);
-
             foreach (var definition in FormDefinitions)
             {
                 var versions = existingForms
@@ -245,6 +245,14 @@ public static class ReferencePlantEndpoints
             }
         }
 
+        var activeFormByCode = existingForms
+            .Where(x => x.IsActive)
+            .GroupBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(x => x.Version).First(),
+                StringComparer.OrdinalIgnoreCase);
+
         if (request.IncludeMaintenancePlans)
         {
             var existingPlanCodes = await db.PreventiveMaintenancePlans
@@ -270,7 +278,8 @@ public static class ReferencePlantEndpoints
                     }
 
                     var dueOn = cadence.GetFirstDueDate(today);
-                    var formCode = request.IncludeForms ? cadence.FormCode : "در صورت انتخاب سایت";
+                    activeFormByCode.TryGetValue(cadence.FormCode, out var linkedForm);
+                    var formCode = linkedForm?.Code ?? "قالب فرم مرجع نصب نشده";
                     var description =
                         "دامنه پیشنهادی: " + GetTaskScope(definition, cadence) +
                         " فرم پیشنهادی: " + formCode + ". " +
@@ -283,6 +292,7 @@ public static class ReferencePlantEndpoints
                     db.PreventiveMaintenancePlans.Add(new PreventiveMaintenancePlan
                     {
                         Id = Guid.NewGuid(), TenantId = actor.TenantId, SiteId = site.Id, AssetId = asset.Id,
+                        FormTemplateId = linkedForm?.Id,
                         Code = planCode, Title = cadence.Title + " — " + definition.Name,
                         Description = description, Frequency = cadence.Frequency,
                         IntervalValue = cadence.IntervalValue, AnchorDayOfMonth = dueOn.Day,

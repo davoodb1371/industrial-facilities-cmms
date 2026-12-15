@@ -8,6 +8,7 @@ public sealed class WorkOrder
     public Guid TenantId { get; set; }
     public Guid SiteId { get; set; }
     public Guid? AssetId { get; set; }
+    public Guid? FormTemplateId { get; set; }
     public string WorkOrderNumber { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }

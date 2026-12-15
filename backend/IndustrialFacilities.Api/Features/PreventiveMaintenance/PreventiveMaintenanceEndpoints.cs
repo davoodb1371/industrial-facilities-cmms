@@ -95,11 +95,18 @@ public static class PreventiveMaintenanceEndpoints
         var asset = await db.Assets.AsNoTracking().SingleOrDefaultAsync(
             x => x.Id == request.AssetId && x.TenantId == actor.TenantId && x.Status != AssetStatus.Retired, cancellationToken);
         if (asset is null) return Results.NotFound(new { error = "The asset was not found in the current tenant." });
+        if (request.FormTemplateId.HasValue && !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
+                x => x.Id == request.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
+                cancellationToken))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["formTemplateId"] = ["قالب فرم انتخاب‌شده فعال نیست یا به حساب جاری تعلق ندارد."]
+            });
 
         var now = DateTimeOffset.UtcNow;
         var plan = new PreventiveMaintenancePlan
         {
             Id = Guid.NewGuid(), TenantId = actor.TenantId, SiteId = asset.SiteId, AssetId = asset.Id,
+            FormTemplateId = request.FormTemplateId,
             Code = code, Title = request.Title.Trim(), Description = request.Description?.Trim(),
             Frequency = request.Frequency, IntervalValue = request.IntervalValue,
             AnchorDayOfMonth = request.FirstDueOn.Day,
@@ -127,6 +134,13 @@ public static class PreventiveMaintenanceEndpoints
             x => x.Id == planId && x.TenantId == actor.TenantId, cancellationToken);
         if (plan is null) return Results.NotFound();
         if (plan.Version != request.ExpectedVersion) return Results.Conflict(new { error = "The plan was changed by another user. Reload it and retry." });
+        if (request.FormTemplateId.HasValue && request.FormTemplateId != plan.FormTemplateId &&
+            !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
+                x => x.Id == request.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
+                cancellationToken))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["formTemplateId"] = ["قالب فرم انتخاب‌شده فعال نیست یا به حساب جاری تعلق ندارد."]
+            });
         var code = request.Code.Trim();
         if (await db.PreventiveMaintenancePlans.AnyAsync(x => x.TenantId == actor.TenantId && x.Id != planId && x.Code == code, cancellationToken))
             return Results.Conflict(new { error = "A preventive-maintenance plan with this code already exists in this tenant." });
@@ -134,6 +148,7 @@ public static class PreventiveMaintenanceEndpoints
         plan.Code = code;
         plan.Title = request.Title.Trim();
         plan.Description = request.Description?.Trim();
+        plan.FormTemplateId = request.FormTemplateId;
         plan.Frequency = request.Frequency;
         plan.IntervalValue = request.IntervalValue;
         plan.AnchorDayOfMonth = request.NextDueOn.Day;
@@ -219,7 +234,7 @@ public static class PreventiveMaintenanceEndpoints
     }
 
     private static PreventiveMaintenancePlanResponse ToResponse(PreventiveMaintenancePlan plan) => new(
-        plan.Id, plan.TenantId, plan.SiteId, plan.AssetId, plan.Code, plan.Title,
+        plan.Id, plan.TenantId, plan.SiteId, plan.AssetId, plan.FormTemplateId, plan.Code, plan.Title,
         plan.Description, plan.Frequency, plan.IntervalValue, plan.AnchorDayOfMonth,
         plan.AnchorIsMonthEnd, plan.NextDueOn, plan.LeadTimeDays, plan.AutoGenerateWorkOrder, plan.IsActive,
         plan.LastGeneratedAtUtc, plan.Version);
@@ -228,15 +243,15 @@ public static class PreventiveMaintenanceEndpoints
 public sealed record CreatePreventiveMaintenancePlanRequest(
     string Code, string Title, Guid AssetId, MaintenanceFrequency Frequency,
     int IntervalValue, DateOnly FirstDueOn, int LeadTimeDays = 0,
-    bool AutoGenerateWorkOrder = true, string? Description = null);
+    bool AutoGenerateWorkOrder = true, string? Description = null, Guid? FormTemplateId = null);
 
 public sealed record UpdatePreventiveMaintenancePlanRequest(
     string Code, string Title, string? Description, MaintenanceFrequency Frequency,
     int IntervalValue, DateOnly NextDueOn, int LeadTimeDays,
-    bool AutoGenerateWorkOrder, bool IsActive, int ExpectedVersion);
+    bool AutoGenerateWorkOrder, bool IsActive, int ExpectedVersion, Guid? FormTemplateId = null);
 
 public sealed record PreventiveMaintenancePlanResponse(
-    Guid Id, Guid TenantId, Guid SiteId, Guid AssetId, string Code, string Title,
+    Guid Id, Guid TenantId, Guid SiteId, Guid AssetId, Guid? FormTemplateId, string Code, string Title,
     string? Description, MaintenanceFrequency Frequency, int IntervalValue,
     int AnchorDayOfMonth, bool AnchorIsMonthEnd, DateOnly NextDueOn,
     int LeadTimeDays, bool AutoGenerateWorkOrder,

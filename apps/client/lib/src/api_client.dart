@@ -130,8 +130,13 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listWorkOrders() =>
       _getList('/api/v1/work-orders');
 
-  Future<List<Map<String, dynamic>>> listFormTemplates() =>
-      _getList('/api/v1/forms/templates');
+  Future<List<Map<String, dynamic>>> listFormTemplates({
+    bool includeInactive = false,
+  }) =>
+      _getList(
+        '/api/v1/forms/templates' +
+            (includeInactive ? '?includeInactive=true' : ''),
+      );
 
   Future<List<Map<String, dynamic>>> listFormSubmissions() =>
       _getList('/api/v1/forms/submissions');

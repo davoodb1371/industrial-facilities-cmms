@@ -22,6 +22,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _duePlans = [];
   List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _templates = [];
   bool _loading = false;
 
   @override
@@ -104,12 +105,14 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     final plans = await client.listPlans();
     final duePlans = await client.listDuePlans();
     final assets = await client.listAssets();
+    final templates = await client.listFormTemplates(includeInactive: true);
     if (!mounted) return;
     setState(() {
       _api = client;
       _plans = plans;
       _duePlans = duePlans;
       _assets = assets;
+      _templates = templates;
     });
   }
 
@@ -131,11 +134,13 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     final plans = await client.listPlans();
     final duePlans = await client.listDuePlans();
     final assets = await client.listAssets();
+    final templates = await client.listFormTemplates(includeInactive: true);
     if (!mounted) return;
     setState(() {
       _plans = plans;
       _duePlans = duePlans;
       _assets = assets;
+      _templates = templates;
     });
   }
 
@@ -144,7 +149,11 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (client == null) return;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => _PlanEditorDialog(assets: _assets, plan: plan),
+      builder: (context) => _PlanEditorDialog(
+        assets: _assets,
+        templates: _templates,
+        plan: plan,
+      ),
     );
     if (result == null || !mounted) return;
 
@@ -224,6 +233,17 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     } catch (error) {
       _showMessage(_friendlyError(error));
     }
+  }
+
+  String _formTemplateLabel(String? templateId) {
+    if (templateId == null || templateId.isEmpty) return 'بدون فرم پیوندشده';
+    for (final template in _templates) {
+      if (template['id'].toString() == templateId) {
+        final inactive = template['isActive'] == true ? '' : ' (نسخه غیرفعال)';
+        return template['title'].toString() + inactive;
+      }
+    }
+    return 'قالب فرم موجود نیست';
   }
 
   String _assetLabel(String assetId) {
@@ -473,6 +493,8 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 plan['intervalValue'].toString() +
                 ' ' +
                 _frequencyLabel(frequency) +
+                '\nفرم اجرایی: ' +
+                _formTemplateLabel(plan['formTemplateId']?.toString()) +
                 '\n' +
                 (plan['autoGenerateWorkOrder'] == true
                     ? 'تولید خودکار دستورکار فعال'
@@ -569,9 +591,14 @@ class _SummaryValue extends StatelessWidget {
 }
 
 class _PlanEditorDialog extends StatefulWidget {
-  const _PlanEditorDialog({required this.assets, this.plan});
+  const _PlanEditorDialog({
+    required this.assets,
+    required this.templates,
+    this.plan,
+  });
 
   final List<Map<String, dynamic>> assets;
+  final List<Map<String, dynamic>> templates;
   final Map<String, dynamic>? plan;
 
   @override
@@ -589,6 +616,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
 
   String _frequency = 'months';
   String? _assetId;
+  String? _formTemplateId;
   bool _autoGenerate = true;
   bool _isActive = true;
 
@@ -620,6 +648,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     );
     _frequency = plan?['frequency']?.toString() ?? 'months';
     _assetId = plan?['assetId']?.toString();
+    _formTemplateId = plan?['formTemplateId']?.toString();
     if (_assetId == null && widget.assets.isNotEmpty) {
       _assetId = widget.assets.first['id'].toString();
     }
@@ -653,6 +682,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
       'intervalValue': int.parse(_intervalController.text),
       'leadTimeDays': int.parse(_leadTimeController.text),
       'autoGenerateWorkOrder': _autoGenerate,
+      'formTemplateId': _formTemplateId,
       if (_isEditing) 'isActive': _isActive,
       if (_isEditing) 'expectedVersion': widget.plan!['version'],
       if (_isEditing) 'nextDueOn': dueDate,
@@ -724,6 +754,35 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                   controller: _descriptionController,
                   decoration: const InputDecoration(labelText: 'شرح'),
                   maxLines: 2,
+                ),
+                DropdownButtonFormField<String?>(
+                  initialValue: _formTemplateId,
+                  decoration: const InputDecoration(
+                    labelText: 'فرم و چک‌لیست اجرایی مرتبط',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('بدون فرم پیوندشده'),
+                    ),
+                    ...widget.templates
+                        .where((template) =>
+                            template['isActive'] == true ||
+                            template['id'].toString() == _formTemplateId)
+                        .map((template) {
+                      final active = template['isActive'] == true;
+                      return DropdownMenuItem<String?>(
+                        value: template['id'].toString(),
+                        enabled: active,
+                        child: Text(
+                          template['title'].toString() +
+                              (active ? '' : ' (نسخه غیرفعال؛ فقط سابقه)'),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }),
+                  ],
+                  onChanged: (value) => setState(() => _formTemplateId = value),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: _frequency,

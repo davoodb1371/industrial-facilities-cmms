@@ -13,6 +13,7 @@ public sealed class PreventiveWorkOrderFactoryTests
         var plan = new PreventiveMaintenancePlan
         {
             Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), SiteId = Guid.NewGuid(), AssetId = Guid.NewGuid(),
+            FormTemplateId = Guid.NewGuid(),
             Code = "PM-PUMP-01", Title = "Monthly pump inspection", Description = "Inspect seals and bearings"
         };
         var dueOn = new DateOnly(2027, 3, 31);
@@ -22,6 +23,7 @@ public sealed class PreventiveWorkOrderFactoryTests
         Assert.Equal(plan.TenantId, generated.WorkOrder.TenantId);
         Assert.Equal(plan.SiteId, generated.WorkOrder.SiteId);
         Assert.Equal<Guid?>(plan.AssetId, generated.WorkOrder.AssetId);
+        Assert.Equal(plan.FormTemplateId, generated.WorkOrder.FormTemplateId);
         Assert.Equal(WorkOrderType.Preventive, generated.WorkOrder.WorkOrderType);
         Assert.Equal(WorkOrderPriority.Medium, generated.WorkOrder.Priority);
         Assert.Equal(WorkOrderStatus.Open, generated.WorkOrder.Status);

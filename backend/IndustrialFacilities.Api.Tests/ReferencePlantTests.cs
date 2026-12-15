@@ -56,6 +56,12 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.Equal(HttpStatusCode.OK, plansResponse.StatusCode);
         using var plansDocument = JsonDocument.Parse(await plansResponse.Content.ReadAsStringAsync());
         Assert.True(plansDocument.RootElement.GetArrayLength() > 0);
+        Assert.All(
+            plansDocument.RootElement.EnumerateArray(),
+            plan => Assert.True(
+                plan.TryGetProperty("formTemplateId", out var formId) &&
+                formId.ValueKind == JsonValueKind.String,
+                "Reference maintenance plans should be linked to their executable form template."));
 
         using var formsResponse = await _client.GetAsync("/api/v1/forms/templates");
         Assert.Equal(HttpStatusCode.OK, formsResponse.StatusCode);

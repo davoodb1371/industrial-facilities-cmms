@@ -26,6 +26,7 @@ public static class PreventiveWorkOrderFactory
             TenantId = plan.TenantId,
             SiteId = plan.SiteId,
             AssetId = plan.AssetId,
+            FormTemplateId = plan.FormTemplateId,
             WorkOrderNumber = workOrderNumber,
             Title = plan.Title,
             Description = description,
