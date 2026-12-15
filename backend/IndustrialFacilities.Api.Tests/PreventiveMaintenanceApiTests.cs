@@ -45,6 +45,22 @@ public sealed class PreventiveMaintenanceApiTests : IClassFixture<ApiFactory>, I
     }
 
     [Fact]
+    public async Task Unauthenticated_user_cannot_read_preventive_maintenance_assets()
+    {
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/api/v1/preventive-maintenance/assets");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Maintenance_planner_can_list_eligible_assets_for_preventive_plans()
+    {
+        await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.MaintenancePlanner);
+        using var response = await _client.GetAsync("/api/v1/preventive-maintenance/assets");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Asset_viewer_cannot_create_preventive_maintenance_plan()
     {
         await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.AssetViewer);

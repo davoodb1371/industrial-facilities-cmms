@@ -10,6 +10,17 @@ void main() {
     expect(find.text('شناسنامه و بانک تجهیزات'), findsOneWidget);
     expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
   });
+
+  testWidgets('opens the preventive maintenance workspace', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    await tester.tap(find.text('برنامه نگهداری'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
+    expect(find.text('آدرس سرویس API'), findsOneWidget);
+    expect(find.text('توکن دسترسی (Bearer)'), findsOneWidget);
+  });
 }
 
 class MaterialAppForTest extends StatelessWidget {

@@ -1,0 +1,679 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'api_client.dart';
+
+class PreventiveMaintenancePage extends StatefulWidget {
+  const PreventiveMaintenancePage({super.key});
+
+  @override
+  State<PreventiveMaintenancePage> createState() =>
+      _PreventiveMaintenancePageState();
+}
+
+class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
+  final _baseUrlController = TextEditingController();
+  final _tokenController = TextEditingController();
+
+  PreventiveMaintenanceApiClient? _api;
+  List<Map<String, dynamic>> _plans = [];
+  List<Map<String, dynamic>> _duePlans = [];
+  List<Map<String, dynamic>> _assets = [];
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _baseUrlController.dispose();
+    _tokenController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    final baseUrl = _baseUrlController.text.trim();
+    final token = _tokenController.text.trim();
+    if (baseUrl.isEmpty || token.isEmpty) {
+      _showMessage('آدرس API و توکن دسترسی را وارد کنید.');
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      final client = PreventiveMaintenanceApiClient(
+        baseUrl: baseUrl,
+        bearerToken: token,
+      );
+      final plans = await client.listPlans();
+      final duePlans = await client.listDuePlans();
+      final assets = await client.listAssets();
+      if (!mounted) return;
+      setState(() {
+        _api = client;
+        _plans = plans;
+        _duePlans = duePlans;
+        _assets = assets;
+      });
+      _showMessage('اتصال برقرار شد؛ ' + plans.length.toString() + ' برنامه دریافت شد.');
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reload() async {
+    final client = _api;
+    if (client == null) return;
+    setState(() => _loading = true);
+    try {
+      await _loadData(client);
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadData(PreventiveMaintenanceApiClient client) async {
+    final plans = await client.listPlans();
+    final duePlans = await client.listDuePlans();
+    final assets = await client.listAssets();
+    if (!mounted) return;
+    setState(() {
+      _plans = plans;
+      _duePlans = duePlans;
+      _assets = assets;
+    });
+  }
+
+  Future<void> _openEditor({Map<String, dynamic>? plan}) async {
+    final client = _api;
+    if (client == null) return;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => _PlanEditorDialog(
+        assets: _assets,
+        plan: plan,
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      if (plan == null) {
+        await client.createPlan(result);
+        _showMessage('برنامه نگهداری ایجاد شد.');
+      } else {
+        await client.updatePlan(plan['id'].toString(), result);
+        _showMessage('برنامه نگهداری به‌روزرسانی شد.');
+      }
+      await _loadData(client);
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _generateDue() async {
+    final client = _api;
+    if (client == null) return;
+    setState(() => _loading = true);
+    try {
+      final result = await client.generateDue();
+      final count = result['generatedCount'] ?? 0;
+      await _loadData(client);
+      _showMessage(count.toString() + ' دستورکار ایجاد شد.');
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _showHistory(Map<String, dynamic> plan) async {
+    final client = _api;
+    if (client == null) return;
+    try {
+      final history = await client.getHistory(plan['id'].toString());
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('سوابق ' + plan['code'].toString()),
+          content: SizedBox(
+            width: 520,
+            height: 320,
+            child: history.isEmpty
+                ? const Center(
+                    child: Text('هنوز دستورکاری از این برنامه تولید نشده است.'),
+                  )
+                : ListView.separated(
+                    itemCount: history.length,
+                    separatorBuilder: (_, __) => const Divider(),
+                    itemBuilder: (context, index) {
+                      final item = history[index];
+                      return ListTile(
+                        leading: const Icon(Icons.assignment_outlined),
+                        title: Text('سررسید: ' + item['dueOn'].toString()),
+                        subtitle: Text(
+                          'شناسه دستورکار: ' + item['workOrderId'].toString(),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('بستن'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    }
+  }
+
+  String _assetLabel(String assetId) {
+    for (final asset in _assets) {
+      if (asset['id'].toString() == assetId) {
+        return asset['code'].toString() + ' - ' + asset['name'].toString();
+      }
+    }
+    return assetId;
+  }
+
+  String _frequencyLabel(String value) {
+    switch (value.toLowerCase()) {
+      case 'days':
+        return 'روز';
+      case 'weeks':
+        return 'هفته';
+      case 'months':
+        return 'ماه';
+      case 'years':
+        return 'سال';
+      default:
+        return value;
+    }
+  }
+
+  String _friendlyError(Object error) {
+    if (error is ApiException && error.statusCode == 401) {
+      return 'توکن معتبر نیست یا منقضی شده است (401).';
+    }
+    if (error is ApiException && error.statusCode == 403) {
+      return 'کاربر برای این عملیات در مستأجر جاری مجوز ندارد (403).';
+    }
+    return error.toString();
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('نگهداری پیشگیرانه'),
+        actions: [
+          if (_api != null) ...[
+            IconButton(
+              tooltip: 'بازخوانی',
+              onPressed: _loading ? null : _reload,
+              icon: const Icon(Icons.refresh),
+            ),
+            IconButton(
+              tooltip: 'تولید دستورکارهای سررسیدشده',
+              onPressed: _loading ? null : _generateDue,
+              icon: const Icon(Icons.playlist_add_check),
+            ),
+          ],
+        ],
+      ),
+      body: SafeArea(
+        child: _api == null ? _buildConnectionForm() : _buildWorkspace(),
+      ),
+      floatingActionButton: _api == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _loading ? null : () => _openEditor(),
+              icon: const Icon(Icons.add),
+              label: const Text('برنامه جدید'),
+            ),
+    );
+  }
+
+  Widget _buildConnectionForm() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.settings_ethernet, size: 42),
+                  const SizedBox(height: 12),
+                  Text(
+                    'اتصال به سرویس CMMS',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _baseUrlController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'آدرس سرویس API',
+                      hintText: 'https://cmms.example.com',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _tokenController,
+                    obscureText: true,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'توکن دسترسی (Bearer)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'توکن فقط تا زمان بسته‌شدن این صفحه در حافظه نگه‌داری می‌شود. '
+                    'در Android، آدرس باید به سرور قابل دسترسی از شبکه تلفن اشاره کند؛ '
+                    'از HTTPS استفاده کنید.',
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _loading ? null : _connect,
+                    icon: const Icon(Icons.link),
+                    label: const Text('اتصال و دریافت اطلاعات'),
+                  ),
+                  if (_loading) ...[
+                    const SizedBox(height: 16),
+                    const LinearProgressIndicator(),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWorkspace() {
+    final dueIds = _duePlans.map((plan) => plan['id'].toString()).toSet();
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          if (_loading) const LinearProgressIndicator(),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                alignment: WrapAlignment.spaceAround,
+                spacing: 24,
+                runSpacing: 12,
+                children: [
+                  _SummaryValue(label: 'کل برنامه‌ها', value: _plans.length),
+                  _SummaryValue(label: 'نزدیک به سررسید', value: _duePlans.length),
+                  _SummaryValue(
+                    label: 'تجهیزات قابل انتخاب',
+                    value: _assets.length,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'برنامه‌های نگهداری',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _loading ? null : _generateDue,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('تولید دستورکار'),
+              ),
+            ],
+          ),
+          if (_plans.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'برنامه‌ای ثبت نشده است. برای شروع، «برنامه جدید» را انتخاب کنید.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ..._plans.map((plan) {
+            final assetId = plan['assetId'].toString();
+            final frequency = plan['frequency'].toString();
+            final isDue = dueIds.contains(plan['id'].toString());
+            final title = plan['title'].toString() +
+                ' (' +
+                plan['code'].toString() +
+                ')';
+            final subtitle = _assetLabel(assetId) +
+                '\nسررسید بعدی: ' +
+                plan['nextDueOn'].toString() +
+                ' | هر ' +
+                plan['intervalValue'].toString() +
+                ' ' +
+                _frequencyLabel(frequency) +
+                '\n' +
+                (plan['autoGenerateWorkOrder'] == true
+                    ? 'تولید خودکار دستورکار فعال'
+                    : 'تولید خودکار غیرفعال') +
+                (plan['isActive'] == true ? '' : ' | غیرفعال');
+            return Card(
+              child: ListTile(
+                isThreeLine: true,
+                leading: CircleAvatar(
+                  child: Icon(
+                    isDue ? Icons.warning_amber : Icons.calendar_month,
+                  ),
+                ),
+                title: Text(title),
+                subtitle: Text(subtitle),
+                trailing: Wrap(
+                  spacing: 0,
+                  children: [
+                    IconButton(
+                      tooltip: 'سوابق',
+                      onPressed: () => _showHistory(plan),
+                      icon: const Icon(Icons.history),
+                    ),
+                    IconButton(
+                      tooltip: 'ویرایش',
+                      onPressed: _loading
+                          ? null
+                          : () => _openEditor(plan: plan),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ],
+                ),
+                onTap: () => _showHistory(plan),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryValue extends StatelessWidget {
+  const _SummaryValue({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value.toString(),
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+class _PlanEditorDialog extends StatefulWidget {
+  const _PlanEditorDialog({required this.assets, this.plan});
+
+  final List<Map<String, dynamic>> assets;
+  final Map<String, dynamic>? plan;
+
+  @override
+  State<_PlanEditorDialog> createState() => _PlanEditorDialogState();
+}
+
+class _PlanEditorDialogState extends State<_PlanEditorDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _codeController;
+  late final TextEditingController _titleController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _intervalController;
+  late final TextEditingController _dueDateController;
+  late final TextEditingController _leadTimeController;
+
+  String _frequency = 'months';
+  String? _assetId;
+  bool _autoGenerate = true;
+  bool _isActive = true;
+
+  bool get _isEditing => widget.plan != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final plan = widget.plan;
+    _codeController =
+        TextEditingController(text: plan?['code']?.toString() ?? '');
+    _titleController =
+        TextEditingController(text: plan?['title']?.toString() ?? '');
+    _descriptionController =
+        TextEditingController(text: plan?['description']?.toString() ?? '');
+    _intervalController = TextEditingController(
+      text: plan?['intervalValue']?.toString() ?? '1',
+    );
+    _dueDateController = TextEditingController(
+      text: plan?['nextDueOn']?.toString() ??
+          DateTime.now().toIso8601String().substring(0, 10),
+    );
+    _leadTimeController = TextEditingController(
+      text: plan?['leadTimeDays']?.toString() ?? '7',
+    );
+    _frequency = plan?['frequency']?.toString() ?? 'months';
+    _assetId = plan?['assetId']?.toString();
+    if (_assetId == null && widget.assets.isNotEmpty) {
+      _assetId = widget.assets.first['id'].toString();
+    }
+    _autoGenerate = plan?['autoGenerateWorkOrder'] as bool? ?? true;
+    _isActive = plan?['isActive'] as bool? ?? true;
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _intervalController.dispose();
+    _dueDateController.dispose();
+    _leadTimeController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    final date = DateTime.tryParse(_dueDateController.text.trim());
+    if (date == null) return;
+    final dueDate = date.toIso8601String().substring(0, 10);
+    final data = <String, dynamic>{
+      'code': _codeController.text.trim(),
+      'title': _titleController.text.trim(),
+      'description': _descriptionController.text.trim().isEmpty
+          ? null
+          : _descriptionController.text.trim(),
+      'frequency': _frequency,
+      'intervalValue': int.parse(_intervalController.text),
+      'leadTimeDays': int.parse(_leadTimeController.text),
+      'autoGenerateWorkOrder': _autoGenerate,
+      if (_isEditing) 'isActive': _isActive,
+      if (_isEditing) 'expectedVersion': widget.plan!['version'],
+      if (_isEditing) 'nextDueOn': dueDate,
+      if (!_isEditing) 'firstDueOn': dueDate,
+      if (!_isEditing) 'assetId': _assetId,
+    };
+    Navigator.of(context).pop(data);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_isEditing ? 'ویرایش برنامه نگهداری' : 'برنامه نگهداری جدید'),
+      content: SizedBox(
+        width: 520,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _codeController,
+                  decoration: const InputDecoration(
+                    labelText: 'کد برنامه',
+                    hintText: 'PM-PUMP-01',
+                  ),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    if (text.isEmpty || text.length > 40) {
+                      return 'کد الزامی و حداکثر ۴۰ نویسه است.';
+                    }
+                    if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(text)) {
+                      return 'فقط حروف لاتین، عدد و . _ - مجاز است.';
+                    }
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(labelText: 'عنوان برنامه'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'عنوان الزامی است.'
+                      : null,
+                ),
+                if (!_isEditing)
+                  DropdownButtonFormField<String>(
+                    value: _assetId,
+                    decoration: const InputDecoration(labelText: 'تجهیز'),
+                    items: widget.assets
+                        .map(
+                          (asset) => DropdownMenuItem<String>(
+                            value: asset['id'].toString(),
+                            child: Text(
+                              asset['code'].toString() +
+                                  ' - ' +
+                                  asset['name'].toString(),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => setState(() => _assetId = value),
+                    validator: (value) => value == null
+                        ? 'ابتدا یک تجهیز فعال انتخاب کنید.'
+                        : null,
+                  ),
+                TextFormField(
+                  controller: _descriptionController,
+                  decoration: const InputDecoration(labelText: 'شرح'),
+                  maxLines: 2,
+                ),
+                DropdownButtonFormField<String>(
+                  value: _frequency,
+                  decoration: const InputDecoration(labelText: 'تناوب'),
+                  items: const [
+                    DropdownMenuItem(value: 'days', child: Text('روز')),
+                    DropdownMenuItem(value: 'weeks', child: Text('هفته')),
+                    DropdownMenuItem(value: 'months', child: Text('ماه')),
+                    DropdownMenuItem(value: 'years', child: Text('سال')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _frequency = value);
+                  },
+                ),
+                TextFormField(
+                  controller: _intervalController,
+                  decoration: const InputDecoration(labelText: 'فاصله تناوب'),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    final number = int.tryParse(value ?? '');
+                    return number == null || number < 1 || number > 365
+                        ? 'عدد باید بین ۱ تا ۳۶۵ باشد.'
+                        : null;
+                  },
+                ),
+                TextFormField(
+                  controller: _dueDateController,
+                  decoration: const InputDecoration(
+                    labelText: 'تاریخ اولین / سررسید بعدی',
+                    hintText: '2027-03-31',
+                  ),
+                  validator: (value) {
+                    return DateTime.tryParse(value?.trim() ?? '') == null
+                        ? 'تاریخ را با قالب YYYY-MM-DD وارد کنید.'
+                        : null;
+                  },
+                ),
+                TextFormField(
+                  controller: _leadTimeController,
+                  decoration: const InputDecoration(
+                    labelText: 'هشدار چند روز قبل از سررسید',
+                  ),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    final number = int.tryParse(value ?? '');
+                    return number == null || number < 0 || number > 365
+                        ? 'عدد باید بین ۰ تا ۳۶۵ باشد.'
+                        : null;
+                  },
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('تولید خودکار دستورکار'),
+                  value: _autoGenerate,
+                  onChanged: (value) =>
+                      setState(() => _autoGenerate = value ?? false),
+                ),
+                if (_isEditing)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('برنامه فعال باشد'),
+                    value: _isActive,
+                    onChanged: (value) =>
+                        setState(() => _isActive = value ?? false),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('انصراف'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: const Text('ذخیره'),
+        ),
+      ],
+    );
+  }
+}

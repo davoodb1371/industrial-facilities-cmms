@@ -12,6 +12,7 @@ public static class PreventiveMaintenanceEndpoints
     {
         var group = endpoints.MapGroup("/api/v1/preventive-maintenance");
         group.MapGet("/plans", ListPlans).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
+        group.MapGet("/assets", ListEligibleAssets).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
         group.MapGet("/plans/due", ListDuePlans).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
         group.MapGet("/plans/{planId:guid}", GetPlan).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
         group.MapGet("/plans/{planId:guid}/history", GetPlanHistory).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
@@ -19,6 +20,21 @@ public static class PreventiveMaintenanceEndpoints
         group.MapPut("/plans/{planId:guid}", UpdatePlan).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
         group.MapPost("/generate-due", GenerateDueWorkOrders).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
         return endpoints;
+    }
+
+    private static async Task<IResult> ListEligibleAssets(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var assets = await db.Assets.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId && x.Status != AssetStatus.Retired)
+            .OrderBy(x => x.Code)
+            .Take(500)
+            .Select(x => new PreventiveMaintenanceAssetOptionResponse(
+                x.Id, x.Code, x.Name, x.SiteId))
+            .ToListAsync(cancellationToken);
+        return Results.Ok(assets);
     }
 
     private static async Task<IResult> ListPlans(FacilitiesDbContext db, RequestActor actor, CancellationToken cancellationToken)
@@ -225,6 +241,9 @@ public sealed record PreventiveMaintenancePlanResponse(
     int AnchorDayOfMonth, bool AnchorIsMonthEnd, DateOnly NextDueOn,
     int LeadTimeDays, bool AutoGenerateWorkOrder,
     bool IsActive, DateTimeOffset? LastGeneratedAtUtc, int Version);
+
+public sealed record PreventiveMaintenanceAssetOptionResponse(
+    Guid Id, string Code, string Name, Guid SiteId);
 
 public sealed record PreventiveMaintenanceOccurrenceResponse(
     Guid Id, Guid PlanId, Guid AssetId, Guid WorkOrderId, DateOnly DueOn,

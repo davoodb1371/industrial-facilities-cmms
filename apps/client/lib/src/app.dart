@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'preventive_maintenance_page.dart';
+
 class AppHomePage extends StatelessWidget {
   const AppHomePage({super.key});
 
@@ -59,7 +61,7 @@ class AppHomePage extends StatelessWidget {
                           childAspectRatio: isWide ? 3.2 : 4.2,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          children: const [
+                          children: [
                             _ModuleCard(
                               icon: Icons.precision_manufacturing_outlined,
                               title: 'شناسنامه و بانک تجهیزات',
@@ -68,7 +70,15 @@ class AppHomePage extends StatelessWidget {
                             _ModuleCard(
                               icon: Icons.calendar_month_outlined,
                               title: 'برنامه نگهداری',
-                              description: 'تقویمی، کارکردی و وضعیت‌محور',
+                              description: 'تقویم سررسید، تناوب و تولید دستورکار',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        const PreventiveMaintenancePage(),
+                                  ),
+                                );
+                              },
                             ),
                             _ModuleCard(
                               icon: Icons.assignment_outlined,
@@ -129,9 +139,8 @@ class _PrototypeNotice extends StatelessWidget {
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
-                'این نسخه، نمونه فنی اولیه رابط کاربری است. '
-                'ماژول‌های عملیاتی، پایگاه داده و اتصال به سرور در مراحل بعدی '
-                'بر اساس نقشه راه پیاده‌سازی و آزمایش می‌شوند.',
+                'ماژول نگهداری پیشگیرانه به سرویس API متصل شده است. '
+                'سایر ماژول‌ها در مراحل بعدی بر اساس نقشه راه پیاده‌سازی می‌شوند.',
               ),
             ),
           ],
@@ -146,36 +155,43 @@ class _ModuleCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.description,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String description;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (onTap != null) const Icon(Icons.chevron_left),
+            ],
+          ),
         ),
       ),
     );
