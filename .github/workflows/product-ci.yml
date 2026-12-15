@@ -158,6 +158,35 @@ jobs:
           Copy-Item ../../tools/windows/Run-IFCMMS-Demo.cmd build/windows/x64/runner/Release/
           Copy-Item ../../tools/windows/Stop-IFCMMS-Demo.ps1 build/windows/x64/runner/Release/
           Copy-Item ../../tools/windows/Stop-IFCMMS-Demo.cmd build/windows/x64/runner/Release/
+      - name: Validate demo PowerShell launchers with Windows PowerShell 5.1 parser
+        shell: powershell
+        run: |
+          $scriptPaths = @(
+            "../../tools/windows/Run-IFCMMS-Demo.ps1",
+            "../../tools/windows/Stop-IFCMMS-Demo.ps1",
+            "build/windows/x64/runner/Release/Run-IFCMMS-Demo.ps1",
+            "build/windows/x64/runner/Release/Stop-IFCMMS-Demo.ps1"
+          )
+          foreach ($scriptPath in $scriptPaths) {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $scriptPath), [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "PowerShell syntax validation failed for $scriptPath"
+            }
+            $scriptText = [System.IO.File]::ReadAllText((Resolve-Path $scriptPath))
+            if ($scriptText -match '[^\x00-\x7F]') {
+              throw "Windows PowerShell 5.1 launcher must be ASCII-only: $scriptPath"
+            }
+          }
+          $runText = [System.IO.File]::ReadAllText((Resolve-Path "../../tools/windows/Run-IFCMMS-Demo.ps1"))
+          if ($runText -notmatch '\$dbPort = 5433' -or $runText -notmatch 'initdb\.exe') {
+            throw "Launcher does not configure its isolated PostgreSQL cluster."
+          }
+          if ($runText -match 'Port=5432;Database=ifcmms_dev') {
+            throw "Launcher must not connect the demo database to the existing port-5432 cluster."
+          }
       - name: Upload Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
