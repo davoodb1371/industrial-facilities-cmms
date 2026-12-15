@@ -889,10 +889,12 @@ class _FormFieldDraft {
   _FormFieldDraft({
     String codeValue = '',
     String labelValue = '',
-    this.dataType = 'text',
+    String dataTypeValue = 'text',
     String optionsValue = '',
-    this.required = true,
+    bool requiredValue = true,
   }) {
+    dataType = dataTypeValue;
+    required = requiredValue;
     code.text = codeValue;
     label.text = labelValue;
     options.text = optionsValue;

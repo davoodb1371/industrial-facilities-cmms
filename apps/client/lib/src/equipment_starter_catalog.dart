@@ -1,4 +1,4 @@
-const industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
+final industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
   {
     'code': 'ROTATING',
     'name': 'تجهیزات دوار',
