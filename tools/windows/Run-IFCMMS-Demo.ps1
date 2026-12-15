@@ -47,13 +47,15 @@ foreach ($toolPath in @($pgReady, $pgCtl, $initdb, $psql, $createdb, (Join-Path 
     }
 }
 
-# Refuse to overwrite an incomplete cluster. A completed cluster is persistent
-# across demo launches, so demo records are retained until the user removes it.
-if (-not (Test-Path (Join-Path $demoPgData 'PG_VERSION'))) {
+# Preserve incomplete or legacy demo clusters, but never silently delete them.
+$postgresLog = Join-Path $logs 'postgres-demo.log'
+$env:PGPASSWORD = $dbPassword
+
+function Initialize-PrivateDemoCluster {
     if (Test-Path $demoPgData) {
-        $existingItems = @(Get-ChildItem -Force -Path $demoPgData -ErrorAction SilentlyContinue)
-        if ($existingItems.Count -gt 0) {
-            throw "An incomplete IFCMMS demo database folder exists at $demoPgData. Rename or remove that folder, then run this launcher again."
+        $items = @(Get-ChildItem -Force -Path $demoPgData -ErrorAction SilentlyContinue)
+        if ($items.Count -gt 0) {
+            throw "Refusing to initialize over a non-empty PostgreSQL folder: $demoPgData"
         }
     }
     else {
@@ -63,10 +65,12 @@ if (-not (Test-Path (Join-Path $demoPgData 'PG_VERSION'))) {
     $passwordFile = Join-Path $localData 'postgres-init-password.tmp'
     [System.IO.File]::WriteAllText($passwordFile, $dbPassword + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
     try {
-        Write-Host 'Initializing the private IFCMMS demo database (first launch only)...'
-        & $initdb -D $demoPgData -U $dbUser "--pwfile=$passwordFile" --auth-host=scram-sha-256 --auth-local=trust
-        if ($LASTEXITCODE -ne 0) {
-            throw 'PostgreSQL could not initialize the private IFCMMS demo database. Check that the PostgreSQL 18.7 tools match and that the local disk has free space.'
+        Write-Host 'Initializing the private IFCMMS demo database with UTF-8 encoding...'
+        $initOutput = & $initdb -D $demoPgData -U $dbUser "--pwfile=$passwordFile" --auth-host=scram-sha-256 --auth-local=trust --locale=C --encoding=UTF8 2>&1
+        $initExitCode = $LASTEXITCODE
+        $initOutput | ForEach-Object { Write-Host $_ }
+        if ($initExitCode -ne 0) {
+            throw 'PostgreSQL could not initialize the private UTF-8 demo database. Check that the PostgreSQL 18.7 tools match and that the local disk has free space.'
         }
     }
     finally {
@@ -74,31 +78,68 @@ if (-not (Test-Path (Join-Path $demoPgData 'PG_VERSION'))) {
     }
 }
 
-# Start only the private cluster owned by this demo. No CREATEDB grant is
-# needed because initdb creates the local ifcmms role as the cluster superuser.
-$postgresLog = Join-Path $logs 'postgres-demo.log'
-& $pgCtl status -D $demoPgData 2>&1 | Out-Null
-$pgStatus = $LASTEXITCODE
-if ($pgStatus -ne 0) {
-    Write-Host "Starting the private IFCMMS PostgreSQL server on 127.0.0.1:$dbPort..."
-    & $pgCtl start -D $demoPgData -l $postgresLog -o "-h 127.0.0.1 -p $dbPort" -w -t 30
+function Start-PrivateDemoCluster {
+    & $pgCtl status -D $demoPgData 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
-        throw "Could not start the private IFCMMS PostgreSQL server on port $dbPort. Check the log: $postgresLog. Make sure port $dbPort is available."
+        Write-Host "Starting the private IFCMMS PostgreSQL server on 127.0.0.1:$dbPort..."
+        & $pgCtl start -D $demoPgData -l $postgresLog -o "-h 127.0.0.1 -p $dbPort" -w -t 30 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
+            throw "Could not start the private IFCMMS PostgreSQL server on port $dbPort. Check the log: $postgresLog. Make sure port $dbPort is available."
+        }
+        Set-Content -Path $demoPgMarker -Value 'started-by-ifcmms-demo' -Encoding ASCII
     }
-    Set-Content -Path $demoPgMarker -Value 'started-by-ifcmms-demo' -Encoding ASCII
+
+    $isReady = $false
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        & $pgReady -h 127.0.0.1 -p $dbPort -q
+        if ($LASTEXITCODE -eq 0) { $isReady = $true; break }
+        Start-Sleep -Seconds 1
+    }
+    if (-not $isReady) {
+        if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
+        throw "The private IFCMMS PostgreSQL server did not become ready on port $dbPort. Check the log: $postgresLog"
+    }
+
+    $encoding = & $psql -w -h 127.0.0.1 -p $dbPort -U $dbUser -d postgres -tAc "SHOW server_encoding;"
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Could not inspect the encoding of the private IFCMMS PostgreSQL cluster.'
+    }
+    return ($encoding | Out-String).Trim()
 }
 
-$env:PGPASSWORD = $dbPassword
-$ready = $false
-for ($i = 0; $i -lt 30; $i++) {
-    & $pgReady -h 127.0.0.1 -p $dbPort -q
-    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-    Start-Sleep -Seconds 1
+if (-not (Test-Path (Join-Path $demoPgData 'PG_VERSION'))) {
+    if (Test-Path $demoPgData) {
+        $incompleteItems = @(Get-ChildItem -Force -Path $demoPgData -ErrorAction SilentlyContinue)
+        if ($incompleteItems.Count -gt 0) {
+            $incompleteBackup = Join-Path $localData ("postgres-data-incomplete-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+            Move-Item -LiteralPath $demoPgData -Destination $incompleteBackup
+            Write-Host "Preserved incomplete previous demo data at: $incompleteBackup" -ForegroundColor Yellow
+        }
+    }
+    Initialize-PrivateDemoCluster
 }
-if (-not $ready) {
-    if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
-    throw "The private IFCMMS PostgreSQL server did not become ready on port $dbPort. Check the log: $postgresLog"
+
+# Existing demo clusters are checked on startup. A legacy WIN1252 cluster is
+# stopped and moved aside intact; a fresh UTF-8 cluster is then initialized.
+$serverEncoding = Start-PrivateDemoCluster
+if ($serverEncoding -ne 'UTF8') {
+    Write-Host "The previous demo database uses $serverEncoding. Preserving it and creating a UTF-8 database for Persian text..." -ForegroundColor Yellow
+    & $pgCtl stop -D $demoPgData -m fast -w -t 30 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not stop the old demo database before replacing its encoding. Check: $postgresLog"
+    }
+
+    $legacyBackup = Join-Path $localData ("postgres-data-legacy-" + $serverEncoding + "-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Move-Item -LiteralPath $demoPgData -Destination $legacyBackup
+    Remove-Item $demoPgMarker -Force -ErrorAction SilentlyContinue
+    Write-Host "Previous demo database preserved at: $legacyBackup" -ForegroundColor Yellow
+
+    Initialize-PrivateDemoCluster
+    $serverEncoding = Start-PrivateDemoCluster
+}
+if ($serverEncoding -ne 'UTF8') {
+    throw "The private demo PostgreSQL cluster must use UTF8, but it reports $serverEncoding."
 }
 
 $dbCheck = & $psql -w -h 127.0.0.1 -p $dbPort -U $dbUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$dbName';"
@@ -111,6 +152,12 @@ if (($dbCheck | Out-String).Trim() -ne '1') {
         throw "Could not create the private demo database $dbName. Check the PostgreSQL log: $postgresLog"
     }
 }
+
+$dbEncoding = & $psql -w -h 127.0.0.1 -p $dbPort -U $dbUser -d $dbName -tAc "SHOW server_encoding;"
+if ($LASTEXITCODE -ne 0 -or ($dbEncoding | Out-String).Trim() -ne 'UTF8') {
+    throw "The $dbName database is not using UTF8. The demo API cannot safely store Persian text."
+}
+
 
 $existingApi = $false
 try {
