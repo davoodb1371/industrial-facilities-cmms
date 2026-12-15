@@ -77,12 +77,14 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
       final result = await DemoApiSession.client.askMaintenanceAssistant(question);
       final fromModel = (result['source'] ?? 'rules').toString() == 'model';
       final remoteAnswer = (result['answer'] ?? '').toString().trim();
-      answer = fromModel && remoteAnswer.isNotEmpty
+      answer = remoteAnswer.isNotEmpty
           ? remoteAnswer
           : _snapshot.answerLocally(question);
       source = fromModel
-          ? 'پاسخ مدل زبانی'
-          : 'موتور تصمیم‌یارِ قابل توضیح';
+          ? 'تحلیل مدل هوش مصنوعی'
+          : remoteAnswer.isNotEmpty
+              ? 'موتور قواعد مهندسی سرور'
+              : 'موتور تصمیم‌یار محلی';
       _modelConfigured = result['modelConfigured'] == true;
     } catch (_) {
       answer = _snapshot.answerLocally(question);
@@ -98,6 +100,8 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
 
     if (_isGenerateCommand(question)) {
       await _confirmGenerateDue();
+    } else if (_isCreateWorkOrderCommand(question)) {
+      await _confirmCreateWorkOrder(question);
     }
   }
 
@@ -107,6 +111,250 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
         q.contains('ایجاد دستورکار') ||
         q.contains('دستورکارهای سررسید') ||
         q.contains('برنامه‌های سررسید را اجرا');
+  }
+
+  bool _isCreateWorkOrderCommand(String value) {
+    final q = value.toLowerCase();
+    final explicitAction =
+        q.contains('ثبت کن') || q.contains('ایجاد کن') || q.contains('بساز');
+    return q.contains('دستورکار') && explicitAction &&
+        !_isGenerateCommand(q);
+  }
+
+  Future<void> _confirmCreateWorkOrder(String command) async {
+    if (DemoApiSession.bearerToken.isEmpty ||
+        DemoApiSession.offlineReadOnlyMode) {
+      _appendSystem(
+        'برای ثبت دستورکار، اتصال زنده و مجوز ایجاد دستورکار لازم است. '
+        'در حالت آفلاین فقط تحلیل و مشاهده مجاز است.',
+      );
+      return;
+    }
+
+    List<Map<String, dynamic>> sites;
+    List<Map<String, dynamic>> assets;
+    setState(() => _sending = true);
+    try {
+      final api = DemoApiSession.client;
+      final results = await Future.wait([
+        api.listSites(),
+        api.listAssetRegistry(),
+      ]);
+      sites = results[0];
+      assets = results[1];
+    } catch (error) {
+      _appendSystem('برای آماده‌سازی دستورکار، دریافت سایت‌ها و تجهیزات ناموفق بود: ' + error.toString());
+      return;
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+
+    if (!mounted) return;
+    if (sites.isEmpty) {
+      _appendSystem('هیچ سایت فعالی در این tenant ثبت نشده است؛ ابتدا سایت را تعریف کن.');
+      return;
+    }
+
+    final q = command.toLowerCase();
+    final matchingAssets = assets.where((asset) {
+      final code = (asset['code'] ?? '').toString().trim().toLowerCase();
+      return code.length >= 3 && q.contains(code);
+    }).toList(growable: false);
+    String? selectedAssetId =
+        matchingAssets.length == 1 ? matchingAssets.single['id'].toString() : null;
+    String selectedSiteId = sites.first['id'].toString();
+    if (selectedAssetId != null) {
+      final matched = matchingAssets.single;
+      final matchedSiteId = (matched['siteId'] ?? '').toString();
+      if (sites.any((site) => site['id'].toString() == matchedSiteId)) {
+        selectedSiteId = matchedSiteId;
+      } else {
+        selectedAssetId = null;
+      }
+    }
+
+    final title = TextEditingController();
+    final description = TextEditingController(text: command);
+    var type = q.contains('اضطراری') || q.contains('emergency')
+        ? 'emergency'
+        : q.contains('اورهال')
+            ? 'overhaul'
+            : q.contains('بازرسی')
+                ? 'inspection'
+                : q.contains('پیشگیرانه') || q.contains(' pm ')
+                    ? 'preventive'
+                    : 'corrective';
+    var priority = q.contains('بحرانی') || q.contains('critical')
+        ? 'critical'
+        : q.contains('زیاد') || q.contains('high')
+            ? 'high'
+            : q.contains('کم') || q.contains('low')
+                ? 'low'
+                : 'medium';
+
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('بازبینی و تأیید دستورکار جدید'),
+            content: SizedBox(
+              width: 540,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F5F6),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'دستیار فقط پیش‌نویس را آماده کرده است. قبل از ثبت، عنوان، سایت، تجهیز و اولویت را بررسی کن.',
+                        style: TextStyle(fontSize: 10, height: 1.7, color: _muted),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: title,
+                      decoration: const InputDecoration(
+                        labelText: 'عنوان دستورکار *',
+                        hintText: 'مثلاً: بررسی نشتی مکانیکال سیل پمپ',
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    TextField(
+                      controller: description,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(labelText: 'شرح و زمینه درخواست'),
+                    ),
+                    const SizedBox(height: 9),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedSiteId,
+                      decoration: const InputDecoration(labelText: 'سایت'),
+                      items: sites.map((site) => DropdownMenuItem<String>(
+                        value: site['id'].toString(),
+                        child: Text((site['name'] ?? site['code'] ?? 'سایت').toString()),
+                      )).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() {
+                          selectedSiteId = value;
+                          if (selectedAssetId != null &&
+                              !assets.any((asset) =>
+                                  asset['id'].toString() == selectedAssetId &&
+                                  asset['siteId'].toString() == selectedSiteId)) {
+                            selectedAssetId = null;
+                          }
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 9),
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedAssetId,
+                      decoration: const InputDecoration(labelText: 'تجهیز مرتبط (اختیاری)'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون اتصال به تجهیز'),
+                        ),
+                        ...assets.where((asset) =>
+                            asset['siteId'].toString() == selectedSiteId).map((asset) =>
+                              DropdownMenuItem<String?>(
+                                value: asset['id'].toString(),
+                                child: Text(
+                                  (asset['code'] ?? '').toString() + ' — ' +
+                                  (asset['name'] ?? '').toString(),
+                                ),
+                              )),
+                      ],
+                      onChanged: (value) => setDialogState(() => selectedAssetId = value),
+                    ),
+                    const SizedBox(height: 9),
+                    DropdownButtonFormField<String>(
+                      initialValue: type,
+                      decoration: const InputDecoration(labelText: 'نوع کار'),
+                      items: const [
+                        DropdownMenuItem(value: 'corrective', child: Text('تعمیر اصلاحی')),
+                        DropdownMenuItem(value: 'preventive', child: Text('پیشگیرانه')),
+                        DropdownMenuItem(value: 'inspection', child: Text('بازرسی')),
+                        DropdownMenuItem(value: 'emergency', child: Text('اضطراری')),
+                        DropdownMenuItem(value: 'overhaul', child: Text('اورهال')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setDialogState(() => type = value);
+                      },
+                    ),
+                    const SizedBox(height: 9),
+                    DropdownButtonFormField<String>(
+                      initialValue: priority,
+                      decoration: const InputDecoration(labelText: 'اولویت'),
+                      items: const [
+                        DropdownMenuItem(value: 'low', child: Text('کم')),
+                        DropdownMenuItem(value: 'medium', child: Text('متوسط')),
+                        DropdownMenuItem(value: 'high', child: Text('زیاد')),
+                        DropdownMenuItem(value: 'critical', child: Text('بحرانی')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setDialogState(() => priority = value);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('بازگشت'),
+              ),
+              FilledButton.icon(
+                onPressed: () {
+                  if (title.text.trim().isEmpty) return;
+                  Navigator.pop(dialogContext, {
+                    'workOrderNumber': 'WO-' +
+                        DateTime.now().toUtc().microsecondsSinceEpoch.toString(),
+                    'siteId': selectedSiteId,
+                    'assetId': selectedAssetId,
+                    'title': title.text.trim(),
+                    'description': description.text.trim().isEmpty
+                        ? null
+                        : description.text.trim(),
+                    'workOrderType': type,
+                    'priority': priority,
+                    'scheduledStartAtUtc': null,
+                    'dueAtUtc': null,
+                  });
+                },
+                icon: const Icon(Icons.check_circle_outline_rounded),
+                label: const Text('تأیید و ثبت دستورکار'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    title.dispose();
+    description.dispose();
+    if (body == null || !mounted) return;
+
+    setState(() => _sending = true);
+    try {
+      await DemoApiSession.client.createWorkOrder(body);
+      await widget.onDataChanged();
+      _appendSystem(
+        'دستورکار ' + body['workOrderNumber'].toString() +
+        ' با موفقیت ثبت شد. رکورد با وضعیت «باز» ایجاد شد؛ تخصیص نیروی اجرایی و برنامه‌ریزی زمان باید در گردش‌کار مربوط انجام شود.',
+      );
+    } catch (error) {
+      _appendSystem('ثبت دستورکار انجام نشد: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _confirmGenerateDue() async {
@@ -263,6 +511,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
                   _promptChip('چه PMهایی عقب افتاده‌اند؟'),
                   _promptChip('دستورکارهای بدون مسئول کدام‌اند؟'),
                   _promptChip('دستورکارهای سررسید را تولید کن'),
+                  _promptChip('یک دستورکار اصلاحی جدید ثبت کن'),
                   _promptChip('کدام شناسنامه‌ها ناقص‌اند؟'),
                 ],
               ),
