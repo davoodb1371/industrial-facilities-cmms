@@ -436,6 +436,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
             ),
           ..._plans.map((plan) {
             final assetId = plan['assetId'].toString();
+            final frequency = plan['frequency'].toString();
             final isDue = dueIds.contains(plan['id'].toString());
             final title =
                 plan['title'].toString() + ' (' + plan['code'].toString() + ')';
