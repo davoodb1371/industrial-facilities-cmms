@@ -311,6 +311,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.Property(x => x.TemplateCode).HasMaxLength(40).IsRequired();
             entity.Property(x => x.TemplateTitle).HasMaxLength(160).IsRequired();
             entity.Property(x => x.ValuesJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.SchemaSnapshotJson).HasColumnType("jsonb").IsRequired();
             entity.HasIndex(x => new { x.TenantId, x.SubmittedAtUtc });
             entity.HasIndex(x => new { x.TenantId, x.SiteId, x.SubmittedAtUtc });
             entity.HasIndex(x => new { x.TenantId, x.AssetId, x.SubmittedAtUtc });

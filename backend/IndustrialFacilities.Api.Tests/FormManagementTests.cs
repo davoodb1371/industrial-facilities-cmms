@@ -86,6 +86,7 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.Equal(template.Id, created.TemplateId);
         Assert.Equal(1, created.TemplateVersion);
         Assert.Equal("pass", created.Values.GetProperty("result").GetString());
+        Assert.Equal("result", created.SchemaSnapshot.GetProperty("fields")[0].GetProperty("code").GetString());
 
         using var otherTenant = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
         using var hiddenResponse = await otherTenant.GetAsync($"/api/v1/forms/submissions/{created.Id}");

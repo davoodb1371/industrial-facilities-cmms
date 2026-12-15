@@ -207,6 +207,7 @@ public static partial class FormManagementEndpoints
             AssetId = request.AssetId,
             WorkOrderId = request.WorkOrderId,
             ValuesJson = request.Values.GetRawText(),
+            SchemaSnapshotJson = template.SchemaJson,
             SubmittedAtUtc = DateTimeOffset.UtcNow,
             SubmittedByUserId = actor.UserId
         };
@@ -265,11 +266,12 @@ public static partial class FormManagementEndpoints
     private static FormSubmissionResponse ToSubmissionResponse(FormSubmission submission)
     {
         using var document = JsonDocument.Parse(submission.ValuesJson);
+        using var schemaDocument = JsonDocument.Parse(submission.SchemaSnapshotJson);
         return new FormSubmissionResponse(
             submission.Id, submission.TemplateId, submission.TemplateCode,
             submission.TemplateTitle, submission.TemplateVersion, submission.SiteId,
-            submission.AssetId, submission.WorkOrderId, document.RootElement.Clone(),
-            submission.SubmittedAtUtc, submission.SubmittedByUserId);
+            submission.AssetId, submission.WorkOrderId, schemaDocument.RootElement.Clone(),
+            document.RootElement.Clone(), submission.SubmittedAtUtc, submission.SubmittedByUserId);
     }
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,39}$", RegexOptions.CultureInvariant)]
@@ -310,6 +312,7 @@ public sealed record FormSubmissionResponse(
     Guid SiteId,
     Guid? AssetId,
     Guid? WorkOrderId,
+    JsonElement SchemaSnapshot,
     JsonElement Values,
     DateTimeOffset SubmittedAtUtc,
     Guid SubmittedByUserId);

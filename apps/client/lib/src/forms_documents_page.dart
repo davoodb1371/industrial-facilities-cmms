@@ -1,6 +1,12 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 
@@ -420,6 +426,23 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
           ),
         ),
         actions: [
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _PrintableFormPage(
+                    item: item,
+                    sites: _sites,
+                    assets: _assets,
+                    workOrders: _orders,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.print_outlined),
+            label: const Text('چاپ و PDF A4'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('بستن'),
@@ -598,6 +621,502 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                 child: const Text('ورود دمو و دریافت فرم‌ها'),
               ),
             ],
+          ),
+        ),
+      );
+}
+
+class _PrintableFormPage extends StatefulWidget {
+  const _PrintableFormPage({
+    required this.item,
+    required this.sites,
+    required this.assets,
+    required this.workOrders,
+  });
+
+  final Map<String, dynamic> item;
+  final List<Map<String, dynamic>> sites;
+  final List<Map<String, dynamic>> assets;
+  final List<Map<String, dynamic>> workOrders;
+
+  @override
+  State<_PrintableFormPage> createState() => _PrintableFormPageState();
+}
+
+class _PrintableFormPageState extends State<_PrintableFormPage> {
+  static const _companyPreferenceKey = 'ifcmms.print.companyName';
+  static const double _pageWidth = 794;
+  static const double _pageHeight = 1123;
+
+  final _companyController = TextEditingController();
+  final _pageController = PageController();
+  List<List<Map<String, dynamic>>> _pages = [];
+  List<GlobalKey> _pageKeys = [];
+  bool _printing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _preparePages();
+    _loadCompanyName();
+    _companyController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _companyController.dispose();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _preparePages() {
+    final values = widget.item['values'] as Map? ?? const {};
+    final snapshot = widget.item['schemaSnapshot'] as Map? ?? const {};
+    final rawFields = snapshot['fields'] as List? ?? const [];
+    final fields = rawFields
+        .map((field) => Map<String, dynamic>.from(field as Map))
+        .toList();
+
+    if (fields.isEmpty) {
+      for (final entry in values.entries) {
+        fields.add({'code': entry.key.toString(), 'label': entry.key.toString()});
+      }
+    }
+
+    _pages = [];
+    const firstPageCapacity = 12;
+    const nextPageCapacity = 17;
+    var start = 0;
+    while (start < fields.length) {
+      final capacity = _pages.isEmpty ? firstPageCapacity : nextPageCapacity;
+      final end = (start + capacity).clamp(0, fields.length);
+      _pages.add(fields.sublist(start, end));
+      start = end;
+    }
+    if (_pages.isEmpty) _pages.add([]);
+    _pageKeys = List.generate(_pages.length, (_) => GlobalKey());
+  }
+
+  Future<void> _loadCompanyName() async {
+    try {
+      final preferences = SharedPreferencesAsync();
+      final saved = await preferences.getString(_companyPreferenceKey);
+      if (!mounted || saved == null || saved.trim().isEmpty) return;
+      _companyController.text = saved;
+    } catch (_) {
+      // Printing stays available even when platform preferences are unavailable.
+    }
+  }
+
+  String _lookupName(
+    List<Map<String, dynamic>> records,
+    Object? id,
+  ) {
+    if (id == null) return 'ثبت نشده';
+    for (final item in records) {
+      if (item['id'].toString() == id.toString()) {
+        return (item['name'] ?? item['title'] ?? id).toString();
+      }
+    }
+    return id.toString();
+  }
+
+  String _valueText(Object? value) {
+    if (value == null) return '—';
+    if (value is bool) return value ? 'بله' : 'خیر';
+    if (value is List) return value.map((item) => item.toString()).join('، ');
+    if (value is Map) return const JsonEncoder.withIndent('  ').convert(value);
+    final text = value.toString().trim();
+    return text.isEmpty ? '—' : text;
+  }
+
+  String _submittedAt() {
+    final raw = widget.item['submittedAtUtc']?.toString();
+    if (raw == null) return '—';
+    final date = DateTime.tryParse(raw)?.toLocal();
+    if (date == null) return raw;
+    String two(int value) => value.toString().padLeft(2, '0');
+    return date.year.toString() + '/' + two(date.month) + '/' +
+        two(date.day) + '  ' + two(date.hour) + ':' + two(date.minute);
+  }
+
+  Future<void> _printPdf() async {
+    if (_printing) return;
+    setState(() => _printing = true);
+    try {
+      final companyName = _companyController.text.trim();
+      if (companyName.isNotEmpty) {
+        await SharedPreferencesAsync().setString(
+          _companyPreferenceKey,
+          companyName,
+        );
+      }
+
+      final document = pw.Document();
+      for (var index = 0; index < _pages.length; index++) {
+        if (_pageController.hasClients) _pageController.jumpToPage(index);
+        await WidgetsBinding.instance.endOfFrame;
+        final boundaryContext = _pageKeys[index].currentContext;
+        final renderObject = boundaryContext?.findRenderObject();
+        if (renderObject is! RenderRepaintBoundary) {
+          throw StateError('صفحه چاپ برای تبدیل به PDF آماده نیست.');
+        }
+
+        final image = await renderObject.toImage(pixelRatio: 3);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        if (data == null) throw StateError('تصویر صفحه چاپ قابل تولید نیست.');
+        final memoryImage = pw.MemoryImage(data.buffer.asUint8List());
+        document.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Center(
+              child: pw.Image(memoryImage, fit: pw.BoxFit.contain),
+            ),
+          ),
+        );
+      }
+
+      final documentCode = widget.item['templateCode'].toString();
+      final reference = widget.item['id'].toString();
+      await Printing.layoutPdf(
+        name: 'IFCMMS-' + documentCode + '-' + reference + '.pdf',
+        format: PdfPageFormat.a4,
+        onLayout: (_) async => document.save(),
+      );
+      if (_pageController.hasClients) _pageController.jumpToPage(0);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ساخت فایل چاپی ناموفق بود: ' + error.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  Widget _metaCell(String label, String value) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.black54,
+                  fontSize: 10,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.black87,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _fieldRow(Map<String, dynamic> field, int rowIndex) {
+    final values = widget.item['values'] as Map? ?? const {};
+    final code = field['code'].toString();
+    final label = (field['label'] ?? code).toString();
+    return Container(
+      constraints: const BoxConstraints(minHeight: 43),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: rowIndex.isEven ? const Color(0xFFF7F8FA) : Colors.white,
+        border: Border.all(color: const Color(0xFFCCD2D8), width: 0.6),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 235,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.black87,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _valueText(values[code]),
+              style: const TextStyle(fontSize: 12, color: Colors.black87),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _signatureBox(String title) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 52),
+              const Divider(color: Colors.black54),
+              const Text(
+                'نام، امضا و تاریخ',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 9, color: Colors.black54),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _printPage(int index) {
+    final item = widget.item;
+    final pageFields = _pages[index];
+    final pageCount = _pages.length;
+    final siteName = _lookupName(widget.sites, item['siteId']);
+    final assetName = _lookupName(widget.assets, item['assetId']);
+    final workOrderName = _lookupName(widget.workOrders, item['workOrderId']);
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(42, 40, 42, 34),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _companyController.text.trim().isEmpty
+                          ? 'نام شرکت / کارخانه'
+                          : _companyController.text.trim(),
+                      style: const TextStyle(
+                        color: Colors.black,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'سیستم مدیریت نگهداری و تعمیرات تأسیسات',
+                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      'نسخه کنترل‌شده فرم ثبت‌شده',
+                      style: TextStyle(fontSize: 10, color: Colors.black54),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 180,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.black54),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'کد سند: ' + item['templateCode'].toString(),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 5),
+                    Text('نسخه: ' + item['templateVersion'].toString(), style: const TextStyle(fontSize: 11)),
+                    Text(
+                      'صفحه ' + (index + 1).toString() + ' از ' + pageCount.toString(),
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(color: Colors.black, thickness: 1.4),
+          const SizedBox(height: 9),
+          Text(
+            item['templateTitle']?.toString() ?? 'فرم نگهداری و بازرسی',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.black,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFF9AA3AC)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    _metaCell('سایت / کارخانه', siteName),
+                    _metaCell('تجهیز', assetName),
+                  ],
+                ),
+                const Divider(height: 1, color: Color(0xFFCCD2D8)),
+                Row(
+                  children: [
+                    _metaCell('دستورکار', workOrderName),
+                    _metaCell('تاریخ ثبت', _submittedAt()),
+                  ],
+                ),
+                const Divider(height: 1, color: Color(0xFFCCD2D8)),
+                Row(
+                  children: [
+                    _metaCell('شناسه سابقه', item['id'].toString()),
+                    _metaCell('ثبت‌کننده', item['submittedByUserId'].toString()),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            index == 0 ? 'نتایج و مقادیر ثبت‌شده' : 'ادامه نتایج و مقادیر ثبت‌شده',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (var row = 0; row < pageFields.length; row++)
+            _fieldRow(pageFields[row], row),
+          const Spacer(),
+          const Divider(color: Colors.black54),
+          const SizedBox(height: 8),
+          const Text(
+            'تأیید و مسئولیت‌ها',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _signatureBox('اجرا / تکمیل‌کننده'),
+              _signatureBox('بازبین فنی'),
+              _signatureBox('تأییدکننده مسئول'),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(color: Colors.black54),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'سوابق و تغییرات مطابق نسخه ثبت‌شده در سامانه نگهداری می‌شود.',
+                  style: TextStyle(fontSize: 9, color: Colors.black54),
+                ),
+              ),
+              Text(
+                'شماره سند: ' + item['templateCode'].toString() +
+                    '  |  نسخه ' + item['templateVersion'].toString(),
+                style: const TextStyle(fontSize: 9, color: Colors.black54),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('پیش‌نمایش و چاپ فرم A4'),
+          ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: TextField(
+                    controller: _companyController,
+                    decoration: const InputDecoration(
+                      labelText: 'نام شرکت / کارخانه در سربرگ',
+                      prefixIcon: Icon(Icons.factory_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: _pages.length,
+                    itemBuilder: (context, index) => Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: RepaintBoundary(
+                          key: _pageKeys[index],
+                          child: SizedBox(
+                            width: _pageWidth,
+                            height: _pageHeight,
+                            child: _printPage(index),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _printing ? null : _printPdf,
+                      icon: _printing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.print),
+                      label: Text(
+                        _printing ? 'در حال آماده‌سازی PDF...' : 'چاپ / ذخیره PDF',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );

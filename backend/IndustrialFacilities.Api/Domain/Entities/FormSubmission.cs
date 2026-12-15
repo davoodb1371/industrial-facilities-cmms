@@ -12,6 +12,7 @@ public sealed class FormSubmission
     public Guid? AssetId { get; set; }
     public Guid? WorkOrderId { get; set; }
     public string ValuesJson { get; set; } = "{}";
+    public string SchemaSnapshotJson { get; set; } = """{"fields":[]}""";
     public DateTimeOffset SubmittedAtUtc { get; set; }
     public Guid SubmittedByUserId { get; set; }
 }
