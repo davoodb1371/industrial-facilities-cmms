@@ -326,13 +326,20 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                     child: const Icon(Icons.factory_rounded, color: Colors.white, size: 23),
                   ),
                   const SizedBox(width: 11),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('IFCMMS', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-                      SizedBox(height: 3),
-                      Text('INDUSTRIAL INTELLIGENCE', style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7)),
-                    ],
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('IFCMMS', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                        SizedBox(height: 3),
+                        Text(
+                          'INDUSTRIAL INTELLIGENCE',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
