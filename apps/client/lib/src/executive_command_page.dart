@@ -364,11 +364,17 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(Icons.verified_user_outlined, color: Color(0xFF71CFC0), size: 16),
                       SizedBox(width: 7),
-                      Text('کنترل‌شده و قابل ردیابی', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                      Expanded(
+                        child: Text(
+                          'کنترل‌شده و قابل ردیابی',
+                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 7),
