@@ -403,10 +403,10 @@ class _AppHomePageState extends State<AppHomePage> {
               ],
             ),
             const SizedBox(height: 14),
-            Wrap(
+            const Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: const [
+              children: [
                 _SetupCountChip(value: '۱۲', label: 'خانواده تجهیز'),
                 _SetupCountChip(value: '۵۶', label: 'نوع تجهیز'),
                 _SetupCountChip(value: '۶۰', label: 'دارایی نمونه'),
