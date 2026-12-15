@@ -171,6 +171,11 @@ class _AppHomePageState extends State<AppHomePage> {
                         children: [
                           _heroCard(isWide: isWide, isTablet: isTablet),
                           const SizedBox(height: 25),
+                          const DashboardSectionTitle(
+                            title: 'داشبورد مدیریت نگهداری و تعمیرات',
+                            subtitle: 'نمای زنده وضعیت دارایی‌ها، تعمیرات و نگهداری کارخانه',
+                          ),
+                          const SizedBox(height: 4),
                           DashboardSectionTitle(
                             title: 'نمای کلی عملکرد',
                             subtitle: _updatedLabel,
@@ -261,14 +266,14 @@ class _AppHomePageState extends State<AppHomePage> {
                             children: [
                               _ModuleCard(
                                 icon: Icons.precision_manufacturing_rounded,
-                                title: 'بانک تجهیزات',
+                                title: 'شناسنامه و بانک تجهیزات',
                                 subtitle: 'شناسنامه، نوع و مکان عملکردی',
                                 accent: const Color(0xFF197C83),
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.calendar_month_rounded,
-                                title: 'نگهداری پیشگیرانه',
+                                title: 'برنامه نگهداری',
                                 subtitle: 'برنامه، سررسید و تولید کار',
                                 accent: const Color(0xFF4779B9),
                                 onTap: () => _open(context, const PreventiveMaintenancePage()),
@@ -413,7 +418,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ),
                     const SizedBox(height: 23),
                     Text(
-                      'کنترل هوشمند\\nنگهداری و تعمیرات',
+                      'کنترل هوشمند\nنگهداری و تعمیرات',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: isWide ? 31 : (isTablet ? 28 : 25),

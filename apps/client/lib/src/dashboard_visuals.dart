@@ -221,83 +221,87 @@ class DashboardDonutChart extends StatelessWidget {
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 310;
           final size = compact ? 148.0 : 164.0;
-          return Flex(
-            direction: compact ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          final legend = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: size,
-                height: size,
-                child: CustomPaint(
-                  painter: _DonutPainter(values),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          total.toString(),
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: const Color(0xFF183746),
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                        Text(
-                          centerLabel,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: const Color(0xFF81939C),
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: compact ? 0 : 22,
-                height: compact ? 16 : 0,
-              ),
-              Expanded(
-                flex: compact ? 0 : 1,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final item in values)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: item.color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                item.label,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF526B78),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              item.value.toString(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF183746),
-                              ),
-                            ),
-                          ],
+              for (final item in values)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: item.color,
+                          shape: BoxShape.circle,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF526B78),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        item.value.toString(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF183746),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+          final chart = SizedBox(
+            width: size,
+            height: size,
+            child: CustomPaint(
+              painter: _DonutPainter(values),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      total.toString(),
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            color: const Color(0xFF183746),
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    Text(
+                      centerLabel,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: const Color(0xFF81939C),
+                          ),
+                    ),
                   ],
                 ),
               ),
+            ),
+          );
+          if (compact) {
+            return Column(
+              children: [
+                chart,
+                const SizedBox(height: 12),
+                legend,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              chart,
+              const SizedBox(width: 22),
+              Expanded(child: legend),
             ],
           );
         },
@@ -311,7 +315,7 @@ class _DonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stroke = math.min(size.width, size.height) * .105;
+    final stroke = (math.min(size.width, size.height) * .105).toDouble();
     final rect = Offset(stroke / 2, stroke / 2) &
         Size(size.width - stroke, size.height - stroke);
     final background = Paint()
@@ -332,7 +336,7 @@ class _DonutPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round;
-      canvas.drawArc(rect, start, math.max(0, sweep - .025), false, paint);
+      canvas.drawArc(rect, start, math.max(0.0, sweep - .025), false, paint);
       start += sweep;
     }
   }
@@ -360,7 +364,7 @@ class DashboardBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maximum = values.fold<int>(0, (largest, item) => math.max(largest, item.value));
+    final maximum = values.fold<int>(0, (largest, item) => math.max(largest, item.value).toInt());
     return Column(
       children: [
         for (final item in values)
