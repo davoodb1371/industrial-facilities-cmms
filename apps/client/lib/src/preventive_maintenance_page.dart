@@ -486,7 +486,8 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
       text: plan?['intervalValue']?.toString() ?? '1',
     );
     _dueDateController = TextEditingController(
-      text: plan?['nextDueOn']?.toString() ??
+      text:
+          plan?['nextDueOn']?.toString() ??
           DateTime.now().toIso8601String().substring(0, 10),
     );
     _leadTimeController = TextEditingController(

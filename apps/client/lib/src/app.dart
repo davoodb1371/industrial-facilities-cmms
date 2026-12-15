@@ -70,7 +70,8 @@ class AppHomePage extends StatelessWidget {
                             _ModuleCard(
                               icon: Icons.calendar_month_outlined,
                               title: 'برنامه نگهداری',
-                              description: 'تقویم سررسید، تناوب و تولید دستورکار',
+                              description:
+                                  'تقویم سررسید، تناوب و تولید دستورکار',
                               onTap: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute<void>(
@@ -173,7 +174,11 @@ class _ModuleCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+              Icon(
+                icon,
+                size: 28,
+                color: Theme.of(context).colorScheme.primary,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
