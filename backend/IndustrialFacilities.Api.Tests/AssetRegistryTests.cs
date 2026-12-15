@@ -6,12 +6,14 @@ using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Domain.Enums;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace IndustrialFacilities.Api.Tests;
 
+[Collection("Database integration tests")]
 public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifetime
 {
     private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
@@ -52,21 +54,21 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "PUMP",
-                name = "پمپ",
-                description = "خانواده تجهیزات پمپاژ"
+                name = "Ù¾Ù…Ù¾",
+                description = "Ø®Ø§Ù†ÙˆØ§Ø¯Ù‡ ØªØ¬Ù‡ÛŒØ²Ø§Øª Ù¾Ù…Ù¾Ø§Ú˜"
             });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = await ReadJsonAsync<AssetFamilyResponse>(response);
         Assert.Equal("PUMP", created.Code);
-        Assert.Equal("پمپ", created.Name);
+        Assert.Equal("Ù¾Ù…Ù¾", created.Name);
 
         using var duplicateResponse = await _client.PostAsJsonAsync(
             "/api/v1/asset-families",
             new
             {
                 code = "pump",
-                name = "پمپ تکراری"
+                name = "Ù¾Ù…Ù¾ ØªÚ©Ø±Ø§Ø±ÛŒ"
             });
         Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
 
@@ -98,10 +100,10 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             {
                 code = "P-101",
                 tagNumber = "P-101",
-                name = "پمپ آب خنک‌کن",
+                name = "Ù¾Ù…Ù¾ Ø¢Ø¨ Ø®Ù†Ú©â€ŒÚ©Ù†",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
-                manufacturer = "نمونه سازنده",
+                manufacturer = "Ù†Ù…ÙˆÙ†Ù‡ Ø³Ø§Ø²Ù†Ø¯Ù‡",
                 model = "CP-100",
                 status = "inService",
                 criticality = "high",
@@ -131,7 +133,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "P-102",
-                name = "پمپ بدون اطلاعات کامل",
+                name = "Ù¾Ù…Ù¾ Ø¨Ø¯ÙˆÙ† Ø§Ø·Ù„Ø§Ø¹Ø§Øª Ú©Ø§Ù…Ù„",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
                 specifications = new
@@ -153,7 +155,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
         using var tenantB = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
         using var familyResponse = await tenantB.PostAsJsonAsync(
             "/api/v1/asset-families",
-            new { code = "PUMP", name = "پمپ" });
+            new { code = "PUMP", name = "Ù¾Ù…Ù¾" });
         var family = await ReadJsonAsync<AssetFamilyResponse>(familyResponse);
 
         using var typeResponse = await tenantB.PostAsJsonAsync(
@@ -161,7 +163,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "CENTRIFUGAL",
-                name = "پمپ سانتریفیوژ",
+                name = "Ù¾Ù…Ù¾ Ø³Ø§Ù†ØªØ±ÛŒÙÛŒÙˆÚ˜",
                 specificationSchema = new { fields = Array.Empty<object>() }
             });
         var assetType = await ReadJsonAsync<AssetTypeResponse>(typeResponse);
@@ -171,7 +173,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "P-999",
-                name = "تجهیز غیرمجاز",
+                name = "ØªØ¬Ù‡ÛŒØ² ØºÛŒØ±Ù…Ø¬Ø§Ø²",
                 siteId = ApiFactory.SiteA,
                 assetTypeId = assetType.Id,
                 specifications = new { }
@@ -189,7 +191,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "P-103",
-                name = "پمپ اولیه",
+                name = "Ù¾Ù…Ù¾ Ø§ÙˆÙ„ÛŒÙ‡",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
                 specifications = new { powerKw = 5.0m }
@@ -199,11 +201,11 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
         var updateBody = new
         {
             expectedVersion = 1,
-            name = "پمپ اصلاح‌شده",
+            name = "Ù¾Ù…Ù¾ Ø§ØµÙ„Ø§Ø­â€ŒØ´Ø¯Ù‡",
             functionalLocationId = (Guid?)null,
             tagNumber = "P-103",
-            description = "به‌روزرسانی‌شده",
-            manufacturer = "سازنده",
+            description = "Ø¨Ù‡â€ŒØ±ÙˆØ²Ø±Ø³Ø§Ù†ÛŒâ€ŒØ´Ø¯Ù‡",
+            manufacturer = "Ø³Ø§Ø²Ù†Ø¯Ù‡",
             model = "M-1",
             serialNumber = "SN-103",
             status = "standby",
@@ -218,7 +220,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
         var updated = await ReadJsonAsync<AssetResponse>(updateResponse);
         Assert.Equal(2, updated.Version);
-        Assert.Equal("پمپ اصلاح‌شده", updated.Name);
+        Assert.Equal("Ù¾Ù…Ù¾ Ø§ØµÙ„Ø§Ø­â€ŒØ´Ø¯Ù‡", updated.Name);
 
         using var staleResponse = await _client.PutAsJsonAsync(
             $"/api/v1/assets/{created.Id}",
@@ -248,8 +250,8 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "PLANT-C",
-                name = "کارخانه آزمایشی",
-                description = "سایت تست بانک تجهیزات",
+                name = "Ú©Ø§Ø±Ø®Ø§Ù†Ù‡ Ø¢Ø²Ù…Ø§ÛŒØ´ÛŒ",
+                description = "Ø³Ø§ÛŒØª ØªØ³Øª Ø¨Ø§Ù†Ú© ØªØ¬Ù‡ÛŒØ²Ø§Øª",
                 timeZoneId = "Asia/Tehran"
             });
 
@@ -263,8 +265,8 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "UTIL",
-                name = "تأسیسات عمومی",
-                description = "مکان سطح اول",
+                name = "ØªØ£Ø³ÛŒØ³Ø§Øª Ø¹Ù…ÙˆÙ…ÛŒ",
+                description = "Ù…Ú©Ø§Ù† Ø³Ø·Ø­ Ø§ÙˆÙ„",
                 parentLocationId = (Guid?)null
             });
 
@@ -276,8 +278,8 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "BOILER",
-                name = "موتورخانه دیگ",
-                description = "مکان فرزند",
+                name = "Ù…ÙˆØªÙˆØ±Ø®Ø§Ù†Ù‡ Ø¯ÛŒÚ¯",
+                description = "Ù…Ú©Ø§Ù† ÙØ±Ø²Ù†Ø¯",
                 parentLocationId = parent.Id
             });
 
@@ -309,19 +311,64 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
     [Fact]
     public async Task Asset_viewer_cannot_create_asset_family()
     {
-        using var viewer = _factory.CreateAuthenticatedClient(
+        await _factory.SetMembershipRolesAsync(
             ApiFactory.TenantA,
-            role: "AssetViewer");
+            TenantRoleCodes.AssetViewer);
+        using var viewer = _factory.CreateAuthenticatedClient(ApiFactory.TenantA);
 
         using var response = await viewer.PostAsJsonAsync(
             "/api/v1/asset-families",
             new
             {
                 code = "PUMP",
-                name = "پمپ"
+                name = "Ù¾Ù…Ù¾"
             });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+
+    [Fact]
+    public async Task Authenticated_user_without_tenant_membership_is_forbidden()
+    {
+        using var unassignedUser = _factory.CreateAuthenticatedClient(
+            ApiFactory.TenantA,
+            Guid.Parse("77777777-7777-4777-8777-777777777777"));
+
+        using var response = await unassignedUser.GetAsync("/api/v1/assets");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Revoked_tenant_membership_is_forbidden_on_the_next_request()
+    {
+        await _factory.SetMembershipActiveAsync(ApiFactory.TenantA, false);
+
+        using var response = await _client.GetAsync("/api/v1/assets");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Membership_roles_are_isolated_between_tenants()
+    {
+        await _factory.SetMembershipRolesAsync(
+            ApiFactory.TenantA,
+            TenantRoleCodes.AssetViewer);
+
+        using var tenantAClient = _factory.CreateAuthenticatedClient(ApiFactory.TenantA);
+        using var tenantBClient = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+
+        using var tenantAWrite = await tenantAClient.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "PUMP", name = "Ù¾Ù…Ù¾" });
+        using var tenantBWrite = await tenantBClient.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "PUMP", name = "Ù¾Ù…Ù¾" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, tenantAWrite.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, tenantBWrite.StatusCode);
     }
 
     [Fact]
@@ -334,7 +381,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "P-104",
-                name = "پمپ با توان نامعتبر",
+                name = "Ù¾Ù…Ù¾ Ø¨Ø§ ØªÙˆØ§Ù† Ù†Ø§Ù…Ø¹ØªØ¨Ø±",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
                 specifications = new
@@ -361,7 +408,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "P-105",
-                name = "پمپ با فیلد تعریف‌نشده",
+                name = "Ù¾Ù…Ù¾ Ø¨Ø§ ÙÛŒÙ„Ø¯ ØªØ¹Ø±ÛŒÙâ€ŒÙ†Ø´Ø¯Ù‡",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
                 specifications = new
@@ -378,7 +425,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
     {
         using var familyResponse = await _client.PostAsJsonAsync(
             "/api/v1/asset-families",
-            new { code = "PUMP", name = "پمپ" });
+            new { code = "PUMP", name = "Ù¾Ù…Ù¾" });
 
         Assert.Equal(HttpStatusCode.Created, familyResponse.StatusCode);
         var family = await ReadJsonAsync<AssetFamilyResponse>(familyResponse);
@@ -388,7 +435,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
             new
             {
                 code = "CENTRIFUGAL",
-                name = "پمپ سانتریفیوژ",
+                name = "Ù¾Ù…Ù¾ Ø³Ø§Ù†ØªØ±ÛŒÙÛŒÙˆÚ˜",
                 specificationSchema = new
                 {
                     fields = new object[]
@@ -396,7 +443,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
                         new
                         {
                             code = "powerKw",
-                            label = "توان",
+                            label = "ØªÙˆØ§Ù†",
                             dataType = "decimal",
                             unit = "kW",
                             required = true
@@ -404,7 +451,7 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
                         new
                         {
                             code = "flowM3H",
-                            label = "دبی",
+                            label = "Ø¯Ø¨ÛŒ",
                             dataType = "decimal",
                             unit = "m3/h",
                             required = false

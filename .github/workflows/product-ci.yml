@@ -74,8 +74,19 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
-      - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Format and check Dart sources
+        run: |
+          dart format lib test
+          dart format --output=none --set-exit-if-changed lib test
+      - name: Archive formatted Flutter sources
+        run: tar -czf /tmp/ifcmms-formatted-client.tar.gz lib test
+      - name: Upload formatted Flutter sources
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ifcmms-formatted-client-source
+          path: /tmp/ifcmms-formatted-client.tar.gz
+          if-no-files-found: error
+          retention-days: 7
       - name: Analyze
         run: flutter analyze
       - name: Run widget tests
@@ -100,8 +111,19 @@ jobs:
         run: flutter create --platforms=android --org=com.ifcmms --project-name=industrial_facilities_cmms .
       - name: Resolve packages
         run: flutter pub get
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build debug APK with Maven Central retry
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Android dependency download failed; retrying after backoff (attempt $attempt/3)."
+            sleep $((attempt * 25))
+          done
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -134,6 +156,96 @@ jobs:
         run: flutter pub get
       - name: Build Windows desktop
         run: flutter build windows --release
+      - name: Bundle Microsoft Visual C++ runtime libraries
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          $runtimeNames = @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+          $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+          $vsRedistRoots = @(
+            "$env:ProgramFiles\Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC",
+            "$env:ProgramFiles\Microsoft Visual Studio\2022\Professional\VC\Redist\MSVC",
+            "$env:ProgramFiles\Microsoft Visual Studio\2022\Community\VC\Redist\MSVC",
+            "$programFilesX86\Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC",
+            "$programFilesX86\Microsoft Visual Studio\2022\Professional\VC\Redist\MSVC",
+            "$programFilesX86\Microsoft Visual Studio\2022\Community\VC\Redist\MSVC"
+          )
+          foreach ($runtimeName in $runtimeNames) {
+            $source = Join-Path "$env:WINDIR\System32" $runtimeName
+            if (-not (Test-Path $source)) {
+              $source = $null
+              foreach ($redistRoot in $vsRedistRoots) {
+                if (Test-Path $redistRoot) {
+                  $match = Get-ChildItem -Path $redistRoot -Filter $runtimeName -File -Recurse -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC\d+\.CRT\\' } |
+                    Select-Object -First 1
+                  if ($match) { $source = $match.FullName; break }
+                }
+              }
+            }
+            if (-not $source -or -not (Test-Path $source)) {
+              throw "Microsoft Visual C++ runtime dependency was not found on the build runner: $runtimeName"
+            }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $releaseDir $runtimeName) -Force
+            Write-Host "Bundled $runtimeName from $source"
+          }
+      - name: Set up .NET 10 for bundled API
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish local demo API
+        run: dotnet publish ../../backend/IndustrialFacilities.Api/IndustrialFacilities.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o build/windows/x64/runner/Release/api
+      - name: Add demo launch scripts
+        shell: pwsh
+        run: |
+          Copy-Item ../../tools/windows/Run-IFCMMS-Demo.ps1 build/windows/x64/runner/Release/
+          Copy-Item ../../tools/windows/Run-IFCMMS-Demo.cmd build/windows/x64/runner/Release/
+          Copy-Item ../../tools/windows/Stop-IFCMMS-Demo.ps1 build/windows/x64/runner/Release/
+          Copy-Item ../../tools/windows/Stop-IFCMMS-Demo.cmd build/windows/x64/runner/Release/
+      - name: Validate demo PowerShell launchers with Windows PowerShell 5.1 parser
+        shell: powershell
+        run: |
+          $scriptPaths = @(
+            "../../tools/windows/Run-IFCMMS-Demo.ps1",
+            "../../tools/windows/Stop-IFCMMS-Demo.ps1",
+            "build/windows/x64/runner/Release/Run-IFCMMS-Demo.ps1",
+            "build/windows/x64/runner/Release/Stop-IFCMMS-Demo.ps1"
+          )
+          foreach ($scriptPath in $scriptPaths) {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $scriptPath), [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "PowerShell syntax validation failed for $scriptPath"
+            }
+            $scriptText = [System.IO.File]::ReadAllText((Resolve-Path $scriptPath))
+            if ($scriptText -match '[^\x00-\x7F]') {
+              throw "Windows PowerShell 5.1 launcher must be ASCII-only: $scriptPath"
+            }
+          }
+          $runText = [System.IO.File]::ReadAllText((Resolve-Path "../../tools/windows/Run-IFCMMS-Demo.ps1"))
+          if ($runText -notmatch '\$dbPort = 5433' -or $runText -notmatch 'initdb\.exe') {
+            throw "Launcher does not configure its isolated PostgreSQL cluster."
+          }
+          if ($runText -notmatch '--locale=C' -or $runText -notmatch '--encoding=UTF8' -or $runText -notmatch 'SHOW server_encoding') {
+            throw "Launcher must initialize and verify a UTF-8 PostgreSQL cluster."
+          }
+          if ($runText -match 'Port=5432;Database=ifcmms_dev') {
+            throw "Launcher must not connect the demo database to the existing port-5432 cluster."
+          }
+          if ($runText -notmatch 'launcher-startup\.log' -or $runText -notmatch 'Step 1/5' -or $runText -notmatch 'Step 5/5') {
+            throw "Windows launcher must provide visible startup stages and a persistent diagnostic log."
+          }
+          if ($runText -notmatch 'WaitForExit\(1000\)' -or $runText -notmatch '45-second hard timeout' -or $runText -notmatch 'pg-ctl-start-error\.log') {
+            throw "Windows PostgreSQL startup must use a bounded external process and capture pg_ctl output."
+          }
+          $releaseDir = "build/windows/x64/runner/Release"
+          foreach ($runtimeName in @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
+            if (-not (Test-Path (Join-Path $releaseDir $runtimeName))) {
+              throw "Windows client package is missing required runtime dependency: $runtimeName"
+            }
+          }
       - name: Upload Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

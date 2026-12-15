@@ -89,3 +89,15 @@
 
 - Advisory: https://github.com/advisories/GHSA-jhxf-6qff-p2jg
 - NuGet package/version history: https://www.nuget.org/packages/Microsoft.Bcl.Cryptography
+
+## ۱۰. هویت و امنیت OAuth/OIDC
+
+- RFC 9700, OAuth 2.0 Security Best Current Practice: https://www.rfc-editor.org/rfc/rfc9700.html
+- OpenIddict ASP.NET Core integration: https://documentation.openiddict.com/integrations/aspnet-core
+- OpenIddict Entity Framework Core integration: https://documentation.openiddict.com/integrations/entity-framework-core
+- OpenIddict choosing the right flow: https://documentation.openiddict.com/guides/choosing-the-right-flow.html
+- OpenIddict ASP.NET Core NuGet stable 7.10.1: https://www.nuget.org/packages/OpenIddict.AspNetCore/7.10.1
+- OpenIddict EF Core NuGet stable 7.10.1: https://www.nuget.org/packages/OpenIddict.EntityFrameworkCore/7.10.1
+- ASP.NET Core Identity 10 documentation: https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0
+
+Design notes: Android/Windows are public native clients. Use Authorization Code + PKCE S256 with external system browser, exact redirect URI registration, and refresh-token rotation/reuse detection. Role grants are tenant-specific database membership records; signed token role claims are not the sole authorization source. Identity provider setup and real OIDC flow still require an implementation PoC and review.

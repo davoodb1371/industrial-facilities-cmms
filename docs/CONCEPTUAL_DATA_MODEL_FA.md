@@ -131,3 +131,11 @@ Template نسخه قابل طراحی فرم است. Generated Document snapshot
 - سیاست شناسه‌ها و شماره‌گذاری تجهیز.
 - retention و legal hold برای اسناد.
 - partitioning و آرشیو داده‌های حجیم.
+
+## ۸. مدل هویت و عضویت tenant
+
+- ApplicationUser: حساب سراسری یک کاربر در سامانه هویت؛ شناسه subject آن به‌عنوان UserId در عضویت‌ها استفاده می‌شود.
+- TenantMembership: رابطه یکتای TenantId/UserId، وضعیت فعال/لغوشده، زمان ایجاد/لغو و نسخه همزمانی.
+- TenantMembershipRole: یک یا چند RoleCode برای همان عضویت؛ نقش‌ها tenant-scoped هستند و به‌صورت global روی User ذخیره نمی‌شوند.
+- Access Token هویت `sub` و tenant انتخاب‌شده `tenant_id` را حمل می‌کند؛ API مجوز مؤثر را از عضویت فعال و نقش‌های همان tenant در دیتابیس استخراج می‌کند.
+- کاربر می‌تواند در tenantهای مختلف نقش‌های متفاوت داشته باشد. انتخاب tenant در ورود فقط پس از اعتبارسنجی عضویت مجاز است.

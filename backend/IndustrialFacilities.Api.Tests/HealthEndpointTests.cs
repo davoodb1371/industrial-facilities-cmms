@@ -25,13 +25,13 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
     }
 
     [Fact]
-    public async Task Product_info_endpoint_returns_proof_of_concept()
+    public async Task Product_info_endpoint_returns_current_product_stage()
     {
         using var response = await _client.GetAsync("/api/v1/info");
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Industrial Facilities CMMS", body, StringComparison.Ordinal);
-        Assert.Contains("asset-registry-foundation", body, StringComparison.Ordinal);
+        Assert.Contains("tenant-membership-authorization", body, StringComparison.Ordinal);
     }
 }

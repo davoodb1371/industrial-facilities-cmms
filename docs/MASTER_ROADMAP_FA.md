@@ -180,3 +180,11 @@ MVP باید یک سناریوی کامل و قابل استفاده را پوش
 در شاخه `feature/asset-registry-core` اولین برش فاز یک در حال پیاده‌سازی است: مدل tenant/site، خانواده و نوع تجهیز، مکان عملکردی، شناسنامه دارایی، مشخصات اختصاصی پویا، AuditEvent، کنترل همزمانی و migration PostgreSQL. سند جزئیات این برش در `docs/ASSET_REGISTRY_SPEC_FA.md` است.
 
 این برش Product CI شماره ۲۱ را با PostgreSQL واقعی و ۱۲ تست API موفق گذرانده است. Pull Request شماره ۱ باز است و پیش از ادغام به main نیازمند بازبینی نهایی است.
+
+## مرحله بعد — هویت و دسترسی
+
+شاخه `feature/tenant-membership-access` پایه عضویت tenant و role-based authorization را اضافه می‌کند. پس از تست PostgreSQL، گام بعد پیاده‌سازی ASP.NET Core Identity و OpenIddict، دعوت و bootstrap امن TenantAdmin، Authorization Code + PKCE برای Android/Windows، refresh token rotation و تست revocation/reuse است. تا آن زمان API باید به issuer معتبر خارجی پیکربندی‌شده متصل باشد و هیچ حساب/توکن داخلی production ادعا نمی‌شود.
+
+## وضعیت مرحله هویت و دسترسی
+
+شاخه `feature/tenant-membership-access` پایه TenantMembership/TenantMembershipRole و authorization از PostgreSQL را پیاده‌سازی کرده و Product CI شماره ۲۷ را با ۱۵ تست API موفق گذرانده است. گام بعدی طبق `docs/IDENTITY_ACCESS_SPEC_FA.md`، ASP.NET Core Identity و OpenIddict stable، ورود Authorization Code + PKCE S256 برای Android/Windows، refresh-token rotation و مدیریت دعوت/عضویت است. UI ورود و صدور token هنوز پیاده‌سازی نشده‌اند.

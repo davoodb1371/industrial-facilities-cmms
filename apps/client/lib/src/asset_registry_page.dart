@@ -1,0 +1,1458 @@
+import 'package:material_ui/material_ui.dart';
+import 'asset_workbench_page.dart';
+import 'api_client.dart';
+import 'equipment_starter_catalog.dart';
+
+class AssetRegistryPage extends StatefulWidget {
+  const AssetRegistryPage({super.key});
+
+  @override
+  State<AssetRegistryPage> createState() => _AssetRegistryPageState();
+}
+
+class _AssetRegistryPageState extends State<AssetRegistryPage> {
+  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
+  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
+  final _searchController = TextEditingController();
+
+  PreventiveMaintenanceApiClient? _api;
+  List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _sites = [];
+  List<Map<String, dynamic>> _families = [];
+  List<Map<String, dynamic>> _locations = [];
+  bool _loading = false;
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      if (mounted) setState(() => _search = _searchController.text.trim().toLowerCase());
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
+  }
+
+  Future<void> _restoreSession() async {
+    await DemoApiSession.restoreSession();
+    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+    setState(() {
+      _api = DemoApiSession.client;
+      _baseUrlController.text = DemoApiSession.baseUrl;
+      _tokenController.text = DemoApiSession.bearerToken;
+    });
+    await _load();
+  }
+
+  @override
+  void dispose() {
+    _baseUrlController.dispose();
+    _tokenController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    setState(() => _loading = true);
+    try {
+      final token = _tokenController.text.trim().isEmpty
+          ? await requestDevelopmentToken(
+              baseUrl: _baseUrlController.text,
+              username: 'demo-admin',
+              password: 'Demo-Only-2026!',
+            )
+          : _tokenController.text.trim();
+      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
+      _api = DemoApiSession.client;
+      _tokenController.text = token;
+      await _load();
+      _message('اتصال به بانک تجهیزات برقرار شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _load() async {
+    DemoApiSession.beginReadCycle();
+    final api = _api;
+    if (api == null) return;
+    if (mounted) setState(() => _loading = true);
+    try {
+      final results = await Future.wait([
+        api.listAssetRegistry(),
+        api.listSites(),
+        api.listAssetFamilies(),
+      ]);
+      final sites = results[1];
+      final locationLists = await Future.wait(
+        sites.map((site) => api.listFunctionalLocations(site['id'].toString())),
+      );
+      final locations = <Map<String, dynamic>>[];
+      for (var index = 0; index < locationLists.length; index++) {
+        for (final location in locationLists[index]) {
+          locations.add({...location, 'siteId': sites[index]['id']});
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _assets = results[0];
+        _sites = sites;
+        _families = results[2];
+        _locations = locations;
+      });
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createFamily() async {
+    final api = _api;
+    if (api == null) return;
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final description = TextEditingController();
+
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعریف خانوادهٔ جدید تجهیزات'),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: code,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'کد خانواده *',
+                    hintText: 'مثلاً PUMP یا HVAC',
+                  ),
+                ),
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'عنوان خانواده *'),
+                ),
+                TextField(
+                  controller: description,
+                  decoration: const InputDecoration(labelText: 'شرح و محدوده کاربرد'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (code.text.trim().isEmpty || name.text.trim().isEmpty) {
+                  return;
+                }
+                Navigator.pop(dialogContext, {
+                  'code': code.text.trim().toUpperCase(),
+                  'name': name.text.trim(),
+                  'description': description.text.trim().isEmpty
+                      ? null
+                      : description.text.trim(),
+                });
+              },
+              child: const Text('ثبت خانواده'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    code.dispose();
+    name.dispose();
+    description.dispose();
+    if (body == null || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      await api.createAssetFamily(body);
+      await _load();
+      _message('خانوادهٔ تجهیز ثبت شد. اکنون می‌توانید انواع آن را تعریف کنید.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createType() async {
+    final api = _api;
+    if (api == null) return;
+    if (_families.isEmpty) {
+      _message('ابتدا یک خانوادهٔ تجهیز تعریف کنید.');
+      return;
+    }
+
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final description = TextEditingController();
+    final drafts = <_SchemaFieldDraft>[];
+    var familyId = _families.first['id'].toString();
+
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('تعریف نوع تجهیز و مشخصات فنی'),
+            content: SizedBox(
+              width: 620,
+              height: 560,
+              child: ListView(
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: familyId,
+                    decoration: const InputDecoration(labelText: 'خانواده تجهیز *'),
+                    items: _families
+                        .map((item) => DropdownMenuItem<String>(
+                              value: item['id'].toString(),
+                              child: Text(item['name'].toString()),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => familyId = value);
+                    },
+                  ),
+                  TextField(
+                    controller: code,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'کد نوع تجهیز *',
+                      hintText: 'مثلاً CENTRIFUGAL',
+                    ),
+                  ),
+                  TextField(
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'نام نوع تجهیز *'),
+                  ),
+                  TextField(
+                    controller: description,
+                    decoration: const InputDecoration(labelText: 'شرح'),
+                  ),
+                  const Divider(height: 28),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'مشخصات اختصاصی این نوع تجهیز',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => setDialogState(
+                          () => drafts.add(_SchemaFieldDraft()),
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('افزودن مشخصه'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (drafts.isEmpty)
+                    const Text(
+                      'برای مثال، برای پمپ می‌توانید دبی، هد و توان موتور و برای دیگ می‌توانید ظرفیت، فشار طراحی و دمای کاری تعریف کنید.',
+                    ),
+                  for (var index = 0; index < drafts.length; index++)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text('مشخصه ' + (index + 1).toString())),
+                                IconButton(
+                                  tooltip: 'حذف مشخصه',
+                                  onPressed: () {
+                                    setDialogState(() {
+                                      drafts.removeAt(index).dispose();
+                                    });
+                                  },
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            ),
+                            TextField(
+                              controller: drafts[index].code,
+                              decoration: const InputDecoration(
+                                labelText: 'شناسه انگلیسی *',
+                                hintText: 'مثلاً flowM3H',
+                              ),
+                            ),
+                            TextField(
+                              controller: drafts[index].label,
+                              decoration: const InputDecoration(
+                                labelText: 'عنوان فارسی *',
+                                hintText: 'مثلاً دبی (مترمکعب بر ساعت)',
+                              ),
+                            ),
+                            DropdownButtonFormField<String>(
+                              initialValue: drafts[index].dataType,
+                              decoration: const InputDecoration(labelText: 'نوع داده'),
+                              items: const [
+                                DropdownMenuItem(value: 'text', child: Text('متن')),
+                                DropdownMenuItem(value: 'decimal', child: Text('عدد اعشاری')),
+                                DropdownMenuItem(value: 'integer', child: Text('عدد صحیح')),
+                                DropdownMenuItem(value: 'boolean', child: Text('بله / خیر')),
+                                DropdownMenuItem(value: 'date', child: Text('تاریخ')),
+                                DropdownMenuItem(value: 'enum', child: Text('فهرست انتخابی')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setDialogState(() => drafts[index].dataType = value);
+                                }
+                              },
+                            ),
+                            if (drafts[index].dataType == 'enum')
+                              TextField(
+                                controller: drafts[index].options,
+                                decoration: const InputDecoration(
+                                  labelText: 'گزینه‌ها با ویرگول جدا شوند *',
+                                  hintText: 'افقی، عمودی، قابل تنظیم',
+                                ),
+                              ),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: drafts[index].required,
+                              onChanged: (value) => setDialogState(
+                                () => drafts[index].required = value ?? false,
+                              ),
+                              title: const Text('الزامی در شناسنامه تجهیز'),
+                              controlAffinity: ListTileControlAffinity.leading,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('انصراف'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (code.text.trim().isEmpty || name.text.trim().isEmpty) {
+                    return;
+                  }
+                  final schemaFields = <Map<String, dynamic>>[];
+                  for (final field in drafts) {
+                    final fieldCode = field.code.text.trim();
+                    final fieldLabel = field.label.text.trim();
+                    if (fieldCode.isEmpty || fieldLabel.isEmpty) return;
+                    final definition = <String, dynamic>{
+                      'code': fieldCode,
+                      'label': fieldLabel,
+                      'dataType': field.dataType,
+                      'required': field.required,
+                    };
+                    if (field.dataType == 'enum') {
+                      final options = field.options.text
+                          .split(',')
+                          .map((value) => value.trim())
+                          .where((value) => value.isNotEmpty)
+                          .toList();
+                      if (options.isEmpty) return;
+                      definition['options'] = options;
+                    }
+                    schemaFields.add(definition);
+                  }
+                  Navigator.pop(dialogContext, {
+                    'familyId': familyId,
+                    'body': {
+                      'code': code.text.trim().toUpperCase(),
+                      'name': name.text.trim(),
+                      'description': description.text.trim().isEmpty
+                          ? null
+                          : description.text.trim(),
+                      'specificationSchema': {'fields': schemaFields},
+                    },
+                  });
+                },
+                child: const Text('ثبت نوع تجهیز'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    code.dispose();
+    name.dispose();
+    description.dispose();
+    for (final draft in drafts) {
+      draft.dispose();
+    }
+    if (body == null || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      await api.createAssetType(
+        body['familyId'].toString(),
+        Map<String, dynamic>.from(body['body'] as Map),
+      );
+      await _load();
+      _message('نوع تجهیز و الگوی مشخصات فنی آن ثبت شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _installStarterCatalog() async {
+    final api = _api;
+    if (api == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('افزودن کتابخانه پایه تجهیزات'),
+          content: const Text(
+            'خانواده‌ها و انواع رایج تجهیزات صنعتی همراه با فیلدهای اختصاصی به بانک این سازمان افزوده می‌شوند. داده‌های موجود تغییر نمی‌کنند و موارد تکراری رد می‌شوند.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('افزودن کتابخانه'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    var addedFamilies = 0;
+    var addedTypes = 0;
+    var skippedTypes = 0;
+    setState(() => _loading = true);
+    try {
+      final families = await api.listAssetFamilies();
+      for (final group in industrialEquipmentStarterCatalog) {
+        final familyCode = group['code'].toString();
+        Map<String, dynamic>? family;
+        for (final item in families) {
+          if (item['code'].toString().toUpperCase() == familyCode.toUpperCase()) {
+            family = item;
+            break;
+          }
+        }
+        if (family == null) {
+          family = await api.createAssetFamily({
+            'code': familyCode,
+            'name': group['name'],
+            'description': group['description'],
+          });
+          families.add(family);
+          addedFamilies++;
+        }
+
+        final familyId = family['id'].toString();
+        final existingTypes = await api.listAssetTypes(familyId);
+        for (final rawType in group['types'] as List) {
+          final type = Map<String, dynamic>.from(rawType as Map);
+          final typeCode = type['code'].toString();
+          if (existingTypes.any(
+            (item) => item['code'].toString().toUpperCase() == typeCode.toUpperCase(),
+          )) {
+            skippedTypes++;
+            continue;
+          }
+          await api.createAssetType(familyId, {
+            'code': typeCode,
+            'name': type['name'],
+            'description': type['description'],
+            'specificationSchema': {'fields': type['fields']},
+          });
+          addedTypes++;
+        }
+      }
+      await _load();
+      _message(
+        'کتابخانه آماده شد: $addedFamilies خانواده و $addedTypes نوع جدید؛ $skippedTypes نوع تکراری رد شد.',
+      );
+    } catch (error) {
+      _message(
+        'موارد ثبت‌شده حفظ شده‌اند. برای افزودن موارد باقی‌مانده دوباره اجرا کنید. ' +
+            _errorText(error),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createFunctionalLocation() async {
+    final api = _api;
+    if (api == null || _sites.isEmpty) return;
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final description = TextEditingController();
+    var siteId = _sites.first['id'].toString();
+    String? parentLocationId;
+
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final parentLocations = _locations
+              .where((location) =>
+                  location['siteId'].toString() == siteId &&
+                  location['id'].toString() != parentLocationId)
+              .toList();
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('تعریف مکان عملکردی'),
+              content: SizedBox(
+                width: 520,
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: siteId,
+                      decoration: const InputDecoration(labelText: 'سایت *'),
+                      items: _sites
+                          .map((item) => DropdownMenuItem<String>(
+                                value: item['id'].toString(),
+                                child: Text(item['name'].toString()),
+                              ))
+                          .toList(),
+                      onChanged: (value) => setDialogState(() {
+                        if (value != null) {
+                          siteId = value;
+                          parentLocationId = null;
+                        }
+                      }),
+                    ),
+                    TextField(
+                      controller: code,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'کد مکان *',
+                        hintText: 'مثلاً UTL-BOILER-01',
+                      ),
+                    ),
+                    TextField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'عنوان مکان *'),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: parentLocationId,
+                      decoration: const InputDecoration(labelText: 'مکان والد (اختیاری)'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون والد / سطح اصلی'),
+                        ),
+                        ...parentLocations.map((item) => DropdownMenuItem<String?>(
+                              value: item['id'].toString(),
+                              child: Text(
+                                item['code'].toString() + ' - ' + item['name'].toString(),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => parentLocationId = value),
+                    ),
+                    TextField(
+                      controller: description,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(labelText: 'شرح'),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('انصراف'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    if (code.text.trim().isEmpty || name.text.trim().isEmpty) return;
+                    Navigator.pop(dialogContext, {
+                      'siteId': siteId,
+                      'body': {
+                        'code': code.text.trim().toUpperCase(),
+                        'name': name.text.trim(),
+                        'description': description.text.trim().isEmpty
+                            ? null
+                            : description.text.trim(),
+                        'parentLocationId': parentLocationId,
+                      },
+                    });
+                  },
+                  child: const Text('ثبت مکان'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    code.dispose();
+    name.dispose();
+    description.dispose();
+    if (body == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.createFunctionalLocation(
+        body['siteId'].toString(),
+        Map<String, dynamic>.from(body['body'] as Map),
+      );
+      await _load();
+      _message('مکان عملکردی در درخت سایت ثبت شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  int _assetDepth(Map<String, dynamic> asset) {
+    var depth = 0;
+    var parentId = asset['parentAssetId']?.toString();
+    final visited = <String>{asset['id'].toString()};
+    while (parentId != null && parentId.isNotEmpty && depth < 20) {
+      if (!visited.add(parentId)) break;
+      Map<String, dynamic>? parent;
+      for (final candidate in _assets) {
+        if (candidate['id'].toString() == parentId) {
+          parent = candidate;
+          break;
+        }
+      }
+      if (parent == null) break;
+      depth++;
+      parentId = parent['parentAssetId']?.toString();
+    }
+    return depth;
+  }
+
+   Future<void> _createAsset() async {
+    final api = _api;
+    if (api == null) {
+      _message('ابتدا به سرویس متصل شوید.');
+      return;
+    }
+    if (_sites.isEmpty || _families.isEmpty) {
+      _message('برای ثبت تجهیز، ابتدا سایت و خانواده تجهیز تعریف کنید.');
+      return;
+    }
+
+    var familyId = _families.first['id'].toString();
+    var types = await api.listAssetTypes(familyId);
+    if (!mounted) return;
+    var typeId = types.isEmpty ? null : types.first['id'].toString();
+
+    final code = TextEditingController();
+    final tag = TextEditingController();
+    final name = TextEditingController();
+    final manufacturer = TextEditingController();
+    final model = TextEditingController();
+    final serial = TextEditingController();
+    final description = TextEditingController();
+    final specificationControllers = <String, TextEditingController>{};
+    final booleanValues = <String, bool>{};
+    final enumValues = <String, String?>{};
+    var siteId = _sites.first['id'].toString();
+    var locations = _locations
+        .where((location) => location['siteId'].toString() == siteId)
+        .toList();
+    String? functionalLocationId;
+    String? parentAssetId;
+    var criticality = 'medium';
+    var status = 'inService';
+    var loadingTypes = false;
+
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          Map<String, dynamic>? selectedType;
+          for (final item in types) {
+            if (item['id'].toString() == typeId) selectedType = item;
+          }
+          final schema = selectedType?['specificationSchema'] as Map? ?? const {};
+          final fields = (schema['fields'] as List? ?? const [])
+              .map((field) => Map<String, dynamic>.from(field as Map))
+              .toList();
+
+          Widget specificationField(Map<String, dynamic> field) {
+            final fieldCode = field['code'].toString();
+            final label = field['label'].toString() +
+                (field['required'] == true ? ' *' : '');
+            final dataType = field['dataType'].toString();
+            if (dataType == 'boolean') {
+              return SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(label),
+                value: booleanValues[fieldCode] ?? false,
+                onChanged: (value) =>
+                    setDialogState(() => booleanValues[fieldCode] = value),
+              );
+            }
+            if (dataType == 'enum') {
+              final options = (field['options'] as List? ?? const [])
+                  .map((value) => value.toString())
+                  .toList();
+              final selected = enumValues[fieldCode] ??
+                  (options.isEmpty ? null : options.first);
+              return DropdownButtonFormField<String>(
+                initialValue: selected,
+                decoration: InputDecoration(labelText: label),
+                items: options
+                    .map((value) => DropdownMenuItem<String>(
+                          value: value,
+                          child: Text(value),
+                        ))
+                    .toList(),
+                onChanged: (value) =>
+                    setDialogState(() => enumValues[fieldCode] = value),
+              );
+            }
+            final controller = specificationControllers.putIfAbsent(
+              fieldCode,
+              TextEditingController.new,
+            );
+            final keyboardType = dataType == 'decimal' || dataType == 'integer'
+                ? const TextInputType.numberWithOptions(decimal: true)
+                : TextInputType.text;
+            return TextField(
+              controller: controller,
+              keyboardType: keyboardType,
+              decoration: InputDecoration(
+                labelText: label,
+                hintText: dataType == 'date' ? 'YYYY-MM-DD' : null,
+              ),
+            );
+          }
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('ثبت شناسنامه تجهیز'),
+              content: SizedBox(
+                width: 620,
+                height: 600,
+                child: ListView(
+                  children: [
+                    TextField(
+                      controller: code,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(labelText: 'کد تجهیز *'),
+                    ),
+                    TextField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'نام تجهیز *'),
+                    ),
+                    TextField(
+                      controller: tag,
+                      decoration: const InputDecoration(labelText: 'تگ تجهیز'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: siteId,
+                      decoration: const InputDecoration(labelText: 'سایت *'),
+                      items: _sites
+                          .map((item) => DropdownMenuItem<String>(
+                                value: item['id'].toString(),
+                                child: Text(item['name'].toString()),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() {
+                            siteId = value;
+                            locations = _locations
+                                .where((location) =>
+                                    location['siteId'].toString() == siteId)
+                                .toList();
+                            functionalLocationId = null;
+                            parentAssetId = null;
+                          });
+                        }
+                      },
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: functionalLocationId,
+                      decoration: const InputDecoration(
+                        labelText: 'مکان عملکردی درخت سایت (اختیاری)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون مکان مشخص'),
+                        ),
+                        ...locations.map((item) => DropdownMenuItem<String?>(
+                              value: item['id'].toString(),
+                              child: Text(
+                                item['code'].toString() + ' - ' + item['name'].toString(),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => functionalLocationId = value),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: parentAssetId,
+                      decoration: const InputDecoration(
+                        labelText: 'تجهیز والد (برای ساخت درخت تجهیز)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون والد / تجهیز اصلی'),
+                        ),
+                        ..._assets
+                            .where((item) =>
+                                item['siteId'].toString() == siteId &&
+                                item['status'] != 'retired')
+                            .map((item) => DropdownMenuItem<String?>(
+                                  value: item['id'].toString(),
+                                  child: Text(
+                                    item['code'].toString() + ' - ' + item['name'].toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => parentAssetId = value),
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: familyId,
+                      decoration: const InputDecoration(labelText: 'خانواده تجهیز *'),
+                      items: _families
+                          .map((item) => DropdownMenuItem<String>(
+                                value: item['id'].toString(),
+                                child: Text(item['name'].toString()),
+                              ))
+                          .toList(),
+                      onChanged: (value) async {
+                        if (value == null) return;
+                        setDialogState(() {
+                          familyId = value;
+                          typeId = null;
+                          types = [];
+                          loadingTypes = true;
+                          specificationControllers.clear();
+                          booleanValues.clear();
+                          enumValues.clear();
+                        });
+                        try {
+                          final nextTypes = await api.listAssetTypes(value);
+                          if (!dialogContext.mounted) return;
+                          setDialogState(() {
+                            types = nextTypes;
+                            typeId = nextTypes.isEmpty
+                                ? null
+                                : nextTypes.first['id'].toString();
+                            loadingTypes = false;
+                          });
+                        } catch (error) {
+                          if (dialogContext.mounted) {
+                            setDialogState(() => loadingTypes = false);
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              SnackBar(content: Text(_errorText(error))),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                    if (loadingTypes) const LinearProgressIndicator(),
+                    DropdownButtonFormField<String?>(
+                      initialValue: typeId,
+                      decoration: const InputDecoration(labelText: 'نوع تجهیز *'),
+                      items: types
+                          .map((item) => DropdownMenuItem<String?>(
+                                value: item['id'].toString(),
+                                child: Text(item['name'].toString()),
+                              ))
+                          .toList(),
+                      onChanged: (value) => setDialogState(() {
+                        typeId = value;
+                        specificationControllers.clear();
+                        booleanValues.clear();
+                        enumValues.clear();
+                      }),
+                    ),
+                    if (selectedType == null && !loadingTypes)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Text('برای این خانواده هنوز نوعی تعریف نشده است. ابتدا از منوی بالای صفحه نوع تجهیز بسازید.'),
+                      ),
+                    if (fields.isNotEmpty) ...[
+                      const Divider(height: 26),
+                      Text(
+                        'مشخصات فنی ' + selectedType!['name'].toString(),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final field in fields)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: specificationField(field),
+                        ),
+                    ],
+                    const Divider(height: 20),
+                    TextField(
+                      controller: manufacturer,
+                      decoration: const InputDecoration(labelText: 'سازنده'),
+                    ),
+                    TextField(
+                      controller: model,
+                      decoration: const InputDecoration(labelText: 'مدل'),
+                    ),
+                    TextField(
+                      controller: serial,
+                      decoration: const InputDecoration(labelText: 'شماره سریال'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: criticality,
+                      decoration: const InputDecoration(labelText: 'درجه بحرانی‌بودن'),
+                      items: const [
+                        DropdownMenuItem(value: 'low', child: Text('کم')),
+                        DropdownMenuItem(value: 'medium', child: Text('متوسط')),
+                        DropdownMenuItem(value: 'high', child: Text('زیاد')),
+                        DropdownMenuItem(value: 'critical', child: Text('بحرانی')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setDialogState(() => criticality = value);
+                      },
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: status,
+                      decoration: const InputDecoration(labelText: 'وضعیت تجهیز'),
+                      items: const [
+                        DropdownMenuItem(value: 'inService', child: Text('در سرویس')),
+                        DropdownMenuItem(value: 'standby', child: Text('آماده‌به‌کار')),
+                        DropdownMenuItem(value: 'underMaintenance', child: Text('در تعمیر')),
+                        DropdownMenuItem(value: 'outOfService', child: Text('خارج از سرویس')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setDialogState(() => status = value);
+                      },
+                    ),
+                    TextField(
+                      controller: description,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(labelText: 'شرح و ملاحظات'),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('انصراف'),
+                ),
+                FilledButton(
+                  onPressed: loadingTypes || types.isEmpty || typeId == null
+                      ? null
+                      : () {
+                          if (code.text.trim().isEmpty || name.text.trim().isEmpty) {
+                            return;
+                          }
+                          final specifications = <String, dynamic>{};
+                          for (final field in fields) {
+                            final fieldCode = field['code'].toString();
+                            final dataType = field['dataType'].toString();
+                            dynamic value;
+                            if (dataType == 'boolean') {
+                              value = booleanValues[fieldCode] ?? false;
+                            } else if (dataType == 'enum') {
+                              value = enumValues[fieldCode] ??
+                                  ((field['options'] as List?)?.isNotEmpty == true
+                                      ? field['options'][0].toString()
+                                      : null);
+                            } else {
+                              final raw = specificationControllers[fieldCode]?.text.trim() ?? '';
+                              if (raw.isEmpty) {
+                                if (field['required'] == true) return;
+                                continue;
+                              }
+                              if (dataType == 'decimal') {
+                                value = double.tryParse(raw.replaceAll(',', '.'));
+                                if (value == null) return;
+                              } else if (dataType == 'integer') {
+                                value = int.tryParse(raw);
+                                if (value == null) return;
+                              } else if (dataType == 'date') {
+                                if (DateTime.tryParse(raw) == null) return;
+                                value = raw;
+                              } else {
+                                value = raw;
+                              }
+                            }
+                            if (value != null) specifications[fieldCode] = value;
+                          }
+
+                          Navigator.pop(dialogContext, {
+                            'code': code.text.trim().toUpperCase(),
+                            'name': name.text.trim(),
+                            'siteId': siteId,
+                            'assetTypeId': typeId,
+                            'functionalLocationId': functionalLocationId,
+                            'parentAssetId': parentAssetId,
+                            'tagNumber': tag.text.trim().isEmpty ? null : tag.text.trim(),
+                            'manufacturer': manufacturer.text.trim().isEmpty ? null : manufacturer.text.trim(),
+                            'model': model.text.trim().isEmpty ? null : model.text.trim(),
+                            'serialNumber': serial.text.trim().isEmpty ? null : serial.text.trim(),
+                            'description': description.text.trim().isEmpty ? null : description.text.trim(),
+                            'status': status,
+                            'criticality': criticality,
+                            'specifications': specifications,
+                          });
+                        },
+                  child: const Text('ثبت تجهیز'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    code.dispose();
+    tag.dispose();
+    name.dispose();
+    manufacturer.dispose();
+    model.dispose();
+    serial.dispose();
+    description.dispose();
+    for (final controller in specificationControllers.values) {
+      controller.dispose();
+    }
+    if (body == null || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      await api.createAsset(body);
+      await _load();
+      _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _showAssetDetails(Map<String, dynamic> asset) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetWorkbenchPage(asset: asset),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+
+  Widget _assetBadge(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+
+  Color _assetStatusColor(Object? value) {
+    switch (value?.toString()) {
+      case 'inService':
+        return const Color(0xFF528A69);
+      case 'standby':
+        return const Color(0xFF4779B9);
+      case 'underMaintenance':
+        return const Color(0xFFD18B32);
+      case 'outOfService':
+      case 'retired':
+        return const Color(0xFFB95C52);
+      default:
+        return const Color(0xFF607D8B);
+    }
+  }
+
+  String _statusLabel(Object? value) {
+    switch (value?.toString()) {
+      case 'inService':
+        return 'در سرویس';
+      case 'standby':
+        return 'آماده‌به‌کار';
+      case 'underMaintenance':
+        return 'در تعمیر';
+      case 'outOfService':
+        return 'خارج از سرویس';
+      case 'retired':
+        return 'اسقاط‌شده';
+      default:
+        return value?.toString() ?? 'نامشخص';
+    }
+  }
+
+  String _criticalityLabel(Object? value) {
+    switch (value?.toString()) {
+      case 'low':
+        return 'کم';
+      case 'medium':
+        return 'متوسط';
+      case 'high':
+        return 'زیاد';
+      case 'critical':
+        return 'بحرانی';
+      default:
+        return value?.toString() ?? 'نامشخص';
+    }
+  }
+
+  String _errorText(Object error) =>
+      error is ApiException ? error.message : error.toString();
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apiConnected = _api != null;
+    final visibleAssets = _assets.where((asset) {
+      if (_search.isEmpty) return true;
+      final fields = [
+        asset['name'],
+        asset['code'],
+        asset['tagNumber'],
+        asset['serialNumber'],
+        asset['manufacturer'],
+        asset['model'],
+      ];
+      return fields.any((value) => value?.toString().toLowerCase().contains(_search) == true);
+    }).toList()
+      ..sort((left, right) {
+        final depthOrder = _assetDepth(left).compareTo(_assetDepth(right));
+        return depthOrder != 0
+            ? depthOrder
+            : left['code'].toString().compareTo(right['code'].toString());
+      });
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('بانک تجهیزات و شناسنامه دارایی'),
+          actions: [
+            if (apiConnected)
+              PopupMenuButton<String>(
+                tooltip: 'تعریف ساختار تجهیزات',
+                onSelected: (value) {
+                  if (value == 'family') _createFamily();
+                  if (value == 'type') _createType();
+                  if (value == 'catalog') _installStarterCatalog();
+                  if (value == 'location') _createFunctionalLocation();
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'family',
+                    child: ListTile(
+                      leading: Icon(Icons.category_outlined),
+                      title: Text('تعریف خانواده تجهیز'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'type',
+                    child: ListTile(
+                      leading: Icon(Icons.tune),
+                      title: Text('تعریف نوع و مشخصات فنی'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'catalog',
+                    child: ListTile(
+                      leading: Icon(Icons.post_add),
+                      title: Text('افزودن کتابخانه پایه تجهیزات'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'location',
+                    child: ListTile(
+                      leading: Icon(Icons.account_tree_outlined),
+                      title: Text('تعریف مکان عملکردی'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ],
+              ),
+            IconButton(
+              onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'بازخوانی',
+            ),
+          ],
+        ),
+        floatingActionButton: apiConnected
+            ? FloatingActionButton.extended(
+                onPressed: _loading ? null : _createAsset,
+                icon: const Icon(Icons.add),
+                label: const Text('ثبت تجهیز'),
+              )
+            : null,
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (!apiConnected) _connectionPanel(),
+              if (_loading) const LinearProgressIndicator(),
+              if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
+              if (apiConnected)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'تجهیزات: ' + _assets.length.toString(),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          Text('سایت‌ها: ' + _sites.length.toString()),
+                          const SizedBox(width: 12),
+                          Text('خانواده‌ها: ' + _families.length.toString()),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: 'جست‌وجوی کد، نام، تگ، مدل یا سریال',
+                          suffixIcon: _search.isEmpty
+                              ? null
+                              : IconButton(
+                                  onPressed: _searchController.clear,
+                                  icon: const Icon(Icons.clear),
+                                ),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: apiConnected
+                    ? visibleAssets.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _assets.isEmpty
+                                    ? 'هنوز تجهیزی ثبت نشده است. از منوی بالای صفحه خانواده و نوع تجهیز را تعریف کنید و سپس شناسنامه بسازید.'
+                                    : 'تجهیزی با عبارت جست‌وجوشده پیدا نشد.',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          )
+                        : RefreshIndicator(
+                            onRefresh: _load,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                              itemCount: visibleAssets.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                final asset = visibleAssets[index];
+                                final depth = _assetDepth(asset);
+                                final critical = asset['criticality'] == 'critical' ||
+                                    asset['criticality'] == 'high';
+                                final accent = critical
+                                    ? const Color(0xFFB95C52)
+                                    : const Color(0xFF197C83);
+                                return Padding(
+                                  padding: EdgeInsetsDirectional.only(start: depth * 18.0),
+                                  child: Card(
+                                    color: Colors.white,
+                                    elevation: .7,
+                                    shadowColor: const Color(0x120D3142),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(17),
+                                      side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => _showAssetDetails(asset),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(13),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: BoxDecoration(
+                                                color: accent.withValues(alpha: .10),
+                                                borderRadius: BorderRadius.circular(15),
+                                              ),
+                                              child: Icon(
+                                                critical
+                                                    ? Icons.priority_high_rounded
+                                                    : Icons.precision_manufacturing_rounded,
+                                                color: accent,
+                                                size: 25,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    (asset['name'] ?? '').toString(),
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF214653),
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 5),
+                                                  Text(
+                                                    'کد: ' + (asset['code'] ?? '-').toString() +
+                                                        '  •  تگ: ' + (asset['tagNumber'] ?? '-').toString(),
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF80949D),
+                                                      fontSize: 10,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 7),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 5,
+                                                    children: [
+                                                      _assetBadge(
+                                                        _statusLabel(asset['status']),
+                                                        _assetStatusColor(asset['status']),
+                                                      ),
+                                                      _assetBadge(
+                                                        _criticalityLabel(asset['criticality']),
+                                                        accent,
+                                                      ),
+                                                      if ((asset['model'] ?? '').toString().isNotEmpty)
+                                                        _assetBadge(
+                                                          'مدل ' + asset['model'].toString(),
+                                                          const Color(0xFF607D8B),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            const Icon(Icons.chevron_left_rounded, color: Color(0xFF9AAEB6)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          )
+                    : const Center(
+                        child: Text('برای مشاهده و ثبت تجهیزات، به API متصل شوید.'),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _offlineCacheBanner() => const Card(
+        color: Color(0xFFFFF3CD),
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),
+          title: Text('حالت آفلاین — داده‌های آخرین همگام‌سازی نمایش داده می‌شوند.'),
+          subtitle: Text('مشاهده مجاز است؛ ثبت و تغییر اطلاعات تا اتصال مجدد انجام نمی‌شود.'),
+        ),
+      );
+
+  Widget _connectionPanel() => Card(
+        margin: const EdgeInsets.all(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('اتصال به سرویس مدیریت نگهداری'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _baseUrlController,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _tokenController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'توکن (برای ورود دمو خالی بگذارید)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _loading ? null : _connect,
+                child: const Text('ورود دمو و دریافت تجهیزات'),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _SchemaFieldDraft {
+  final code = TextEditingController();
+  final label = TextEditingController();
+  final options = TextEditingController();
+  String dataType = 'text';
+  bool required = true;
+
+  void dispose() {
+    code.dispose();
+    label.dispose();
+    options.dispose();
+  }
+}

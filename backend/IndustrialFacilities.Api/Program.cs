@@ -1,10 +1,16 @@
-using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Features.Development;
+using IndustrialFacilities.Api.Features.Forms;
+using IndustrialFacilities.Api.Features.Intelligence;
+using IndustrialFacilities.Api.Features.PreventiveMaintenance;
+using IndustrialFacilities.Api.Features.ReferencePlant;
+using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -14,9 +20,16 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
+builder.Services.AddScoped<DevelopmentDemoSeeder>();
+builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=127.0.0.1;Port=5432;Database=ifcmms_dev;Username=ifcmms;Password=local_dev_only";
+
+builder.Services.AddHttpClient("maintenance-ai", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(45);
+});
 
 builder.Services.AddDbContext<FacilitiesDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -31,43 +44,129 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var authority = builder.Configuration["Authentication:Authority"];
-        var audience = builder.Configuration["Authentication:Audience"];
-
-        if (!string.IsNullOrWhiteSpace(authority))
-        {
-            options.Authority = authority;
-        }
-
-        if (!string.IsNullOrWhiteSpace(audience))
-        {
-            options.Audience = audience;
-        }
-
-        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+
+        var developmentSigningKey = builder.Configuration["Authentication:DevelopmentSigningKey"];
+        if (builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(developmentSigningKey))
         {
-            NameClaimType = "sub",
-            RoleClaimType = "role"
-        };
+            byte[] keyBytes;
+            try
+            {
+                keyBytes = Convert.FromBase64String(developmentSigningKey);
+            }
+            catch (FormatException exception)
+            {
+                throw new InvalidOperationException(
+                    "Authentication:DevelopmentSigningKey must be a Base64-encoded key.",
+                    exception);
+            }
+
+            if (keyBytes.Length < 32)
+            {
+                throw new InvalidOperationException(
+                    "Authentication:DevelopmentSigningKey must contain at least 256 bits.");
+            }
+
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
+                ValidateIssuer = true,
+                ValidIssuer = builder.Configuration["Authentication:DevelopmentIssuer"] ?? "ifcmms-local-demo",
+                ValidateAudience = true,
+                ValidAudience = builder.Configuration["Authentication:DevelopmentAudience"] ?? "ifcmms-local-client",
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = "name",
+                RoleClaimType = "role"
+            };
+        }
+        else
+        {
+            var authority = builder.Configuration["Authentication:Authority"];
+            var audience = builder.Configuration["Authentication:Audience"];
+
+            if (!string.IsNullOrWhiteSpace(authority))
+            {
+                options.Authority = authority;
+            }
+
+            if (!string.IsNullOrWhiteSpace(audience))
+            {
+                options.Audience = audience;
+            }
+
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                NameClaimType = "sub",
+                RoleClaimType = "role"
+            };
+        }
     });
 
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthenticationPolicies.AssetRead, policy =>
         policy.RequireAuthenticatedUser()
-            .RequireRole("TenantAdmin", "AssetManager", "AssetViewer")
-            .RequireAssertion(context =>
-                Guid.TryParse(context.User.FindFirstValue("tenant_id"), out _) &&
-                Guid.TryParse(context.User.FindFirstValue("sub"), out _)));
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.AssetViewer)));
 
     options.AddPolicy(AuthenticationPolicies.AssetWrite, policy =>
         policy.RequireAuthenticatedUser()
-            .RequireRole("TenantAdmin", "AssetManager")
-            .RequireAssertion(context =>
-                Guid.TryParse(context.User.FindFirstValue("tenant_id"), out _) &&
-                Guid.TryParse(context.User.FindFirstValue("sub"), out _)));
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager)));
+
+    options.AddPolicy(AuthenticationPolicies.WorkOrderRead, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.AssetViewer,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.WorkOrderWrite, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner)));
+
+    options.AddPolicy(AuthenticationPolicies.WorkOrderExecute, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.FormRead, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.AssetViewer,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.FormManage, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner)));
+
+    options.AddPolicy(AuthenticationPolicies.FormSubmit, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
 });
 
 var app = builder.Build();
@@ -81,7 +180,7 @@ app.MapGet("/health/live", () =>
     {
         status = "ok",
         service = "industrial-facilities-cmms-api",
-        apiVersion = "0.2.0"
+        apiVersion = "0.3.0"
     }))
     .WithName("Liveness");
 
@@ -98,12 +197,18 @@ app.MapGet("/api/v1/info", () =>
     Results.Ok(new
     {
         product = "Industrial Facilities CMMS",
-        apiVersion = "0.2.0",
-        status = "asset-registry-foundation"
+        apiVersion = "0.3.0",
+        status = "tenant-membership-authorization"
     }))
     .WithName("ProductInfo");
 
 app.MapAssetRegistryEndpoints();
+app.MapWorkOrderEndpoints();
+app.MapFormManagementEndpoints();
+app.MapMaintenanceIntelligenceEndpoints();
+app.MapPreventiveMaintenanceEndpoints();
+app.MapReferencePlantEndpoints();
+app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
 {
@@ -111,6 +216,17 @@ if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
     var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
     await migrator.ApplyAsync();
     return;
+}
+
+if (app.Environment.IsDevelopment() &&
+    builder.Configuration.GetValue<bool>("Demo:SeedData"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
+    await migrator.ApplyAsync();
+
+    var seeder = scope.ServiceProvider.GetRequiredService<DevelopmentDemoSeeder>();
+    await seeder.SeedAsync();
 }
 
 app.Run();

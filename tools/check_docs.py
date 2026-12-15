@@ -31,6 +31,7 @@ REQUIRED_FILES = [
     "docs/REPORTING_SPEC_FA.md",
     "docs/CONCEPTUAL_DATA_MODEL_FA.md",
     "docs/ASSET_REGISTRY_SPEC_FA.md",
+    "docs/IDENTITY_ACCESS_SPEC_FA.md",
 ]
 
 

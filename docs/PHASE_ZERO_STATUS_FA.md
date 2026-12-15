@@ -101,3 +101,29 @@ Artifactهای همین commit:
 7. سپس موتور Job Plan و برنامه‌ریزی تقویمی/کارکردی.
 
 **قاعده:** هیچ مرحله‌ای با ظاهر صفحه یا موفقیت build به‌تنهایی تکمیل‌شده محسوب نمی‌شود؛ API، داده، مجوز، خطا، تاریخچه و تست باید همراه آن کامل باشند.
+
+## ۸. مرحله بعدی — هویت و دسترسی چندمستاجری
+
+در شاخه `feature/tenant-membership-access`، مدل TenantMembership/TenantMembershipRole و migration شماره ۰۰۲ افزوده شده است. Authorization API اکنون نقش واقعی عضویت را از PostgreSQL می‌خواند، نه از role claim توکن. آزمون‌های عدم عضویت، لغو عضویت، نقش Viewer و تفاوت نقش یک کاربر بین دو tenant اضافه شده‌اند.
+
+صدور توکن OIDC و مدیریت حساب کاربری هنوز در این شاخه پیاده‌سازی نشده است. جهت فنی مصوب: ASP.NET Core Identity + OpenIddict stable 7.10.1، Authorization Code + PKCE S256، مرورگر خارجی و refresh-token rotation. این مرحله پیش از اتصال عملی UI به API تکمیل می‌شود.
+
+## ۹. نتیجه مرحله هویت و دسترسی چندمستاجری
+
+- شاخه: `feature/tenant-membership-access`
+- commit کد و تست: `bf643dc4164d4bb7f80e254fc92de9cabcc28ad5`
+- Product CI: شماره ۲۷، اجرا `49237337690`
+- نتیجه: ۵ از ۵ job موفق.
+- تست API: ۱۵ موفق، صفر شکست و صفر skipped روی PostgreSQL 18.
+- Flutter format/analyze/widget tests موفق.
+- Android debug APK ساخته شد: Artifact ID `16728285667`، نام `if-cmms-android-debug`.
+- Windows x64 POC ساخته شد: Artifact ID `16726833670`، نام `if-cmms-windows-x64-poc`.
+- تاریخ انقضای فعلی Artifactها: ۲۸ دسامبر ۲۰۲۶.
+
+اجرای CI: https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49237337690
+
+**آنچه اکنون پیاده‌سازی شده:** جداول TenantMembership و TenantMembershipRoles، migration شماره ۰۰۲، اعتبارسنجی عضویت فعال در هر درخواست API، بررسی نقش‌های tenant-scoped از PostgreSQL و رد دسترسی برای کاربر فاقد عضویت/عضویت لغوشده/نقش غیرمجاز. role claim توکن به‌تنهایی مجوز ایجاد یا ویرایش نمی‌دهد.
+
+**آنچه هنوز پیاده‌سازی نشده:** ایجاد حساب کاربری، ورود OIDC، صدور access/refresh token، rotation/reuse detection، logout/revocation endpoint، invitation/bootstrap workflow، مدیریت کاربران و UI ورود Android/Windows. مشخصات طراحی در `docs/IDENTITY_ACCESS_SPEC_FA.md` است.
+
+مرحله بعدی: پیاده‌سازی ASP.NET Core Identity + OpenIddict stable و ورود Authorization Code + PKCE S256 برای دو کلاینت، سپس مدیریت اعضا و نقش‌ها.

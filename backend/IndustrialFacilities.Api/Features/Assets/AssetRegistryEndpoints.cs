@@ -31,6 +31,8 @@ public static class AssetRegistryEndpoints
 
         endpoints.MapGet("/api/v1/assets", ListAssets).RequireAuthorization("AssetRead");
         endpoints.MapPost("/api/v1/assets", CreateAsset).RequireAuthorization("AssetWrite");
+        endpoints.MapPost("/api/v1/assets/{assetId:guid}/retire", RetireAsset)
+            .RequireAuthorization("AssetWrite");
         endpoints.MapGet("/api/v1/assets/{assetId:guid}", GetAsset).RequireAuthorization("AssetRead");
         endpoints.MapPut("/api/v1/assets/{assetId:guid}", UpdateAsset).RequireAuthorization("AssetWrite");
 
@@ -397,6 +399,65 @@ public static class AssetRegistryEndpoints
             ToResponse(location));
     }
 
+    private static async Task<IResult> RetireAsset(
+        Guid assetId,
+        RetireAssetRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 1000)
+            return AssetRegistryRules.Invalid("reason", "A retirement reason is required and must not exceed 1000 characters.");
+
+        var asset = await db.Assets.SingleOrDefaultAsync(
+            x => x.Id == assetId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (asset is null) return Results.NotFound();
+        if (asset.Status == AssetStatus.Retired) return Results.Ok(ToResponse(asset));
+        if (asset.Version != request.ExpectedVersion)
+            return AssetRegistryRules.Conflict("version_conflict", "The asset was modified by another user. Reload it before retiring.");
+
+        var now = DateTimeOffset.UtcNow;
+        asset.Status = AssetStatus.Retired;
+        asset.UpdatedAtUtc = now;
+        asset.UpdatedByUserId = actor.UserId;
+        asset.Version++;
+
+        var activePlans = await db.PreventiveMaintenancePlans
+            .Where(x => x.TenantId == actor.TenantId && x.AssetId == asset.Id && x.IsActive)
+            .ToListAsync(cancellationToken);
+        foreach (var plan in activePlans)
+        {
+            plan.IsActive = false;
+            plan.UpdatedAtUtc = now;
+            plan.UpdatedByUserId = actor.UserId;
+            plan.Version++;
+        }
+
+        AddAudit(db, actor, httpContext, "Asset", asset.Id, "Retired", new
+        {
+            asset.Code,
+            reason = request.Reason.Trim(),
+            disabledMaintenancePlans = activePlans.Count
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return AssetRegistryRules.Conflict("version_conflict", "The asset or one of its plans changed concurrently. Reload and retry.");
+        }
+        catch (DbUpdateException)
+        {
+            return AssetRegistryRules.Conflict("asset_retirement_conflict", "The asset could not be retired because related data changed.");
+        }
+
+        return Results.Ok(ToResponse(asset));
+    }
+
     private static async Task<IResult> ListAssets(
         Guid? siteId,
         Guid? assetTypeId,
@@ -731,3 +792,5 @@ public static class AssetRegistryEndpoints
         return document.RootElement.Clone();
     }
 }
+
+public sealed record RetireAssetRequest(int ExpectedVersion, string Reason);

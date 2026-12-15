@@ -10,6 +10,74 @@ void main() {
     expect(find.text('شناسنامه و بانک تجهیزات'), findsOneWidget);
     expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
   });
+
+  testWidgets('opens the preventive maintenance workspace', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    final maintenanceCard = find.text('برنامه نگهداری');
+    await tester.ensureVisible(maintenanceCard);
+    await tester.pumpAndSettle();
+    await tester.tap(maintenanceCard);
+    await tester.pumpAndSettle();
+
+    expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
+    expect(find.text('آدرس سرویس API'), findsOneWidget);
+    expect(find.text('نام کاربری مدیر نمونه'), findsOneWidget);
+    expect(find.text('رمز عبور مدیر نمونه'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت اطلاعات'), findsOneWidget);
+  });
+
+  testWidgets('opens the asset registry workspace', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    final card = find.text('شناسنامه و بانک تجهیزات');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.text('بانک تجهیزات و شناسنامه دارایی'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت تجهیزات'), findsOneWidget);
+  });
+
+  testWidgets('opens the work order workspace', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    final card = find.text('درخواست و دستورکار');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.text('درخواست‌ها و دستورکارها'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت دستورکارها'), findsOneWidget);
+  });
+
+  testWidgets('opens live management reports', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    final card = find.text('گزارش‌های مدیریتی');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.text('گزارش‌های مدیریتی و شاخص‌ها'), findsOneWidget);
+    expect(find.text('ورود دمو و محاسبه شاخص‌ها'), findsOneWidget);
+  });
+
+  testWidgets('opens controlled forms and documents workspace', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    final card = find.text('فرم‌ها و مستندات');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.text('فرم‌ها و مستندات کنترل‌شده'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت فرم‌ها'), findsOneWidget);
+  });
 }
 
 class MaterialAppForTest extends StatelessWidget {
