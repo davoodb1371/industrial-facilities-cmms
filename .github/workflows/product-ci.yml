@@ -234,6 +234,9 @@ jobs:
           if ($runText -match 'Port=5432;Database=ifcmms_dev') {
             throw "Launcher must not connect the demo database to the existing port-5432 cluster."
           }
+          if ($runText -notmatch 'launcher-startup\.log' -or $runText -notmatch 'Step 1/5' -or $runText -notmatch 'Step 5/5') {
+            throw "Windows launcher must provide visible startup stages and a persistent diagnostic log."
+          }
           $releaseDir = "build/windows/x64/runner/Release"
           foreach ($runtimeName in @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
             if (-not (Test-Path (Join-Path $releaseDir $runtimeName))) {

@@ -49,7 +49,18 @@ foreach ($toolPath in @($pgReady, $pgCtl, $initdb, $psql, $createdb, (Join-Path 
 
 # Preserve incomplete or legacy demo clusters, but never silently delete them.
 $postgresLog = Join-Path $logs 'postgres-demo.log'
+$launcherLog = Join-Path $logs 'launcher-startup.log'
 $env:PGPASSWORD = $dbPassword
+
+function Write-LauncherStatus {
+    param([string]$Message)
+    $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+    $line = "$timestamp $Message"
+    Write-Host $Message
+    Add-Content -LiteralPath $launcherLog -Value $line -Encoding ASCII
+}
+
+Add-Content -LiteralPath $launcherLog -Value ("`r`n--- IFCMMS startup " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + " ---") -Encoding ASCII
 
 function Initialize-PrivateDemoCluster {
     if (Test-Path $demoPgData) {
@@ -65,7 +76,7 @@ function Initialize-PrivateDemoCluster {
     $passwordFile = Join-Path $localData 'postgres-init-password.tmp'
     [System.IO.File]::WriteAllText($passwordFile, $dbPassword + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
     try {
-        Write-Host 'Initializing the private IFCMMS demo database with UTF-8 encoding...'
+        Write-LauncherStatus 'Initializing the private IFCMMS demo database with UTF-8 encoding...'
         $initOutput = & $initdb -D $demoPgData -U $dbUser "--pwfile=$passwordFile" --auth-host=scram-sha-256 --auth-local=trust --locale=C --encoding=UTF8 2>&1
         $initExitCode = $LASTEXITCODE
         $initOutput | ForEach-Object { Write-Host $_ }
@@ -79,32 +90,58 @@ function Initialize-PrivateDemoCluster {
 }
 
 function Start-PrivateDemoCluster {
-    & $pgCtl status -D $demoPgData 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Starting the private IFCMMS PostgreSQL server on 127.0.0.1:$dbPort..."
-        & $pgCtl start -D $demoPgData -l $postgresLog -o "-h 127.0.0.1 -p $dbPort" -w -t 30 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
-            throw "Could not start the private IFCMMS PostgreSQL server on port $dbPort. Check the log: $postgresLog. Make sure port $dbPort is available."
+    Write-LauncherStatus "Step 1/5: Checking the private PostgreSQL server on 127.0.0.1:$dbPort..."
+    & $pgReady -h 127.0.0.1 -p $dbPort -q
+    $portAlreadyReady = ($LASTEXITCODE -eq 0)
+
+    if ($portAlreadyReady) {
+        Write-LauncherStatus "PostgreSQL is already accepting connections on port $dbPort; checking the demo database."
+    }
+    else {
+        & $pgCtl status -D $demoPgData 2>&1 | Out-Null
+        $clusterIsRunning = ($LASTEXITCODE -eq 0)
+        if (-not $clusterIsRunning) {
+            Write-LauncherStatus "Starting private PostgreSQL. This check can take up to 30 seconds. Detailed log: $postgresLog"
+            $startOutput = & $pgCtl start -D $demoPgData -l $postgresLog -o "-h 127.0.0.1 -p $dbPort" -w -t 30 2>&1
+            $startExitCode = $LASTEXITCODE
+            foreach ($line in $startOutput) {
+                Write-Host $line
+                Add-Content -LiteralPath $launcherLog -Value ([string]$line) -Encoding ASCII
+            }
+            if ($startExitCode -ne 0) {
+                Write-LauncherStatus "ERROR: PostgreSQL did not start. Last server log lines follow."
+                if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
+                throw "Could not start private PostgreSQL on port $dbPort. Startup details: $launcherLog and $postgresLog"
+            }
+            Set-Content -Path $demoPgMarker -Value 'started-by-ifcmms-demo' -Encoding ASCII
         }
-        Set-Content -Path $demoPgMarker -Value 'started-by-ifcmms-demo' -Encoding ASCII
+        else {
+            Write-LauncherStatus "PostgreSQL cluster process exists; waiting for port $dbPort to accept connections."
+        }
     }
 
     $isReady = $false
     for ($attempt = 0; $attempt -lt 30; $attempt++) {
         & $pgReady -h 127.0.0.1 -p $dbPort -q
         if ($LASTEXITCODE -eq 0) { $isReady = $true; break }
+        if (($attempt % 5) -eq 0) {
+            Write-LauncherStatus "Waiting for PostgreSQL readiness ($attempt/30 seconds)..."
+        }
         Start-Sleep -Seconds 1
     }
     if (-not $isReady) {
+        Write-LauncherStatus "ERROR: PostgreSQL is not ready on port $dbPort."
         if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
-        throw "The private IFCMMS PostgreSQL server did not become ready on port $dbPort. Check the log: $postgresLog"
+        throw "The private IFCMMS PostgreSQL server did not become ready. Startup details: $launcherLog and $postgresLog"
     }
 
+    Write-LauncherStatus "Step 2/5: PostgreSQL is ready. Verifying UTF-8 encoding and credentials..."
     $encoding = & $psql -w -h 127.0.0.1 -p $dbPort -U $dbUser -d postgres -tAc "SHOW server_encoding;"
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Could not inspect the encoding of the private IFCMMS PostgreSQL cluster.'
+    $encodingExitCode = $LASTEXITCODE
+    if ($encodingExitCode -ne 0) {
+        throw "Could not inspect PostgreSQL encoding or authenticate as $dbUser. Check $launcherLog and $postgresLog."
     }
+    Write-LauncherStatus "PostgreSQL connection verified. Server encoding: $(($encoding | Out-String).Trim())"
     return ($encoding | Out-String).Trim()
 }
 
@@ -124,7 +161,7 @@ if (-not (Test-Path (Join-Path $demoPgData 'PG_VERSION'))) {
 # stopped and moved aside intact; a fresh UTF-8 cluster is then initialized.
 $serverEncoding = Start-PrivateDemoCluster
 if ($serverEncoding -ne 'UTF8') {
-    Write-Host "The previous demo database uses $serverEncoding. Preserving it and creating a UTF-8 database for Persian text..." -ForegroundColor Yellow
+    Write-LauncherStatus "The previous demo database uses $serverEncoding. Preserving it and creating a UTF-8 database for Persian text..."
     & $pgCtl stop -D $demoPgData -m fast -w -t 30 | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "Could not stop the old demo database before replacing its encoding. Check: $postgresLog"
@@ -142,11 +179,13 @@ if ($serverEncoding -ne 'UTF8') {
     throw "The private demo PostgreSQL cluster must use UTF8, but it reports $serverEncoding."
 }
 
+Write-LauncherStatus "Step 3/5: Checking demo database '$dbName'..."
 $dbCheck = & $psql -w -h 127.0.0.1 -p $dbPort -U $dbUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$dbName';"
 if ($LASTEXITCODE -ne 0) {
     throw 'Could not connect to the private IFCMMS demo PostgreSQL database. Check the PostgreSQL log and IFCMMS_DB_PASSWORD environment variable.'
 }
 if (($dbCheck | Out-String).Trim() -ne '1') {
+    Write-LauncherStatus "Creating demo database '$dbName'..."
     & $createdb -w -h 127.0.0.1 -p $dbPort -U $dbUser -O $dbUser $dbName
     if ($LASTEXITCODE -ne 0) {
         throw "Could not create the private demo database $dbName. Check the PostgreSQL log: $postgresLog"
@@ -159,6 +198,7 @@ if ($LASTEXITCODE -ne 0 -or ($dbEncoding | Out-String).Trim() -ne 'UTF8') {
 }
 
 
+Write-LauncherStatus 'Step 4/5: Checking and starting the IFCMMS API service...'
 $existingApi = $false
 try {
     Invoke-RestMethod -Uri "$apiUrl/health/live" -TimeoutSec 2 | Out-Null
@@ -193,6 +233,7 @@ Set-Content -Path $pidFile -Value $apiProcess.Id -Encoding ASCII
 
 $apiHealthy = $false
 for ($i = 0; $i -lt 90; $i++) {
+    if (($i % 10) -eq 0) { Write-LauncherStatus "Waiting for API readiness ($i/90 seconds)..." }
     Start-Sleep -Seconds 1
     if ($apiProcess.HasExited) { break }
     try {
@@ -211,7 +252,7 @@ if (-not $apiHealthy) {
 }
 
 Write-Host ''
-Write-Host 'IFCMMS API is ready.' -ForegroundColor Green
+Write-LauncherStatus 'IFCMMS API is ready.'
 Write-Host "API URL: $apiUrl"
 Write-Host "Private demo database: 127.0.0.1:$dbPort/$dbName"
 Write-Host 'Demo username: demo-admin'
@@ -236,6 +277,7 @@ $clientPidFile = Join-Path $localData 'client.pid'
 Remove-Item $clientStdout, $clientStderr -Force -ErrorAction SilentlyContinue
 
 try {
+    Write-LauncherStatus 'Step 5/5: Starting the IFCMMS Windows client...'
     $clientProcess = Start-Process -FilePath $clientExe -WorkingDirectory $root -PassThru -WindowStyle Normal -RedirectStandardOutput $clientStdout -RedirectStandardError $clientStderr
     Set-Content -Path $clientPidFile -Value $clientProcess.Id -Encoding ASCII
 
@@ -251,7 +293,7 @@ try {
     }
 
     Write-Host ''
-    Write-Host 'IFCMMS Windows client started successfully.' -ForegroundColor Green
+    Write-LauncherStatus 'IFCMMS Windows client started successfully.'
     Write-Host "Client process ID: $($clientProcess.Id)"
     Write-Host "Client logs: $clientStdout"
     Write-Host 'Use Stop-IFCMMS-Demo.cmd to stop the client, API and private database server.'
