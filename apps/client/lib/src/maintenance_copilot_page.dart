@@ -419,19 +419,26 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
   }
 
   Future<void> _refreshData() async {
-    DemoApiSession.beginReadCycle();
-    final api = DemoApiSession.client;
-    final results = await Future.wait([
-      api.listAssetRegistry(),
-      api.listWorkOrders(),
-      api.listDuePlans(),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _assets = results[0];
-      _orders = results[1];
-      _duePlans = results[2];
-    });
+    try {
+      DemoApiSession.beginReadCycle();
+      final api = DemoApiSession.client;
+      final results = await Future.wait([
+        api.listAssetRegistry(),
+        api.listWorkOrders(),
+        api.listDuePlans(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _assets = results[0];
+        _orders = results[1];
+        _duePlans = results[2];
+      });
+    } catch (error) {
+      _appendSystem(
+        'عملیات ثبت شد، اما تازه‌سازی خلاصه داده‌ها کامل نشد. '
+        'از دکمه همگام‌سازی داشبورد استفاده کن. جزئیات: ' + error.toString(),
+      );
+    }
     await widget.onDataChanged();
   }
 
