@@ -196,11 +196,14 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
                 : q.contains('پیشگیرانه') || q.contains(' pm ')
                     ? 'preventive'
                     : 'corrective';
-    var priority = q.contains('بحرانی') || q.contains('critical')
+    var priority = q.contains('اولویت بحرانی') || q.contains('بحرانی') ||
+            q.contains('critical')
         ? 'critical'
-        : q.contains('زیاد') || q.contains('high')
+        : q.contains('اولویت زیاد') || q.contains('اولویت بالا') ||
+                q.contains('زیاد') || q.contains('high')
             ? 'high'
-            : q.contains('کم') || q.contains('low')
+            : q.contains('اولویت کم') || q.contains('اولویت پایین') ||
+                    q.contains('low')
                 ? 'low'
                 : 'medium';
 
