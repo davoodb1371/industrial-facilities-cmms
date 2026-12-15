@@ -13,6 +13,7 @@ public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
     private readonly ApiFactory _factory;
 
     public DevelopmentAuthTests(ApiFactory factory) => _factory = factory;
+
     [Fact]
     public async Task Local_demo_login_rejects_an_invalid_password()
     {
@@ -46,19 +47,20 @@ public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
         string TokenType,
         DateTimeOffset ExpiresAtUtc,
         string Username);
+
     [Fact]
     public async Task Demo_seeder_creates_a_queryable_pump_asset_and_preventive_plan()
     {
-        await factory.ResetDatabaseAsync();
+        await _factory.ResetDatabaseAsync();
 
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = _factory.Services.CreateScope())
         {
             var seeder = scope.ServiceProvider.GetRequiredService<DevelopmentDemoSeeder>();
             await seeder.SeedAsync();
         }
 
         var demoTenantId = Guid.Parse("7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001");
-        using var client = factory.CreateAuthenticatedClient(
+        using var client = _factory.CreateAuthenticatedClient(
             demoTenantId,
             ApiFactory.TestUser);
 
@@ -76,5 +78,4 @@ public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
         Assert.NotNull(plans);
         Assert.Contains(plans, plan => plan.GetProperty("code").GetString() == "PM-P101-30D");
     }
-
 }
