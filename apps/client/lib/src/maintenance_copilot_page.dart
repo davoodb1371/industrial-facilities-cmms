@@ -285,7 +285,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
     final alignment = message.isUser ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd;
     final background = message.isUser ? const Color(0xFFE5F0F2) : Colors.white;
     final border = message.isUser ? const Color(0xFFD8E5E8) : const Color(0xFFE6ECEF);
-    final foreground = _ink;
+    const foreground = _ink;
     return Align(
       alignment: alignment,
       child: Container(

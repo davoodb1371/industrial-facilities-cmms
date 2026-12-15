@@ -5,8 +5,8 @@ import '../lib/src/executive_command_page.dart';
 
 void main() {
   testWidgets('shows the redesigned command center and a connection path', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1280, 900));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
