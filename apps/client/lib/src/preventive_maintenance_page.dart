@@ -79,6 +79,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   }
 
   Future<void> _initializeConnection(String token) async {
+    DemoApiSession.configure(
+      url: _baseUrlController.text.trim(),
+      token: token,
+    );
     final client = PreventiveMaintenanceApiClient(
       baseUrl: _baseUrlController.text.trim(),
       bearerToken: token,
