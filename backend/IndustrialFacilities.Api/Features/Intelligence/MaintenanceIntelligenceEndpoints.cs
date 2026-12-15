@@ -99,6 +99,126 @@ public static class MaintenanceIntelligenceEndpoints
         rules.AppendLine($"• برنامه PM در پنجره سررسید: {duePlans.Count}؛ از این تعداد عقب‌افتاده: {overduePlans.Count}");
         rules.AppendLine();
 
+        var question = request.Message.Trim();
+        if (question.Contains("خرابی تکراری", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("تکرار خرابی", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("علت خرابی", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("خرابی", StringComparison.OrdinalIgnoreCase))
+        {
+            rules.AppendLine("پاسخ مرتبط با خرابی و تکرار:");
+            if (repeatedBreakdownGroups.Count == 0)
+            {
+                rules.AppendLine("در ۲۰۰ دستورکار اخیر، تجهیزی با حداقل دو دستورکار اصلاحی/اضطراری یافت نشد. این نتیجه، نبود خرابی تکراری را ثابت نمی‌کند؛ ممکن است سوابق قدیمی‌تر یا کدگذاری متفاوت نوع کار خارج از نمونه باشد.");
+            }
+            else
+            {
+                foreach (var group in repeatedBreakdownGroups
+                    .OrderByDescending(item => item.Count())
+                    .Take(7))
+                {
+                    var asset = assets.FirstOrDefault(item => item.Id == group.Key);
+                    var name = asset is null ? "تجهیز با شناسه " + group.Key : asset.Code + " — " + asset.Name;
+                    rules.AppendLine($"• {name}: {group.Count()} دستورکار اصلاحی/اضطراری در نمونه اخیر.");
+                    foreach (var order in group.OrderByDescending(item => item.CreatedAtUtc).Take(3))
+                    {
+                        rules.AppendLine($"  - {order.WorkOrderNumber}: {order.Title} (وضعیت {order.Status})");
+                    }
+                }
+            }
+            rules.AppendLine("برای تحلیل علت ریشه‌ای، Failure Mode، قطعه معیوب، علائم مشاهده‌شده، اقدام اصلاحی و نتیجه اثربخشی را بین رخدادها مقایسه کن. تعداد دستورکار به‌تنهایی اثبات‌کننده یک علت مشترک نیست.");
+        }
+        else if (question.Contains("pm", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("پیشگیرانه", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("سررسید", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("برنامه نگهداری", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("بازرسی", StringComparison.OrdinalIgnoreCase))
+        {
+            rules.AppendLine("پاسخ مرتبط با PM و بازرسی:");
+            if (duePlans.Count == 0)
+            {
+                rules.AppendLine("در پنجره Lead Time تعریف‌شده، برنامه فعالی برای سررسید شناسایی نشد.");
+            }
+            else
+            {
+                foreach (var plan in duePlans.OrderBy(item => item.NextDueOn).Take(10))
+                {
+                    var state = plan.NextDueOn < today ? "عقب‌افتاده" : "در پنجره سررسید";
+                    rules.AppendLine($"• {plan.Code}: {plan.Title} — موعد {plan.NextDueOn:yyyy-MM-dd} ({state})");
+                }
+            }
+            rules.AppendLine("قبل از تولید دستورکار، فعال‌بودن برنامه، تناوب معتبر، آخرین اجرای ثبت‌شده، نیاز به توقف تجهیز، قطعه و صلاحیت نیروی اجرا را بازبینی کن.");
+        }
+        else if (question.Contains("شناسنامه", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("اطلاعات ناقص", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("سازنده", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("شماره سریال", StringComparison.OrdinalIgnoreCase))
+        {
+            var incompleteAssets = assets.Where(asset =>
+                string.IsNullOrWhiteSpace(asset.Manufacturer) ||
+                string.IsNullOrWhiteSpace(asset.Model) ||
+                string.IsNullOrWhiteSpace(asset.SerialNumber) ||
+                string.IsNullOrWhiteSpace(asset.TagNumber)).ToList();
+            rules.AppendLine("پاسخ مرتبط با کیفیت شناسنامه:");
+            rules.AppendLine($"• تجهیزات دارای حداقل یک فیلد هویتی ناقص: {incompleteAssets.Count}");
+            foreach (var asset in incompleteAssets.Take(10))
+            {
+                var missing = new List<string>();
+                if (string.IsNullOrWhiteSpace(asset.Manufacturer)) missing.Add("سازنده");
+                if (string.IsNullOrWhiteSpace(asset.Model)) missing.Add("مدل");
+                if (string.IsNullOrWhiteSpace(asset.SerialNumber)) missing.Add("شماره سریال");
+                if (string.IsNullOrWhiteSpace(asset.TagNumber)) missing.Add("تگ");
+                rules.AppendLine($"• {asset.Code} — {asset.Name}: فیلدهای خالی {string.Join("، ", missing)}");
+            }
+        }
+        else if (question.Contains("دستورکار", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("تعمیر", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("مسئول", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("تکنسین", StringComparison.OrdinalIgnoreCase))
+        {
+            rules.AppendLine("پاسخ مرتبط با صف کار:");
+            foreach (var order in criticalOrders
+                .OrderByDescending(item => item.Priority)
+                .Take(7))
+            {
+                rules.AppendLine($"• {order.WorkOrderNumber}: {order.Title} — اولویت {order.Priority}، وضعیت {order.Status}");
+            }
+            foreach (var order in unassignedOrders
+                .Where(item => !criticalOrders.Contains(item))
+                .Take(7))
+            {
+                rules.AppendLine($"• بدون مسئول: {order.WorkOrderNumber}: {order.Title} — اولویت {order.Priority}");
+            }
+            if (criticalOrders.Count == 0 && unassignedOrders.Count == 0)
+            {
+                rules.AppendLine("در نمونه بررسی‌شده دستورکار بحرانی/اضطراری یا دستورکار باز بدون مسئول شناسایی نشد.");
+            }
+            rules.AppendLine("تخصیص را بر اساس صلاحیت، سطح دسترسی، ظرفیت شیفت، مجوز کار و شرایط ایمن تجهیز انجام بده؛ این سامانه در پاسخ تحلیلی، تکنسین را خودکار تعیین نمی‌کند.");
+        }
+        else if (question.Contains("ریسک", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("بحرانی", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("تجهیز", StringComparison.OrdinalIgnoreCase))
+        {
+            var priorityAssets = assets
+                .Where(asset => asset.Criticality == AssetCriticality.Critical ||
+                                asset.Criticality == AssetCriticality.High)
+                .OrderByDescending(asset => asset.Criticality)
+                .Take(10)
+                .ToList();
+            rules.AppendLine("پاسخ مرتبط با غربالگری ریسک دارایی:");
+            foreach (var asset in priorityAssets)
+            {
+                var relatedOpen = openOrders.Count(order => order.AssetId == asset.Id);
+                var relatedOverdue = overduePlans.Count(plan => plan.AssetId == asset.Id);
+                rules.AppendLine($"• {asset.Code} — {asset.Name}: بحرانیّت {asset.Criticality}، {relatedOpen} دستورکار باز و {relatedOverdue} PM عقب‌افتاده.");
+            }
+            if (priorityAssets.Count == 0)
+            {
+                rules.AppendLine("دارایی با سطح بحرانیّت High یا Critical در نمونه بررسی‌شده یافت نشد. سطح بحرانیّت خالی یا نامعتبر نیز باید تکمیل شود.");
+            }
+            rules.AppendLine("این فهرست بر اساس بحرانیّت ثبت‌شده و بار کار جاری غربالگری شده است؛ برای RPN/FMEA یا تحلیل پیامد، شدت، احتمال و قابلیت کشف را با شواهد فرآیندی ارزیابی کن.");
+        }
+
+        rules.AppendLine();
         var recommendationNumber = 1;
         if (criticalOrders.Count > 0)
         {
