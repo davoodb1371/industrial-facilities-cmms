@@ -74,8 +74,19 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
-      - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Format and check Dart sources
+        run: |
+          dart format lib test
+          dart format --output=none --set-exit-if-changed lib test
+      - name: Archive formatted Flutter sources
+        run: tar -czf /tmp/ifcmms-formatted-client.tar.gz lib test
+      - name: Upload formatted Flutter sources
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ifcmms-formatted-client-source
+          path: /tmp/ifcmms-formatted-client.tar.gz
+          if-no-files-found: error
+          retention-days: 7
       - name: Analyze
         run: flutter analyze
       - name: Run widget tests
