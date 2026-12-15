@@ -5,12 +5,15 @@ using Xunit;
 namespace IndustrialFacilities.Api.Tests;
 
 [Collection("Database integration tests")]
-public sealed class DevelopmentAuthTests(ApiFactory factory)
+public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
 {
+    private readonly ApiFactory _factory;
+
+    public DevelopmentAuthTests(ApiFactory factory) => _factory = factory;
     [Fact]
     public async Task Local_demo_login_rejects_an_invalid_password()
     {
-        using var client = factory.CreateClient();
+        using var client = _factory.CreateClient();
         using var response = await client.PostAsJsonAsync(
             "/api/v1/dev-auth/login",
             new { username = "demo-admin", password = "wrong-password" });
@@ -21,7 +24,7 @@ public sealed class DevelopmentAuthTests(ApiFactory factory)
     [Fact]
     public async Task Local_demo_login_issues_a_short_lived_bearer_token_for_the_seeded_tenant()
     {
-        using var client = factory.CreateClient();
+        using var client = _factory.CreateClient();
         using var response = await client.PostAsJsonAsync(
             "/api/v1/dev-auth/login",
             new { username = "demo-admin", password = "Demo-Only-2026!" });

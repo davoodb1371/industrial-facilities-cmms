@@ -232,7 +232,9 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
 
   String _friendlyError(Object error) {
     if (error is ApiException && error.statusCode == 401) {
-      return 'توکن معتبر نیست یا منقضی شده است (401).';
+      return error.message.contains('نام کاربری')
+          ? error.message
+          : 'توکن معتبر نیست یا منقضی شده است (401).';
     }
     if (error is ApiException && error.statusCode == 403) {
       return 'کاربر برای این عملیات در مستأجر جاری مجوز ندارد (403).';
@@ -305,7 +307,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                     keyboardType: TextInputType.url,
                     decoration: const InputDecoration(
                       labelText: 'آدرس سرویس API',
-                      hintText: 'https://cmms.example.com',
+                      hintText: 'http://127.0.0.1:5080',
                       border: OutlineInputBorder(),
                     ),
                   ),

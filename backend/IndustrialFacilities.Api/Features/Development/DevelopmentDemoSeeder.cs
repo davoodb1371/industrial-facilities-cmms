@@ -1,4 +1,5 @@
 using IndustrialFacilities.Api.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace IndustrialFacilities.Api.Features.Development;
 
