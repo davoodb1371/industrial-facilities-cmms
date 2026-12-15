@@ -184,6 +184,9 @@ jobs:
           if ($runText -notmatch '\$dbPort = 5433' -or $runText -notmatch 'initdb\.exe') {
             throw "Launcher does not configure its isolated PostgreSQL cluster."
           }
+          if ($runText -notmatch '--locale=C' -or $runText -notmatch '--encoding=UTF8' -or $runText -notmatch 'SHOW server_encoding') {
+            throw "Launcher must initialize and verify a UTF-8 PostgreSQL cluster."
+          }
           if ($runText -match 'Port=5432;Database=ifcmms_dev') {
             throw "Launcher must not connect the demo database to the existing port-5432 cluster."
           }
