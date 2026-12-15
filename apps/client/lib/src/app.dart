@@ -102,7 +102,10 @@ class _AppHomePageState extends State<AppHomePage> {
           backgroundColor: const Color(0xFFF2F5F7),
           drawer: Drawer(
             backgroundColor: const Color(0xFF102F3B),
-            child: _navigationPanel(context, inDrawer: true),
+            child: Builder(
+              builder: (drawerContext) =>
+                  _navigationPanel(drawerContext, inDrawer: true),
+            ),
           ),
           appBar: AppBar(
             backgroundColor: Colors.white,
@@ -556,7 +559,7 @@ class _AppHomePageState extends State<AppHomePage> {
     }) =>
         InkWell(
           onTap: () {
-            if (inDrawer) Navigator.of(context).pop();
+            if (inDrawer) Scaffold.of(context).closeDrawer();
             action();
           },
           borderRadius: BorderRadius.circular(13),
@@ -603,11 +606,9 @@ class _AppHomePageState extends State<AppHomePage> {
       width: inDrawer ? null : 248,
       color: const Color(0xFF102F3B),
       child: SafeArea(
-        child: Padding(
+        child: ListView(
           padding: const EdgeInsets.fromLTRB(13, 18, 13, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(9, 3, 9, 22),
                 child: Row(
@@ -727,7 +728,6 @@ class _AppHomePageState extends State<AppHomePage> {
                 title: 'فرم‌ها و مدارک',
                 action: () => _open(context, const FormsDocumentsPage()),
               ),
-              const Spacer(),
               Container(
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
@@ -768,7 +768,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed: () {
-                        if (inDrawer) Navigator.of(context).pop();
+                        if (inDrawer) Scaffold.of(context).closeDrawer();
                         _open(context, const MaintenanceAssistantPage());
                       },
                       style: FilledButton.styleFrom(
@@ -794,8 +794,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 ),
                 textAlign: TextAlign.center,
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
