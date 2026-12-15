@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'asset_registry_page.dart';
+import 'forms_documents_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
@@ -107,11 +108,14 @@ class AppHomePage extends StatelessWidget {
                                 const ReportsPage(),
                               ),
                             ),
-                            const _ModuleCard(
+                            _ModuleCard(
                               icon: Icons.description_outlined,
                               title: 'فرم‌ها و مستندات',
-                              description: 'در حال توسعه؛ هنوز به ذخیره‌سازی متصل نیست',
-                              enabled: false,
+                              description: 'قالب‌های نسخه‌دار، ثبت فرم و سوابق',
+                              onTap: () => _open(
+                                context,
+                                const FormsDocumentsPage(),
+                              ),
                             ),
                           ],
                         ),

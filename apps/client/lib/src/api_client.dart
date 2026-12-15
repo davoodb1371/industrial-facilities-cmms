@@ -65,6 +65,22 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listWorkOrders() =>
       _getList('/api/v1/work-orders');
 
+  Future<List<Map<String, dynamic>>> listFormTemplates() =>
+      _getList('/api/v1/forms/templates');
+
+  Future<List<Map<String, dynamic>>> listFormSubmissions() =>
+      _getList('/api/v1/forms/submissions');
+
+  Future<Map<String, dynamic>> createFormTemplate(
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request('POST', '/api/v1/forms/templates', body: body));
+
+  Future<Map<String, dynamic>> createFormSubmission(
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request('POST', '/api/v1/forms/submissions', body: body));
+
   Future<List<Map<String, dynamic>>> getHistory(String planId) =>
       _getList('/api/v1/preventive-maintenance/plans/' + planId + '/history');
 
