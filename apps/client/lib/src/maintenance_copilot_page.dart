@@ -314,7 +314,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
             ],
             SelectableText(
               message.text,
-              style: TextStyle(color: foreground, fontSize: 10.5, height: 1.9),
+              style: const TextStyle(color: foreground, fontSize: 10.5, height: 1.9),
             ),
           ],
         ),
