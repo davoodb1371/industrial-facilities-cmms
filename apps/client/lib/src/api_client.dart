@@ -56,8 +56,23 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetFamilies() =>
       _getList('/api/v1/asset-families');
 
+  Future<Map<String, dynamic>> createAssetFamily(
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request('POST', '/api/v1/asset-families', body: body));
+
   Future<List<Map<String, dynamic>>> listAssetTypes(String familyId) =>
       _getList('/api/v1/asset-families/' + familyId + '/types');
+
+  Future<Map<String, dynamic>> createAssetType(
+    String familyId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/asset-families/' + familyId + '/types',
+        body: body,
+      ));
 
   Future<List<Map<String, dynamic>>> listAssetRegistry() =>
       _getList('/api/v1/assets');
