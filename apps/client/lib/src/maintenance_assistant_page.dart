@@ -76,7 +76,10 @@ class _MaintenanceAssistantPageState extends State<MaintenanceAssistantPage> {
     try {
       await DemoApiSession.configure(url: url, token: token);
       if (!mounted) return;
-      setState(() => _ready = true);
+      setState(() {
+        _ready = true;
+        _loading = false;
+      });
       await _ask(
         'وضعیت فعلی نگهداری این کارخانه را ارزیابی کن و سه اقدام اولویت‌دار را پیشنهاد بده.',
         showUserMessage: false,
