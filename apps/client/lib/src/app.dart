@@ -4,6 +4,7 @@ import 'api_client.dart';
 import 'asset_registry_page.dart';
 import 'dashboard_visuals.dart';
 import 'forms_documents_page.dart';
+import 'maintenance_assistant_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
 import 'reference_plant_page.dart';
@@ -98,47 +99,51 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFFF2F5F7),
+          drawer: Drawer(
+            backgroundColor: const Color(0xFF102F3B),
+            child: _navigationPanel(context, inDrawer: true),
+          ),
           appBar: AppBar(
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF183746),
             surfaceTintColor: Colors.transparent,
-            titleSpacing: 20,
+            elevation: 0,
+            titleSpacing: 18,
             title: Row(
               children: [
                 Container(
-                  width: 39,
-                  height: 39,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [Color(0xFF0B5961), Color(0xFF16877F)],
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: const Icon(
                     Icons.factory_rounded,
                     color: Colors.white,
-                    size: 23,
+                    size: 21,
                   ),
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 10),
                 const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'IFCMMS',
                       style: TextStyle(
-                        color: Color(0xFF153946),
-                        fontSize: 15,
+                        color: Color(0xFF163A47),
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
+                        fontSize: 14,
+                        letterSpacing: 1.0,
                       ),
                     ),
                     Text(
-                      'مدیریت نگهداری تأسیسات',
+                      'مرکز فرمان نگهداری و قابلیت اطمینان',
                       style: TextStyle(
-                        color: Color(0xFF80939C),
+                        color: Color(0xFF84969E),
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
                       ),
@@ -149,7 +154,15 @@ class _AppHomePageState extends State<AppHomePage> {
             ),
             actions: [
               IconButton(
-                tooltip: 'به‌روزرسانی داشبورد',
+                tooltip: 'همیار هوشمند نگهداری',
+                onPressed: () => _open(context, const MaintenanceAssistantPage()),
+                icon: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Color(0xFF0C817A),
+                ),
+              ),
+              IconButton(
+                tooltip: 'به‌روزرسانی داده‌ها',
                 onPressed: _loading ? null : _loadDashboard,
                 icon: const Icon(Icons.refresh_rounded),
               ),
@@ -159,30 +172,26 @@ class _AppHomePageState extends State<AppHomePage> {
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 1000;
-                final isTablet = constraints.maxWidth >= 650;
-                final horizontal = isWide ? 34.0 : (isTablet ? 26.0 : 16.0);
-                return SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 34),
+                final isDesktop = constraints.maxWidth >= 1180;
+                final isTablet = constraints.maxWidth >= 700;
+                final horizontal = isDesktop ? 30.0 : (isTablet ? 24.0 : 15.0);
+                final dashboard = SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(horizontal, 22, horizontal, 36),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1320),
+                      constraints: const BoxConstraints(maxWidth: 1420),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _heroCard(isWide: isWide, isTablet: isTablet),
+                          _heroCard(isWide: isDesktop, isTablet: isTablet),
                           if (_connected && _assets.isEmpty) ...[
                             const SizedBox(height: 18),
                             _emptyPlantSetupCard(context),
                           ],
-                          const SizedBox(height: 25),
-                          const DashboardSectionTitle(
-                            title: 'داشبورد مدیریت نگهداری و تعمیرات',
-                            subtitle: 'نمای زنده وضعیت دارایی‌ها، تعمیرات و نگهداری کارخانه',
-                          ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 28),
                           DashboardSectionTitle(
-                            title: 'نمای کلی عملکرد',
+                            title: 'نمای مدیریتی عملیات',
                             subtitle: _updatedLabel,
                             trailing: _loading
                                 ? const SizedBox(
@@ -193,19 +202,19 @@ class _AppHomePageState extends State<AppHomePage> {
                                 : null,
                           ),
                           GridView.count(
-                            crossAxisCount: isWide ? 4 : (isTablet ? 2 : 2),
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: isWide ? 1.42 : (isTablet ? 1.45 : .96),
+                            crossAxisCount: isDesktop ? 4 : 2,
+                            crossAxisSpacing: 13,
+                            mainAxisSpacing: 13,
+                            childAspectRatio: isDesktop ? 1.65 : (isTablet ? 1.55 : 1.12),
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             children: [
                               DashboardMetricCard(
-                                title: 'کل تجهیزات',
+                                title: 'دارایی‌های ثبت‌شده',
                                 value: _assets.length.toString(),
                                 icon: Icons.precision_manufacturing_rounded,
-                                accent: const Color(0xFF197C83),
-                                caption: 'دارایی‌های ثبت‌شده',
+                                accent: const Color(0xFF167E82),
+                                caption: 'پرونده‌های تجهیز',
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               DashboardMetricCard(
@@ -213,34 +222,33 @@ class _AppHomePageState extends State<AppHomePage> {
                                 value: _openOrders.toString(),
                                 icon: Icons.assignment_late_rounded,
                                 accent: const Color(0xFFD18B32),
-                                caption: 'نیازمند پیگیری',
+                                caption: 'در انتظار اقدام یا تکمیل',
                                 onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                               DashboardMetricCard(
-                                title: 'سررسیدهای PM',
+                                title: 'PM در پنجره موعد',
                                 value: _duePlans.length.toString(),
                                 icon: Icons.event_available_rounded,
                                 accent: const Color(0xFF4779B9),
-                                caption: 'برنامه‌های نزدیک موعد',
+                                caption: 'نیازمند کنترل برنامه',
                                 onTap: () => _open(context, const PreventiveMaintenancePage()),
                               ),
                               DashboardMetricCard(
-                                title: 'اضطراری و اورهال',
-                                value: _emergencyOrders.toString(),
+                                title: 'بحرانی / اضطراری',
+                                value: _criticalOpenOrders.toString(),
                                 icon: Icons.warning_amber_rounded,
                                 accent: const Color(0xFFB95C52),
-                                caption: 'دستورکارهای ویژه باز',
-                                onTap: () => _open(
-                                  context,
-                                  const WorkOrdersPage(typeFilter: 'overhaul'),
-                                ),
+                                caption: 'اولویت رسیدگی فوری',
+                                onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                             ],
                           ),
                           const SizedBox(height: 26),
+                          _engineeringBriefing(context, isWide: isDesktop),
+                          const SizedBox(height: 27),
                           const DashboardSectionTitle(
-                            title: 'تحلیل عملیات',
-                            subtitle: 'بر پایه اطلاعات دریافت‌شده از پایگاه داده',
+                            title: 'تحلیل وضعیت عملیات',
+                            subtitle: 'توزیع واقعی دستورکارهای دریافت‌شده از سرویس',
                           ),
                           if (isTablet)
                             Row(
@@ -256,85 +264,542 @@ class _AppHomePageState extends State<AppHomePage> {
                             const SizedBox(height: 14),
                             _workloadChart(),
                           ],
-                          const SizedBox(height: 27),
+                          const SizedBox(height: 28),
                           const DashboardSectionTitle(
-                            title: 'ماژول‌های عملیاتی',
-                            subtitle: 'برای ورود به هر بخش، کارت مربوطه را انتخاب کنید',
+                            title: 'محیط‌های کاری',
+                            subtitle: 'دسترسی مستقیم به جریان‌های اصلی سامانه',
                           ),
                           GridView.count(
-                            crossAxisCount: isWide ? 3 : (isTablet ? 2 : 2),
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: isWide ? 2.1 : (isTablet ? 1.75 : 1.08),
+                            crossAxisCount: isDesktop ? 4 : (isTablet ? 2 : 2),
+                            crossAxisSpacing: 13,
+                            mainAxisSpacing: 13,
+                            childAspectRatio: isDesktop ? 1.9 : (isTablet ? 1.65 : 1.17),
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             children: [
                               _ModuleCard(
                                 icon: Icons.precision_manufacturing_rounded,
-                                title: 'شناسنامه و بانک تجهیزات',
-                                subtitle: 'شناسنامه، نوع و مکان عملکردی',
+                                title: 'بانک دارایی و تجهیزات',
+                                subtitle: 'شناسنامه، طبقه‌بندی و مکان عملکردی',
                                 accent: const Color(0xFF197C83),
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.factory_rounded,
                                 title: 'کارخانه مرجع',
-                                subtitle: 'نصب بانک جامع تجهیزات، PM و فرم‌های آماده',
+                                subtitle: 'کتابخانه خانواده‌ها، PM و فرم‌های نمونه',
                                 accent: const Color(0xFF0D7778),
                                 onTap: () => _openReferencePlant(context),
                               ),
                               _ModuleCard(
                                 icon: Icons.calendar_month_rounded,
-                                title: 'برنامه نگهداری',
-                                subtitle: 'برنامه، سررسید و تولید کار',
+                                title: 'برنامه‌ریزی نگهداری',
+                                subtitle: 'برنامه‌ها، سررسید و تولید دستورکار',
                                 accent: const Color(0xFF4779B9),
                                 onTap: () => _open(context, const PreventiveMaintenancePage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.assignment_rounded,
                                 title: 'درخواست و دستورکار',
-                                subtitle: 'ارجاع، اجرا و خاتمه عملیات',
+                                subtitle: 'اولویت، تخصیص، اجرا و خاتمه',
                                 accent: const Color(0xFFD18B32),
                                 onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.handyman_rounded,
-                                title: 'تعمیرات و اورهال',
-                                subtitle: 'تعمیرات اساسی و توقف برنامه‌ریزی‌شده',
+                                title: 'تعمیرات اساسی و اورهال',
+                                subtitle: 'کارهای ویژه و توقف برنامه‌ریزی‌شده',
                                 accent: const Color(0xFFB95C52),
-                                onTap: () => _open(
-                                  context,
-                                  const WorkOrdersPage(typeFilter: 'overhaul'),
-                                ),
+                                onTap: () => _open(context, const WorkOrdersPage(typeFilter: 'overhaul')),
                               ),
                               _ModuleCard(
                                 icon: Icons.analytics_rounded,
-                                title: 'گزارش‌های مدیریتی',
-                                subtitle: 'شاخص‌ها و تحلیل عملکرد',
+                                title: 'گزارش و قابلیت اطمینان',
+                                subtitle: 'KPI، عملکرد و تحلیل تعمیرات',
                                 accent: const Color(0xFF7864A8),
                                 onTap: () => _open(context, const ReportsPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.fact_check_rounded,
-                                title: 'فرم‌ها و مستندات',
-                                subtitle: 'فرم‌های کنترل‌شده و چاپ A4',
+                                title: 'فرم‌ها و مدارک فنی',
+                                subtitle: 'فرم‌های کنترل‌شده و مستندات',
                                 accent: const Color(0xFF528A69),
                                 onTap: () => _open(context, const FormsDocumentsPage()),
                               ),
+                              _ModuleCard(
+                                icon: Icons.auto_awesome_rounded,
+                                title: 'همیار هوشمند نگهداری',
+                                subtitle: 'تحلیل ریسک، اولویت‌بندی و پیشنهاد اقدام',
+                                accent: const Color(0xFF0B7774),
+                                onTap: () => _open(context, const MaintenanceAssistantPage()),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 24),
                           _footer(),
                         ],
                       ),
                     ),
                   ),
                 );
+
+                if (!isDesktop) return dashboard;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _navigationPanel(context),
+                    Expanded(child: dashboard),
+                  ],
+                );
               },
             ),
           ),
         ),
       );
+
+  int get _criticalOpenOrders => _orders.where((order) {
+        final status = order['status']?.toString();
+        final isOpen = status != 'completed' && status != 'cancelled';
+        return isOpen &&
+            (order['priority'] == 'critical' ||
+                order['workOrderType'] == 'emergency');
+      }).length;
+
+  int get _unassignedOpenOrders => _orders.where((order) {
+        final status = order['status']?.toString();
+        final isOpen = status != 'completed' && status != 'cancelled';
+        return isOpen && order['assignedToUserId'] == null;
+      }).length;
+
+  Widget _engineeringBriefing(BuildContext context, {required bool isWide}) {
+    final signals = <Widget>[];
+
+    if (_criticalOpenOrders > 0) {
+      signals.add(_EngineeringSignal(
+        icon: Icons.priority_high_rounded,
+        title: 'دستورکار بحرانی یا اضطراری',
+        value: _criticalOpenOrders.toString(),
+        description: 'اثر بر تولید و وضعیت ایمن تجهیز را بررسی کنید؛ مسئول شیفت باید اولویت اقدام را تأیید کند.',
+        accent: const Color(0xFFB64E4E),
+        onTap: () => _open(context, const WorkOrdersPage()),
+      ));
+    }
+    if (_duePlans.isNotEmpty) {
+      signals.add(_EngineeringSignal(
+        icon: Icons.event_busy_rounded,
+        title: 'برنامه PM در پنجره موعد',
+        value: _duePlans.length.toString(),
+        description: 'امکان اجرا، منابع، قطعه و هرگونه تعویق مصوب را کنترل و ثبت کنید.',
+        accent: const Color(0xFFB47A27),
+        onTap: () => _open(context, const PreventiveMaintenancePage()),
+      ));
+    }
+    if (_unassignedOpenOrders > 0) {
+      signals.add(_EngineeringSignal(
+        icon: Icons.person_off_rounded,
+        title: 'دستورکار بدون مسئول اجرایی',
+        value: _unassignedOpenOrders.toString(),
+        description: 'بر اساس صلاحیت، تخصص و ظرفیت شیفت، مسئول مشخص کنید.',
+        accent: const Color(0xFF4779B9),
+        onTap: () => _open(context, const WorkOrdersPage()),
+      ));
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(21),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(23),
+        border: Border.all(color: const Color(0xFFE0E8EC)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x070D3142),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5F3F1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.engineering_rounded,
+                  color: Color(0xFF0B7774),
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'میز تصمیم‌گیری مهندسی',
+                      style: TextStyle(
+                        color: Color(0xFF183746),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'سیگنال‌های عملیاتی که از داده‌های ثبت‌شده استخراج شده‌اند',
+                      style: TextStyle(
+                        color: Color(0xFF82949D),
+                        fontSize: 10,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isWide)
+                FilledButton.icon(
+                  onPressed: () => _open(context, const MaintenanceAssistantPage()),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0B7774),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+                  ),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                  label: const Text('تحلیل هوشمند'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 17),
+          if (!_connected && _assets.isEmpty && _orders.isEmpty && _duePlans.isEmpty)
+            const Text(
+              'برای نمایش اولویت‌های واقعی، ابتدا به API متصل شوید. اعداد نمونه یا ساختگی در این پنل نمایش داده نمی‌شوند.',
+              style: TextStyle(
+                color: Color(0xFF71868F),
+                height: 1.8,
+                fontSize: 11,
+              ),
+            )
+          else if (signals.isEmpty)
+            const Text(
+              'با قواعد غربالگری فعلی، سیگنال فوری در داده‌های دریافت‌شده پیدا نشد. این نتیجه به معنی نبود ریسک نیست؛ کامل‌بودن داده‌ها و سوابق را بررسی کنید.',
+              style: TextStyle(
+                color: Color(0xFF71868F),
+                height: 1.8,
+                fontSize: 11,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 850 ? 3 : 1;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 11,
+                  mainAxisSpacing: 11,
+                  childAspectRatio: columns == 3 ? 1.72 : 2.45,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: signals,
+                );
+              },
+            ),
+          const SizedBox(height: 13),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F6),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF64808A)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'این لایه، غربالگری شفاف مبتنی بر قواعد و داده‌های فعلی است؛ تشخیص قطعی خرابی، FMEA یا جایگزین قضاوت مهندس و مسئول ایمنی نیست.',
+                    style: TextStyle(
+                      color: Color(0xFF6D838C),
+                      fontSize: 10,
+                      height: 1.7,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!isWide) ...[
+            const SizedBox(height: 13),
+            OutlinedButton.icon(
+              onPressed: () => _open(context, const MaintenanceAssistantPage()),
+              icon: const Icon(Icons.auto_awesome_rounded),
+              label: const Text('گفت‌وگو با همیار هوشمند'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _navigationPanel(BuildContext context, {bool inDrawer = false}) {
+    Widget item({
+      required IconData icon,
+      required String title,
+      required VoidCallback action,
+      bool selected = false,
+    }) =>
+        InkWell(
+          onTap: () {
+            if (inDrawer) Navigator.of(context).pop();
+            action();
+          },
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0xFF1E5960) : Colors.transparent,
+              borderRadius: BorderRadius.circular(13),
+              border: selected
+                  ? Border.all(color: const Color(0xFF34777A))
+                  : null,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 19,
+                  color: selected ? Colors.white : const Color(0xFFA8BBC1),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFFD0DCE0),
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  const Icon(
+                    Icons.circle,
+                    size: 7,
+                    color: Color(0xFF66D2C0),
+                  ),
+              ],
+            ),
+          ),
+        );
+
+    return Container(
+      width: inDrawer ? null : 248,
+      color: const Color(0xFF102F3B),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(13, 18, 13, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(9, 3, 9, 22),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0E807A), Color(0xFF25A095)],
+                        ),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(
+                        Icons.factory_rounded,
+                        color: Colors.white,
+                        size: 23,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'IFCMMS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                        Text(
+                          'ENGINEERING CMMS',
+                          style: TextStyle(
+                            color: Color(0xFF91A9B1),
+                            fontSize: 8,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(10, 0, 10, 9),
+                child: Text(
+                  'مرکز فرمان',
+                  style: TextStyle(
+                    color: Color(0xFF79939D),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              item(
+                icon: Icons.dashboard_rounded,
+                title: 'داشبورد مهندسی',
+                action: () {},
+                selected: true,
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(10, 16, 10, 9),
+                child: Text(
+                  'مدیریت دارایی و عملیات',
+                  style: TextStyle(
+                    color: Color(0xFF79939D),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              item(
+                icon: Icons.precision_manufacturing_rounded,
+                title: 'بانک دارایی و تجهیزات',
+                action: () => _open(context, const AssetRegistryPage()),
+              ),
+              item(
+                icon: Icons.factory_rounded,
+                title: 'کارخانه مرجع',
+                action: () => _openReferencePlant(context),
+              ),
+              item(
+                icon: Icons.calendar_month_rounded,
+                title: 'برنامه‌ریزی نگهداری',
+                action: () => _open(context, const PreventiveMaintenancePage()),
+              ),
+              item(
+                icon: Icons.assignment_rounded,
+                title: 'درخواست و دستورکار',
+                action: () => _open(context, const WorkOrdersPage()),
+              ),
+              item(
+                icon: Icons.handyman_rounded,
+                title: 'تعمیرات اساسی و اورهال',
+                action: () => _open(context, const WorkOrdersPage(typeFilter: 'overhaul')),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(10, 16, 10, 9),
+                child: Text(
+                  'تحلیل و مستندات',
+                  style: TextStyle(
+                    color: Color(0xFF79939D),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              item(
+                icon: Icons.analytics_rounded,
+                title: 'گزارش‌ها و قابلیت اطمینان',
+                action: () => _open(context, const ReportsPage()),
+              ),
+              item(
+                icon: Icons.fact_check_rounded,
+                title: 'فرم‌ها و مدارک',
+                action: () => _open(context, const FormsDocumentsPage()),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF17434E),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xFF285A63)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Color(0xFF68D4C1),
+                          size: 17,
+                        ),
+                        SizedBox(width: 7),
+                        Text(
+                          'همیار هوشمند',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'تحلیل وضعیت، اولویت‌بندی و پیشنهاد اقدام مهندسی',
+                      style: TextStyle(
+                        color: Color(0xFFB4C7CC),
+                        fontSize: 9,
+                        height: 1.6,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: () {
+                        if (inDrawer) Navigator.of(context).pop();
+                        _open(context, const MaintenanceAssistantPage());
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF16877F),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                      ),
+                      child: const Text(
+                        'ورود به همیار',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 13),
+              Text(
+                _connected ? '●  متصل به سرویس' : '○  در انتظار اتصال به سرویس',
+                style: TextStyle(
+                  color: _connected ? const Color(0xFF81D8BC) : const Color(0xFF9BB0B7),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _openReferencePlant(BuildContext context) async {
     await Navigator.of(context).push<void>(
