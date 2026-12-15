@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'src/app.dart';
+import 'src/executive_command_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,9 +12,9 @@ class IndustrialFacilitiesApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF103C4A);
+    const navy = Color(0xFF132D3A);
     const teal = Color(0xFF0F7778);
-    const seedColor = Color(0xFF147B78);
+    const seedColor = Color(0xFF0F7778);
 
     final scheme = ColorScheme.fromSeed(
       seedColor: seedColor,
@@ -22,7 +22,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
     ).copyWith(
       primary: teal,
       secondary: const Color(0xFFD18B32),
-      surface: const Color(0xFFF3F6F8),
+      surface: const Color(0xFFF4F6F8),
       onSurface: navy,
     );
 
@@ -35,9 +35,9 @@ class IndustrialFacilitiesApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: scheme,
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF3F6F8),
+        scaffoldBackgroundColor: const Color(0xFFF4F6F8),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF3F6F8),
+          backgroundColor: Color(0xFFF4F6F8),
           foregroundColor: navy,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
@@ -77,7 +77,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
         ),
       ),
-      home: const AppHomePage(),
+      home: const ExecutiveCommandPage(),
     );
   }
 }

@@ -276,6 +276,13 @@ class PreventiveMaintenanceApiClient {
         ),
       );
 
+  Future<Map<String, dynamic>> askMaintenanceAssistant(String message) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/intelligence/assistant',
+        body: {'message': message},
+      ));
+
   Future<Map<String, dynamic>> generateDue() async {
     return _asMap(
       await _request('POST', '/api/v1/preventive-maintenance/generate-due'),

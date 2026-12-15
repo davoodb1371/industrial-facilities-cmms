@@ -4,6 +4,7 @@ using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Features.Development;
 using IndustrialFacilities.Api.Features.Forms;
+using IndustrialFacilities.Api.Features.Intelligence;
 using IndustrialFacilities.Api.Features.PreventiveMaintenance;
 using IndustrialFacilities.Api.Features.ReferencePlant;
 using IndustrialFacilities.Api.Features.WorkOrders;
@@ -24,6 +25,11 @@ builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationH
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=127.0.0.1;Port=5432;Database=ifcmms_dev;Username=ifcmms;Password=local_dev_only";
+
+builder.Services.AddHttpClient("maintenance-ai", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(45);
+});
 
 builder.Services.AddDbContext<FacilitiesDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -199,6 +205,7 @@ app.MapGet("/api/v1/info", () =>
 app.MapAssetRegistryEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapFormManagementEndpoints();
+app.MapMaintenanceIntelligenceEndpoints();
 app.MapPreventiveMaintenanceEndpoints();
 app.MapReferencePlantEndpoints();
 app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
