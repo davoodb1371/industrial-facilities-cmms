@@ -56,7 +56,8 @@ public static partial class FormManagementEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (!CodeRegex().IsMatch(request.Code?.Trim() ?? string.Empty))
+        var requestedCode = request.Code?.Trim();
+        if (string.IsNullOrWhiteSpace(requestedCode) || !CodeRegex().IsMatch(requestedCode))
             return Invalid("code", "Code must start with a letter and contain only letters, numbers, underscores or hyphens.");
 
         if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 160)
@@ -71,7 +72,7 @@ public static partial class FormManagementEndpoints
         if (!SpecificationSchemaValidator.TryValidateSchema(request.Schema, out var schemaError))
             return Invalid("schema", schemaError!);
 
-        var code = request.Code.Trim().ToUpperInvariant();
+        var code = requestedCode.ToUpperInvariant();
         var previousVersions = await db.ControlledFormTemplates
             .Where(x => x.TenantId == actor.TenantId && x.Code == code && x.IsActive)
             .ToListAsync(cancellationToken);
