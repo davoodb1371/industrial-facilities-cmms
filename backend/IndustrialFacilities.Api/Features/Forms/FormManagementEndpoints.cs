@@ -115,12 +115,14 @@ public static partial class FormManagementEndpoints
         RequestActor actor,
         Guid? siteId,
         Guid? assetId,
+        Guid? workOrderId,
         string? templateCode,
         CancellationToken cancellationToken)
     {
         var query = db.FormSubmissions.AsNoTracking().Where(x => x.TenantId == actor.TenantId);
         if (siteId.HasValue) query = query.Where(x => x.SiteId == siteId.Value);
         if (assetId.HasValue) query = query.Where(x => x.AssetId == assetId.Value);
+        if (workOrderId.HasValue) query = query.Where(x => x.WorkOrderId == workOrderId.Value);
         if (!string.IsNullOrWhiteSpace(templateCode))
         {
             var code = templateCode.Trim().ToUpperInvariant();

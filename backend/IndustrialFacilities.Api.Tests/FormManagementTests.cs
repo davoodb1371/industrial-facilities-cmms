@@ -98,6 +98,49 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
     }
 
     [Fact]
+    public async Task Form_submissions_can_be_filtered_by_linked_work_order()
+    {
+        var template = await CreateTemplateAsync("WO-CHECKLIST");
+        using var orderResponse = await _client.PostAsJsonAsync(
+            "/api/v1/work-orders",
+            new
+            {
+                workOrderNumber = "WO-FORM-" + Guid.NewGuid().ToString("N")[..8],
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                title = "Pump overhaul inspection",
+                description = "Checklist linked to work order",
+                workOrderType = "overhaul",
+                priority = "high",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            });
+        Assert.Equal(HttpStatusCode.Created, orderResponse.StatusCode);
+        using var orderDocument = JsonDocument.Parse(await orderResponse.Content.ReadAsStringAsync());
+        var workOrderId = orderDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var submitResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId,
+                values = new { result = "pass", notes = "All overhaul checks recorded" }
+            });
+        Assert.Equal(HttpStatusCode.Created, submitResponse.StatusCode);
+
+        using var filteredResponse = await _client.GetAsync(
+            "/api/v1/forms/submissions?workOrderId=" + workOrderId);
+        Assert.Equal(HttpStatusCode.OK, filteredResponse.StatusCode);
+        var filtered = await filteredResponse.Content
+            .ReadFromJsonAsync<List<FormSubmissionResponse>>(JsonOptions);
+        var submission = Assert.Single(filtered!);
+        Assert.Equal(workOrderId, submission.WorkOrderId);
+    }
+
+    [Fact]
     public async Task Asset_viewer_can_read_forms_but_cannot_publish_templates()
     {
         await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.AssetViewer);

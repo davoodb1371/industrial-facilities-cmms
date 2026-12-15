@@ -19,6 +19,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
   List<Map<String, dynamic>> _submissions = [];
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _orders = [];
   bool _loading = false;
 
   @override
@@ -69,6 +70,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         api.listFormSubmissions(),
         api.listSites(),
         api.listAssetRegistry(),
+        api.listWorkOrders(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -76,6 +78,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         _submissions = results[1];
         _sites = results[2];
         _assets = results[3];
+        _orders = results[4];
       });
     } catch (error) {
       _message(_errorText(error));
@@ -91,108 +94,256 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     final title = TextEditingController();
     final category = TextEditingController(text: 'inspection');
     final description = TextEditingController();
-    final schema = TextEditingController(
-      text: const JsonEncoder.withIndent('  ').convert({
-        'fields': [
-          {
-            'code': 'result',
-            'label': 'نتیجه بازرسی',
-            'dataType': 'enum',
-            'options': ['مطلوب', 'نیازمند اقدام'],
-            'required': true,
-          },
-          {
-            'code': 'notes',
-            'label': 'توضیحات',
-            'dataType': 'text',
-            'required': false,
-          },
-        ],
-      }),
-    );
+    final drafts = <_FormFieldDraft>[
+      _FormFieldDraft(
+        codeValue: 'inspectionResult',
+        labelValue: 'نتیجه بازرسی',
+        dataTypeValue: 'enum',
+        optionsValue: 'مطلوب، نیازمند اقدام، نامنطبق',
+        requiredValue: true,
+      ),
+      _FormFieldDraft(
+        codeValue: 'findings',
+        labelValue: 'شرح یافته‌ها و مشاهدات',
+        dataTypeValue: 'text',
+        requiredValue: false,
+      ),
+    ];
 
     final body = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('انتشار قالب جدید و نسخه‌دار'),
-        content: SizedBox(
-          width: 620,
-          height: 520,
-          child: ListView(
-            children: [
-              TextField(
-                controller: code,
-                decoration: const InputDecoration(labelText: 'کد قالب *'),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('طراحی فرم کنترل‌شده و نسخه‌دار'),
+            content: SizedBox(
+              width: 640,
+              height: 600,
+              child: ListView(
+                children: [
+                  TextField(
+                    controller: code,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'کد سند *',
+                      hintText: 'مثلاً FM-MNT-001',
+                    ),
+                  ),
+                  TextField(
+                    controller: title,
+                    decoration: const InputDecoration(labelText: 'عنوان فرم *'),
+                  ),
+                  DropdownButtonFormField<String>(
+                    initialValue: category.text,
+                    decoration: const InputDecoration(labelText: 'نوع سند'),
+                    items: const [
+                      DropdownMenuItem(value: 'inspection', child: Text('چک‌لیست بازرسی')),
+                      DropdownMenuItem(value: 'maintenance', child: Text('فرم نگهداری پیشگیرانه')),
+                      DropdownMenuItem(value: 'overhaul', child: Text('فرم تعمیرات اساسی / اورهال')),
+                      DropdownMenuItem(value: 'safety', child: Text('ایمنی و مجوز کار')),
+                      DropdownMenuItem(value: 'quality', child: Text('کنترل کیفیت')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => category.text = value);
+                      }
+                    },
+                  ),
+                  TextField(
+                    controller: description,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'هدف فرم / دستورالعمل تکمیل',
+                    ),
+                  ),
+                  const Divider(height: 28),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'فیلدهای فرم',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => setDialogState(
+                          () => drafts.add(_FormFieldDraft()),
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('افزودن فیلد'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'هر فیلد هنگام تکمیل فرم اعتبارسنجی می‌شود. انتشار مجدد یک کد سند، نسخهٔ جدید می‌سازد و سوابق نسخه‌های قبلی را حفظ می‌کند.',
+                  ),
+                  const SizedBox(height: 10),
+                  for (var index = 0; index < drafts.length; index++)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text('فیلد ' + (index + 1).toString())),
+                                IconButton(
+                                  tooltip: 'حذف فیلد',
+                                  onPressed: drafts.length <= 1
+                                      ? null
+                                      : () => setDialogState(() {
+                                            drafts.removeAt(index).dispose();
+                                          }),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            ),
+                            TextField(
+                              controller: drafts[index].code,
+                              decoration: const InputDecoration(
+                                labelText: 'شناسه انگلیسی *',
+                                hintText: 'مثلاً measuredValue',
+                              ),
+                            ),
+                            TextField(
+                              controller: drafts[index].label,
+                              decoration: const InputDecoration(
+                                labelText: 'عنوان قابل نمایش *',
+                                hintText: 'مثلاً مقدار اندازه‌گیری‌شده',
+                              ),
+                            ),
+                            DropdownButtonFormField<String>(
+                              initialValue: drafts[index].dataType,
+                              decoration: const InputDecoration(labelText: 'نوع پاسخ'),
+                              items: const [
+                                DropdownMenuItem(value: 'text', child: Text('متن / شرح')),
+                                DropdownMenuItem(value: 'decimal', child: Text('عدد اعشاری')),
+                                DropdownMenuItem(value: 'integer', child: Text('عدد صحیح')),
+                                DropdownMenuItem(value: 'boolean', child: Text('بله / خیر')),
+                                DropdownMenuItem(value: 'date', child: Text('تاریخ')),
+                                DropdownMenuItem(value: 'enum', child: Text('انتخاب از فهرست')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setDialogState(() => drafts[index].dataType = value);
+                                }
+                              },
+                            ),
+                            if (drafts[index].dataType == 'enum')
+                              TextField(
+                                controller: drafts[index].options,
+                                decoration: const InputDecoration(
+                                  labelText: 'گزینه‌ها با ویرگول جدا شوند *',
+                                  hintText: 'مطلوب، نامطلوب، نیازمند بررسی',
+                                ),
+                              ),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: drafts[index].required,
+                              onChanged: (value) => setDialogState(
+                                () => drafts[index].required = value ?? false,
+                              ),
+                              title: const Text('تکمیل این فیلد الزامی است'),
+                              controlAffinity: ListTileControlAffinity.leading,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              TextField(
-                controller: title,
-                decoration: const InputDecoration(labelText: 'عنوان فرم *'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('انصراف'),
               ),
-              TextField(
-                controller: category,
-                decoration: const InputDecoration(labelText: 'دسته‌بندی *'),
-              ),
-              TextField(
-                controller: description,
-                decoration: const InputDecoration(labelText: 'شرح'),
-              ),
-              const SizedBox(height: 12),
-              const Text('تعریف فیلدها (JSON)'),
-              const SizedBox(height: 6),
-              TextField(
-                controller: schema,
-                minLines: 10,
-                maxLines: 16,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  helperText:
-                      'انواع مجاز: text, decimal, integer, boolean, date, enum',
-                ),
+              FilledButton(
+                onPressed: () {
+                  final documentCode = code.text.trim();
+                  if (documentCode.isEmpty || title.text.trim().isEmpty) {
+                    return;
+                  }
+                  if (!RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,39}$')
+                      .hasMatch(documentCode)) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(
+                        content: Text('کد سند باید با حرف لاتین شروع شود و فقط حروف، عدد، خط تیره یا زیرخط داشته باشد.'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  final schemaFields = <Map<String, dynamic>>[];
+                  final codes = <String>{};
+                  for (final draft in drafts) {
+                    final fieldCode = draft.code.text.trim();
+                    final fieldLabel = draft.label.text.trim();
+                    if (!RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,63}$')
+                            .hasMatch(fieldCode) ||
+                        fieldLabel.isEmpty ||
+                        !codes.add(fieldCode.toLowerCase())) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(
+                          content: Text('شناسه فیلدها باید لاتین، معتبر و غیرتکراری باشد و عنوان هر فیلد تکمیل شود.'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    final definition = <String, dynamic>{
+                      'code': fieldCode,
+                      'label': fieldLabel,
+                      'dataType': draft.dataType,
+                      'required': draft.required,
+                    };
+                    if (draft.dataType == 'enum') {
+                      final options = draft.options.text
+                          .split(RegExp(r'[,،]'))
+                          .map((value) => value.trim())
+                          .where((value) => value.isNotEmpty)
+                          .toList();
+                      if (options.isEmpty || options.toSet().length != options.length) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('گزینه‌های فهرست انتخابی باید وارد و غیرتکراری باشند.'),
+                          ),
+                        );
+                        return;
+                      }
+                      definition['options'] = options;
+                    }
+                    schemaFields.add(definition);
+                  }
+
+                  Navigator.pop(dialogContext, {
+                    'code': documentCode.toUpperCase(),
+                    'title': title.text.trim(),
+                    'category': category.text,
+                    'description': description.text.trim().isEmpty
+                        ? null
+                        : description.text.trim(),
+                    'schema': {'fields': schemaFields},
+                  });
+                },
+                child: const Text('انتشار نسخه ۱'),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('انصراف'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (code.text.trim().isEmpty ||
-                  title.text.trim().isEmpty ||
-                  category.text.trim().isEmpty) {
-                return;
-              }
-              try {
-                final parsed = jsonDecode(schema.text);
-                if (parsed is! Map<String, dynamic>) return;
-                Navigator.pop(dialogContext, {
-                  'code': code.text.trim(),
-                  'title': title.text.trim(),
-                  'category': category.text.trim(),
-                  'description': description.text.trim().isEmpty
-                      ? null
-                      : description.text.trim(),
-                  'schema': parsed,
-                });
-              } on FormatException {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('ساختار JSON معتبر نیست.')),
-                );
-              }
-            },
-            child: const Text('انتشار نسخه'),
-          ),
-        ],
       ),
     );
+
     code.dispose();
     title.dispose();
     category.dispose();
     description.dispose();
-    schema.dispose();
+    for (final draft in drafts) {
+      draft.dispose();
+    }
     if (body == null || !mounted) return;
 
     setState(() => _loading = true);
@@ -220,6 +371,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         template: template,
         sites: _sites,
         assets: _assets,
+        workOrders: _orders,
       ),
     );
     if (result == null || !mounted) return;
@@ -456,11 +608,13 @@ class _FormSubmissionDialog extends StatefulWidget {
     required this.template,
     required this.sites,
     required this.assets,
+    required this.workOrders,
   });
 
   final Map<String, dynamic> template;
   final List<Map<String, dynamic>> sites;
   final List<Map<String, dynamic>> assets;
+  final List<Map<String, dynamic>> workOrders;
 
   @override
   State<_FormSubmissionDialog> createState() => _FormSubmissionDialogState();
@@ -471,6 +625,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
   final Map<String, dynamic> _values = {};
   late String _siteId;
   String? _assetId;
+  String? _workOrderId;
 
   List<Map<String, dynamic>> get _fields {
     final schema = widget.template['schema'] as Map? ?? const {};
@@ -608,7 +763,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
       'templateId': widget.template['id'],
       'siteId': _siteId,
       'assetId': _assetId,
-      'workOrderId': null,
+      'workOrderId': _workOrderId,
       'values': values,
     });
   }
@@ -645,6 +800,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                       setState(() {
                         _siteId = value;
                         _assetId = null;
+                        _workOrderId = null;
                       });
                     }
                   },
@@ -670,6 +826,41 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                   ],
                   onChanged: (value) => setState(() => _assetId = value),
                 ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String?>(
+                  initialValue: _workOrderId,
+                  decoration: const InputDecoration(
+                    labelText: 'دستورکار مرتبط (اختیاری)',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('بدون اتصال به دستورکار'),
+                    ),
+                    ...widget.workOrders
+                        .where((item) => item['siteId'].toString() == _siteId)
+                        .map((item) => DropdownMenuItem<String?>(
+                              value: item['id'].toString(),
+                              child: Text(
+                                (item['workOrderNumber'] ?? item['id']).toString() +
+                                    ' - ' +
+                                    (item['title'] ?? '').toString(),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _workOrderId = value;
+                      if (value != null) {
+                        final order = widget.workOrders.firstWhere(
+                          (item) => item['id'].toString() == value,
+                        );
+                        _assetId = order['assetId']?.toString();
+                      }
+                    });
+                  },
+                ),
                 const Divider(height: 24),
                 for (final field in _fields)
                   Padding(
@@ -691,4 +882,31 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
           ],
         ),
       );
+}
+
+
+class _FormFieldDraft {
+  _FormFieldDraft({
+    String codeValue = '',
+    String labelValue = '',
+    this.dataType = 'text',
+    String optionsValue = '',
+    this.required = true,
+  }) {
+    code.text = codeValue;
+    label.text = labelValue;
+    options.text = optionsValue;
+  }
+
+  final code = TextEditingController();
+  final label = TextEditingController();
+  final options = TextEditingController();
+  String dataType;
+  bool required;
+
+  void dispose() {
+    code.dispose();
+    label.dispose();
+    options.dispose();
+  }
 }

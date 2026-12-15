@@ -93,10 +93,10 @@ class AppHomePage extends StatelessWidget {
                             _ModuleCard(
                               icon: Icons.handyman_outlined,
                               title: 'تعمیرات و اورهال',
-                              description: 'دستورکار اصلاحی و اضطراری',
+                              description: 'تعمیرات اساسی، برنامه‌ریزی توقف و بازسازی',
                               onTap: () => _open(
                                 context,
-                                const WorkOrdersPage(typeFilter: 'emergency'),
+                                const WorkOrdersPage(typeFilter: 'overhaul'),
                               ),
                             ),
                             _ModuleCard(

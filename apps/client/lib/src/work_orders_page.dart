@@ -168,7 +168,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       DropdownMenuItem(
                           value: 'inspection', child: Text('بازرسی')),
                       DropdownMenuItem(
-                          value: 'emergency', child: Text('اضطراری / اورهال')),
+                          value: 'emergency', child: Text('اضطراری')),
+                      DropdownMenuItem(
+                          value: 'overhaul', child: Text('تعمیرات اساسی / اورهال')),
                     ],
                     onChanged: (value) {
                       if (value != null) setDialogState(() => type = value);
@@ -371,7 +373,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       case 'inspection':
         return 'بازرسی';
       case 'emergency':
-        return 'اضطراری / اورهال';
+        return 'اضطراری';
+      case 'overhaul':
+        return 'اورهال';
       default:
         return type?.toString() ?? '-';
     }
@@ -412,9 +416,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.typeFilter == 'emergency'
-              ? 'تعمیرات اضطراری و اورهال'
-              : 'درخواست‌ها و دستورکارها'),
+          title: Text(widget.typeFilter == 'overhaul'
+              ? 'تعمیرات اساسی و اورهال'
+              : widget.typeFilter == 'emergency'
+                  ? 'تعمیرات اضطراری'
+                  : 'درخواست‌ها و دستورکارها'),
           actions: [
             IconButton(
               onPressed: _loading ? null : _load,

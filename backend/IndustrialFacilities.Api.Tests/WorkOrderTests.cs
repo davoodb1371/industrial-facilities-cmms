@@ -45,6 +45,30 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Overhaul_is_a_distinct_work_order_type()
+    {
+        using var response = await _client.PostAsJsonAsync(
+            "/api/v1/work-orders",
+            new
+            {
+                workOrderNumber = "OH-" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant(),
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                title = "Major annual overhaul",
+                description = "Planned shutdown and overhaul",
+                workOrderType = "overhaul",
+                priority = "critical",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(created);
+        Assert.Equal(WorkOrderType.Overhaul, created.WorkOrderType);
+    }
+
+    [Fact]
     public async Task Work_order_is_not_visible_from_another_tenant()
     {
         var created = await CreateOrderAsync();

@@ -22,7 +22,10 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.004_PreventiveMaintenance.sql"),
         new(
             "005_ControlledForms",
-            "IndustrialFacilities.Api.Data.Sql.005_ControlledForms.sql")
+            "IndustrialFacilities.Api.Data.Sql.005_ControlledForms.sql"),
+        new(
+            "006_OverhaulWorkOrderType",
+            "IndustrialFacilities.Api.Data.Sql.006_OverhaulWorkOrderType.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)

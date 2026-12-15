@@ -5,5 +5,6 @@ public enum WorkOrderType
     Corrective,
     Preventive,
     Inspection,
-    Emergency
+    Emergency,
+    Overhaul
 }
