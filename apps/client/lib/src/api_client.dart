@@ -11,6 +11,27 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class DemoApiSession {
+  static const demoUserId = '99999999-9999-4999-8999-999999999999';
+
+  static String baseUrl = 'http://127.0.0.1:5080';
+  static String bearerToken = '';
+
+  static void configure({
+    required String url,
+    required String token,
+  }) {
+    baseUrl = url.trim().replaceFirst(RegExp(r'/+$'), '');
+    bearerToken = token.trim();
+  }
+
+  static PreventiveMaintenanceApiClient get client =>
+      PreventiveMaintenanceApiClient(
+        baseUrl: baseUrl,
+        bearerToken: bearerToken,
+      );
+}
+
 class PreventiveMaintenanceApiClient {
   PreventiveMaintenanceApiClient({
     required String baseUrl,
@@ -28,6 +49,21 @@ class PreventiveMaintenanceApiClient {
 
   Future<List<Map<String, dynamic>>> listAssets() =>
       _getList('/api/v1/preventive-maintenance/assets');
+
+  Future<List<Map<String, dynamic>>> listSites() =>
+      _getList('/api/v1/sites');
+
+  Future<List<Map<String, dynamic>>> listAssetFamilies() =>
+      _getList('/api/v1/asset-families');
+
+  Future<List<Map<String, dynamic>>> listAssetTypes(String familyId) =>
+      _getList('/api/v1/asset-families/' + familyId + '/types');
+
+  Future<List<Map<String, dynamic>>> listAssetRegistry() =>
+      _getList('/api/v1/assets');
+
+  Future<List<Map<String, dynamic>>> listWorkOrders() =>
+      _getList('/api/v1/work-orders');
 
   Future<List<Map<String, dynamic>>> getHistory(String planId) =>
       _getList('/api/v1/preventive-maintenance/plans/' + planId + '/history');
@@ -54,6 +90,65 @@ class PreventiveMaintenanceApiClient {
       ),
     );
   }
+
+  Future<Map<String, dynamic>> createAsset(Map<String, dynamic> body) async =>
+      _asMap(await _request('POST', '/api/v1/assets', body: body));
+
+  Future<Map<String, dynamic>> createWorkOrder(
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request('POST', '/api/v1/work-orders', body: body));
+
+  Future<Map<String, dynamic>> assignWorkOrder(
+    String id, {
+    required String assignedToUserId,
+    required int expectedVersion,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/assign',
+          body: {
+            'assignedToUserId': assignedToUserId,
+            'expectedVersion': expectedVersion,
+            'comment': 'Assigned from demo client',
+          },
+        ),
+      );
+
+  Future<Map<String, dynamic>> startWorkOrder(
+    String id, {
+    required int expectedVersion,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/start',
+          body: {
+            'expectedVersion': expectedVersion,
+            'comment': 'Started from demo client',
+          },
+        ),
+      );
+
+  Future<Map<String, dynamic>> completeWorkOrder(
+    String id, {
+    required int expectedVersion,
+    required String workPerformed,
+    required int actualDurationMinutes,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/complete',
+          body: {
+            'expectedVersion': expectedVersion,
+            'workPerformed': workPerformed,
+            'actualDurationMinutes': actualDurationMinutes,
+            'comment': 'Completed from demo client',
+          },
+        ),
+      );
 
   Future<Map<String, dynamic>> generateDue() async {
     return _asMap(
