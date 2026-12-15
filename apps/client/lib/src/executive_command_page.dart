@@ -232,7 +232,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'مرکز فرمان نگهداری و دارایی‌ها',
                     style: const TextStyle(
                       color: _ink,
@@ -533,12 +533,12 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white.withValues(alpha: .16))),
-            child: Row(
+            child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.radar_rounded, color: Color(0xFF8DE5D2), size: 15),
-                const SizedBox(width: 7),
-                const Text('دید عملیاتی و تصمیم‌یار نگهداری', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                Icon(Icons.radar_rounded, color: Color(0xFF8DE5D2), size: 15),
+                SizedBox(width: 7),
+                Text('دید عملیاتی و تصمیم‌یار نگهداری', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
               ],
             ),
           ),
