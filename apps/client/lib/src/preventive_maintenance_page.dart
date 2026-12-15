@@ -280,8 +280,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                   TextField(
                     controller: _tokenController,
                     obscureText: true,
-                    minLines: 1,
-                    maxLines: 3,
+                    maxLines: 1,
                     decoration: const InputDecoration(
                       labelText: 'توکن دسترسی (Bearer)',
                       border: OutlineInputBorder(),
