@@ -549,34 +549,111 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         ),
       );
 
+  Color _formCategoryColor(Object? category) {
+    switch (category?.toString()) {
+      case 'maintenance':
+        return const Color(0xFF4779B9);
+      case 'overhaul':
+        return const Color(0xFFB95C52);
+      case 'safety':
+        return const Color(0xFFD18B32);
+      case 'quality':
+        return const Color(0xFF528A69);
+      default:
+        return const Color(0xFF7864A8);
+    }
+  }
+
+  IconData _formCategoryIcon(Object? category) {
+    switch (category?.toString()) {
+      case 'maintenance':
+        return Icons.handyman_rounded;
+      case 'overhaul':
+        return Icons.construction_rounded;
+      case 'safety':
+        return Icons.health_and_safety_rounded;
+      case 'quality':
+        return Icons.verified_rounded;
+      default:
+        return Icons.fact_check_rounded;
+    }
+  }
+
   Widget _templateCard(Map<String, dynamic> template) {
     final schema = template['schema'] as Map? ?? const {};
     final fields = schema['fields'] as List? ?? const [];
+    final accent = _formCategoryColor(template['category']);
     return Card(
+      color: Colors.white,
+      elevation: .7,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(17),
+        side: const BorderSide(color: Color(0xFFE5ECF0)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              (template['title'] ?? '').toString(),
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(.11),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(_formCategoryIcon(template['category']), color: accent),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    (template['title'] ?? '').toString(),
+                    style: const TextStyle(
+                      color: Color(0xFF214653),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'v' + template['version'].toString(),
+                    style: TextStyle(
+                      color: accent,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 12),
             Text(
-              template['code'].toString() +
-                  '  |  نسخه ' +
-                  template['version'].toString() +
-                  '  |  ' +
-                  template['category'].toString(),
+              template['code'].toString() + '  •  ' + template['category'].toString(),
+              style: const TextStyle(color: Color(0xFF82949D), fontSize: 10),
             ),
-            Text('تعداد فیلدها: ' + fields.length.toString()),
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
+            Text(
+              'تعداد فیلدها: ' + fields.length.toString(),
+              style: const TextStyle(
+                color: Color(0xFF536F7B),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 11),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.tonalIcon(
                 onPressed: _loading ? null : () => _fillTemplate(template),
-                icon: const Icon(Icons.edit_note),
+                icon: const Icon(Icons.edit_note_rounded),
                 label: const Text('تکمیل فرم'),
               ),
             ),

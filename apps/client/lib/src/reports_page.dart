@@ -441,7 +441,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   const SizedBox(height: 13),
                   Text(
-                    'مرکز تحلیل عملکرد\\nتجهیزات و تعمیرات',
+                    'مرکز تحلیل عملکرد\nتجهیزات و تعمیرات',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,

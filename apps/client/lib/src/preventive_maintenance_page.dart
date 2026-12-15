@@ -478,29 +478,62 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                     ? 'تولید خودکار دستورکار فعال'
                     : 'تولید خودکار غیرفعال') +
                 (plan['isActive'] == true ? '' : ' | غیرفعال');
+            final accent = isDue
+                ? const Color(0xFFD18B32)
+                : const Color(0xFF4779B9);
             return Card(
+              color: Colors.white,
+              elevation: .7,
+              shadowColor: const Color(0x120D3142),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(17),
+                side: BorderSide(color: accent.withOpacity(.20)),
+              ),
               child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 isThreeLine: true,
-                leading: CircleAvatar(
+                leading: Container(
+                  width: 45,
+                  height: 45,
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(.10),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   child: Icon(
-                    isDue ? Icons.warning_amber : Icons.calendar_month,
+                    isDue ? Icons.warning_amber_rounded : Icons.calendar_month_rounded,
+                    color: accent,
                   ),
                 ),
-                title: Text(title),
-                subtitle: Text(subtitle),
+                title: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Color(0xFF214653),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Color(0xFF738A94),
+                      fontSize: 11,
+                      height: 1.65,
+                    ),
+                  ),
+                ),
                 trailing: Wrap(
                   spacing: 0,
                   children: [
                     IconButton(
                       tooltip: 'سوابق',
                       onPressed: () => _showHistory(plan),
-                      icon: const Icon(Icons.history),
+                      icon: const Icon(Icons.history_rounded),
                     ),
                     IconButton(
                       tooltip: 'ویرایش',
-                      onPressed: _loading
-                          ? null
-                          : () => _openEditor(plan: plan),
+                      onPressed: _loading ? null : () => _openEditor(plan: plan),
                       icon: const Icon(Icons.edit_outlined),
                     ),
                   ],

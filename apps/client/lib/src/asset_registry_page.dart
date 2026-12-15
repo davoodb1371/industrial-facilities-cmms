@@ -1156,6 +1156,38 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         ),
       );
 
+  Widget _assetBadge(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withOpacity(.09),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+
+  Color _assetStatusColor(Object? value) {
+    switch (value?.toString()) {
+      case 'inService':
+        return const Color(0xFF528A69);
+      case 'standby':
+        return const Color(0xFF4779B9);
+      case 'underMaintenance':
+        return const Color(0xFFD18B32);
+      case 'outOfService':
+      case 'retired':
+        return const Color(0xFFB95C52);
+      default:
+        return const Color(0xFF607D8B);
+    }
+  }
+
   String _statusLabel(Object? value) {
     switch (value?.toString()) {
       case 'inService':
@@ -1347,33 +1379,96 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                               itemBuilder: (context, index) {
                                 final asset = visibleAssets[index];
                                 final depth = _assetDepth(asset);
+                                final critical = asset['criticality'] == 'critical' ||
+                                    asset['criticality'] == 'high';
+                                final accent = critical
+                                    ? const Color(0xFFB95C52)
+                                    : const Color(0xFF197C83);
                                 return Padding(
                                   padding: EdgeInsetsDirectional.only(start: depth * 18.0),
                                   child: Card(
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      child: Icon(
-                                        asset['criticality'] == 'critical'
-                                            ? Icons.priority_high
-                                            : Icons.precision_manufacturing,
+                                    color: Colors.white,
+                                    elevation: .7,
+                                    shadowColor: const Color(0x120D3142),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(17),
+                                      side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => _showAssetDetails(asset),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(13),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: BoxDecoration(
+                                                color: accent.withOpacity(.10),
+                                                borderRadius: BorderRadius.circular(15),
+                                              ),
+                                              child: Icon(
+                                                critical
+                                                    ? Icons.priority_high_rounded
+                                                    : Icons.precision_manufacturing_rounded,
+                                                color: accent,
+                                                size: 25,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    (asset['name'] ?? '').toString(),
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF214653),
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 5),
+                                                  Text(
+                                                    'کد: ' + (asset['code'] ?? '-').toString() +
+                                                        '  •  تگ: ' + (asset['tagNumber'] ?? '-').toString(),
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF80949D),
+                                                      fontSize: 10,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 7),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 5,
+                                                    children: [
+                                                      _assetBadge(
+                                                        _statusLabel(asset['status']),
+                                                        _assetStatusColor(asset['status']),
+                                                      ),
+                                                      _assetBadge(
+                                                        _criticalityLabel(asset['criticality']),
+                                                        accent,
+                                                      ),
+                                                      if ((asset['model'] ?? '').toString().isNotEmpty)
+                                                        _assetBadge(
+                                                          'مدل ' + asset['model'].toString(),
+                                                          const Color(0xFF607D8B),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            const Icon(Icons.chevron_left_rounded, color: Color(0xFF9AAEB6)),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                    title: Text(
-                                      (asset['name'] ?? '').toString(),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      'کد: ' + (asset['code'] ?? '-').toString() +
-                                          '  |  وضعیت: ' + _statusLabel(asset['status']) +
-                                          '\nتگ: ' + (asset['tagNumber'] ?? '-').toString() +
-                                          '  |  اهمیت: ' + _criticalityLabel(asset['criticality']) +
-                                          '  |  مدل: ' + (asset['model'] ?? '-').toString(),
-                                    ),
-                                    isThreeLine: true,
-                                    trailing: const Icon(Icons.chevron_left),
-                                    onTap: () => _showAssetDetails(asset),
-                                  ),
                                   ),
                                 );
                               },

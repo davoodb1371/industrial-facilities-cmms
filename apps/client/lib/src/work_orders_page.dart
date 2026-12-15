@@ -405,6 +405,67 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     }
   }
 
+  Color _workOrderStatusColor(String status) {
+    switch (status) {
+      case 'open':
+        return const Color(0xFFD18B32);
+      case 'assigned':
+        return const Color(0xFF4779B9);
+      case 'inProgress':
+        return const Color(0xFF15918B);
+      case 'completed':
+        return const Color(0xFF528A69);
+      case 'cancelled':
+        return const Color(0xFF87949A);
+      default:
+        return const Color(0xFF607D8B);
+    }
+  }
+
+  Color _workOrderPriorityColor(Object? priority) {
+    switch (priority?.toString()) {
+      case 'critical':
+        return const Color(0xFFB74640);
+      case 'high':
+        return const Color(0xFFD18B32);
+      case 'medium':
+        return const Color(0xFF4779B9);
+      default:
+        return const Color(0xFF528A69);
+    }
+  }
+
+  IconData _workOrderTypeIcon(Object? type) {
+    switch (type?.toString()) {
+      case 'preventive':
+        return Icons.calendar_month_rounded;
+      case 'inspection':
+        return Icons.fact_check_rounded;
+      case 'emergency':
+      case 'overhaul':
+        return Icons.warning_amber_rounded;
+      default:
+        return Icons.build_circle_rounded;
+    }
+  }
+
+  Widget _workOrderPill(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withOpacity(.10),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: color.withOpacity(.16)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+
   String _errorText(Object error) =>
       error is ApiException ? error.message : error.toString();
 
@@ -482,64 +543,115 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                               itemBuilder: (context, index) {
                                 final order = visibleOrders[index];
                                 final status = order['status'].toString();
+                                final statusColor = _workOrderStatusColor(status);
+                                final priorityColor = _workOrderPriorityColor(order['priority']);
                                 return Card(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                  color: Colors.white,
+                                  elevation: 1,
+                                  shadowColor: const Color(0x140D3142),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                    side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: IntrinsicHeight(
+                                    child: Row(
                                       children: [
-                                        Text(
-                                          order['title'].toString(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
-                                        ),
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          (order['workOrderNumber'] ?? '')
-                                                  .toString() +
-                                              '  |  ' +
-                                              _typeLabel(order['workOrderType']),
-                                        ),
-                                        Text(
-                                          'وضعیت: ' +
-                                              _statusLabel(status) +
-                                              '  |  اولویت: ' +
-                                              _priorityLabel(order['priority']),
-                                        ),
-                                        if (order['assetId'] != null)
-                                          Text(
-                                            'شناسه تجهیز: ' +
-                                                order['assetId'].toString(),
+                                        Container(width: 5, color: statusColor),
+                                        Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(14),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Container(
+                                                      width: 42,
+                                                      height: 42,
+                                                      decoration: BoxDecoration(
+                                                        color: statusColor.withOpacity(.11),
+                                                        borderRadius: BorderRadius.circular(13),
+                                                      ),
+                                                      child: Icon(
+                                                        _workOrderTypeIcon(order['workOrderType']),
+                                                        color: statusColor,
+                                                        size: 22,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 11),
+                                                    Expanded(
+                                                      child: Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text(
+                                                            order['title'].toString(),
+                                                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                                                  fontWeight: FontWeight.w800,
+                                                                  color: const Color(0xFF1E414F),
+                                                                ),
+                                                          ),
+                                                          const SizedBox(height: 3),
+                                                          Text(
+                                                            (order['workOrderNumber'] ?? '').toString() +
+                                                                '  •  ' +
+                                                                _typeLabel(order['workOrderType']),
+                                                            style: const TextStyle(
+                                                              fontSize: 10,
+                                                              color: Color(0xFF80949D),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    _workOrderPill(_statusLabel(status), statusColor),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 13),
+                                                Wrap(
+                                                  spacing: 7,
+                                                  runSpacing: 7,
+                                                  children: [
+                                                    _workOrderPill(
+                                                      'اولویت ' + _priorityLabel(order['priority']),
+                                                      priorityColor,
+                                                    ),
+                                                    if (order['assetId'] != null)
+                                                      _workOrderPill(
+                                                        'تجهیز ' + order['assetId'].toString().substring(0, 8),
+                                                        const Color(0xFF607D8B),
+                                                      ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 12),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 6,
+                                                  children: [
+                                                    if (status == 'open')
+                                                      OutlinedButton.icon(
+                                                        onPressed: _loading ? null : () => _assign(order),
+                                                        icon: const Icon(Icons.person_add_alt_1, size: 16),
+                                                        label: const Text('ارجاع به من'),
+                                                      ),
+                                                    if (status == 'assigned')
+                                                      FilledButton.tonalIcon(
+                                                        onPressed: _loading ? null : () => _start(order),
+                                                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                                                        label: const Text('شروع کار'),
+                                                      ),
+                                                    if (status == 'inProgress')
+                                                      FilledButton.tonalIcon(
+                                                        onPressed: _loading ? null : () => _complete(order),
+                                                        icon: const Icon(Icons.task_alt_rounded, size: 17),
+                                                        label: const Text('ثبت اتمام'),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 4,
-                                          children: [
-                                            if (status == 'open')
-                                              OutlinedButton(
-                                                onPressed: _loading
-                                                    ? null
-                                                    : () => _assign(order),
-                                                child: const Text('ارجاع به من'),
-                                              ),
-                                            if (status == 'assigned')
-                                              FilledButton(
-                                                onPressed: _loading
-                                                    ? null
-                                                    : () => _start(order),
-                                                child: const Text('شروع کار'),
-                                              ),
-                                            if (status == 'inProgress')
-                                              FilledButton(
-                                                onPressed: _loading
-                                                    ? null
-                                                    : () => _complete(order),
-                                                child: const Text('ثبت اتمام'),
-                                              ),
-                                          ],
                                         ),
                                       ],
                                     ),
