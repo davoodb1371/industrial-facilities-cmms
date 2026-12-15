@@ -20,6 +20,8 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<PreventiveMaintenancePlan> PreventiveMaintenancePlans => Set<PreventiveMaintenancePlan>();
     public DbSet<PreventiveMaintenanceOccurrence> PreventiveMaintenanceOccurrences => Set<PreventiveMaintenanceOccurrence>();
     public DbSet<WorkOrderStatusHistory> WorkOrderStatusHistories => Set<WorkOrderStatusHistory>();
+    public DbSet<ControlledFormTemplate> ControlledFormTemplates => Set<ControlledFormTemplate>();
+    public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -284,5 +286,51 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .HasPrincipalKey(x => new { x.Id, x.TenantId })
                 .OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<ControlledFormTemplate>(entity =>
+        {
+            entity.ToTable("ControlledFormTemplates");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId });
+            entity.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(60).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.SchemaJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Code, x.Version }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.IsActive, x.Code });
+            entity.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FormSubmission>(entity =>
+        {
+            entity.ToTable("FormSubmissions");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TemplateCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.TemplateTitle).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.ValuesJson).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.SubmittedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.SiteId, x.SubmittedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.SubmittedAtUtc });
+            entity.HasOne<ControlledFormTemplate>().WithMany()
+                .HasForeignKey(x => new { x.TemplateId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Site>().WithMany()
+                .HasForeignKey(x => new { x.SiteId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<WorkOrder>().WithMany()
+                .HasForeignKey(x => new { x.WorkOrderId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
     }
 }

@@ -1,0 +1,312 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using IndustrialFacilities.Api.Data;
+using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace IndustrialFacilities.Api.Features.Forms;
+
+public static partial class FormManagementEndpoints
+{
+    public static IEndpointRouteBuilder MapFormManagementEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/forms")
+            .WithTags("ControlledForms")
+            .RequireAuthorization(AuthenticationPolicies.FormRead);
+
+        group.MapGet("/templates", ListTemplates).WithName("ListFormTemplates");
+        group.MapPost("/templates", CreateTemplate)
+            .RequireAuthorization(AuthenticationPolicies.FormManage)
+            .WithName("CreateFormTemplate");
+        group.MapGet("/submissions", ListSubmissions).WithName("ListFormSubmissions");
+        group.MapGet("/submissions/{id:guid}", GetSubmission).WithName("GetFormSubmission");
+        group.MapPost("/submissions", CreateSubmission)
+            .RequireAuthorization(AuthenticationPolicies.FormSubmit)
+            .WithName("CreateFormSubmission");
+
+        return app;
+    }
+
+    private static async Task<IResult> ListTemplates(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        bool? includeInactive,
+        CancellationToken cancellationToken)
+    {
+        var query = db.ControlledFormTemplates.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId);
+        if (includeInactive != true) query = query.Where(x => x.IsActive);
+
+        var templates = await query
+            .OrderBy(x => x.Code)
+            .ThenByDescending(x => x.Version)
+            .Take(300)
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(templates.Select(ToTemplateResponse));
+    }
+
+    private static async Task<IResult> CreateTemplate(
+        CreateFormTemplateRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!CodeRegex().IsMatch(request.Code?.Trim() ?? string.Empty))
+            return Invalid("code", "Code must start with a letter and contain only letters, numbers, underscores or hyphens.");
+
+        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 160)
+            return Invalid("title", "Title is required and must not exceed 160 characters.");
+
+        if (string.IsNullOrWhiteSpace(request.Category) || request.Category.Trim().Length > 60)
+            return Invalid("category", "Category is required and must not exceed 60 characters.");
+
+        if (request.Description?.Length > 1000)
+            return Invalid("description", "Description must not exceed 1000 characters.");
+
+        if (!SpecificationSchemaValidator.TryValidateSchema(request.Schema, out var schemaError))
+            return Invalid("schema", schemaError!);
+
+        var code = request.Code.Trim().ToUpperInvariant();
+        var previousVersions = await db.ControlledFormTemplates
+            .Where(x => x.TenantId == actor.TenantId && x.Code == code && x.IsActive)
+            .ToListAsync(cancellationToken);
+        var version = previousVersions.Count == 0 ? 1 : previousVersions.Max(x => x.Version) + 1;
+        foreach (var previous in previousVersions) previous.IsActive = false;
+
+        var template = new ControlledFormTemplate
+        {
+            Id = Guid.NewGuid(),
+            TenantId = actor.TenantId,
+            Code = code,
+            Title = request.Title.Trim(),
+            Category = request.Category.Trim(),
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+            Version = version,
+            SchemaJson = request.Schema.GetRawText(),
+            IsActive = true,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            CreatedByUserId = actor.UserId
+        };
+
+        db.ControlledFormTemplates.Add(template);
+        AddAudit(db, actor, httpContext, "ControlledFormTemplate", template.Id, "Published",
+            new { template.Code, template.Title, template.Version });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Results.Conflict(new { error = "A concurrent template version was published. Reload the template list and retry." });
+        }
+
+        return Results.Created($"/api/v1/forms/templates/{template.Id}", ToTemplateResponse(template));
+    }
+
+    private static async Task<IResult> ListSubmissions(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        Guid? siteId,
+        Guid? assetId,
+        string? templateCode,
+        CancellationToken cancellationToken)
+    {
+        var query = db.FormSubmissions.AsNoTracking().Where(x => x.TenantId == actor.TenantId);
+        if (siteId.HasValue) query = query.Where(x => x.SiteId == siteId.Value);
+        if (assetId.HasValue) query = query.Where(x => x.AssetId == assetId.Value);
+        if (!string.IsNullOrWhiteSpace(templateCode))
+        {
+            var code = templateCode.Trim().ToUpperInvariant();
+            query = query.Where(x => x.TemplateCode == code);
+        }
+
+        var submissions = await query
+            .OrderByDescending(x => x.SubmittedAtUtc)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+        return Results.Ok(submissions.Select(ToSubmissionResponse));
+    }
+
+    private static async Task<IResult> GetSubmission(
+        Guid id,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var submission = await db.FormSubmissions.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
+        return submission is null ? Results.NotFound() : Results.Ok(ToSubmissionResponse(submission));
+    }
+
+    private static async Task<IResult> CreateSubmission(
+        CreateFormSubmissionRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var template = await db.ControlledFormTemplates.AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == request.TemplateId && x.TenantId == actor.TenantId && x.IsActive,
+                cancellationToken);
+        if (template is null) return Results.NotFound();
+
+        var siteExists = await db.Sites.AsNoTracking().AnyAsync(
+            x => x.Id == request.SiteId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (!siteExists) return Invalid("siteId", "The site does not exist or is inactive in this tenant.");
+
+        if (request.AssetId.HasValue)
+        {
+            var assetExists = await db.Assets.AsNoTracking().AnyAsync(
+                x => x.Id == request.AssetId.Value &&
+                     x.TenantId == actor.TenantId &&
+                     x.SiteId == request.SiteId &&
+                     x.Status != AssetStatus.Retired,
+                cancellationToken);
+            if (!assetExists) return Invalid("assetId", "The asset must belong to the selected site and tenant.");
+        }
+
+        if (request.WorkOrderId.HasValue)
+        {
+            var workOrderExists = await db.WorkOrders.AsNoTracking().AnyAsync(
+                x => x.Id == request.WorkOrderId.Value &&
+                     x.TenantId == actor.TenantId &&
+                     x.SiteId == request.SiteId,
+                cancellationToken);
+            if (!workOrderExists) return Invalid("workOrderId", "The work order must belong to the selected site and tenant.");
+        }
+
+        using var schemaDocument = JsonDocument.Parse(template.SchemaJson);
+        if (!SpecificationSchemaValidator.TryValidateValues(
+                schemaDocument.RootElement,
+                request.Values,
+                out var valuesError))
+        {
+            return Invalid("values", valuesError!);
+        }
+
+        var submission = new FormSubmission
+        {
+            Id = Guid.NewGuid(),
+            TenantId = actor.TenantId,
+            TemplateId = template.Id,
+            TemplateVersion = template.Version,
+            TemplateCode = template.Code,
+            TemplateTitle = template.Title,
+            SiteId = request.SiteId,
+            AssetId = request.AssetId,
+            WorkOrderId = request.WorkOrderId,
+            ValuesJson = request.Values.GetRawText(),
+            SubmittedAtUtc = DateTimeOffset.UtcNow,
+            SubmittedByUserId = actor.UserId
+        };
+
+        db.FormSubmissions.Add(submission);
+        AddAudit(db, actor, httpContext, "FormSubmission", submission.Id, "Submitted",
+            new { submission.TemplateCode, submission.TemplateVersion, submission.SiteId, submission.AssetId, submission.WorkOrderId });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Results.Conflict(new { error = "The form submission could not be saved because a related record changed." });
+        }
+
+        return Results.Created($"/api/v1/forms/submissions/{submission.Id}", ToSubmissionResponse(submission));
+    }
+
+    private static IResult Invalid(string key, string message) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
+
+    private static void AddAudit(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        string entityType,
+        Guid entityId,
+        string action,
+        object details)
+    {
+        db.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = actor.TenantId,
+            ActorUserId = actor.UserId,
+            EntityType = entityType,
+            EntityId = entityId,
+            Action = action,
+            OccurredAtUtc = DateTimeOffset.UtcNow,
+            CorrelationId = httpContext.TraceIdentifier,
+            DetailsJson = JsonSerializer.Serialize(details)
+        });
+    }
+
+    private static FormTemplateResponse ToTemplateResponse(ControlledFormTemplate template)
+    {
+        using var document = JsonDocument.Parse(template.SchemaJson);
+        return new FormTemplateResponse(
+            template.Id, template.Code, template.Title, template.Category,
+            template.Description, template.Version, template.IsActive,
+            document.RootElement.Clone(), template.CreatedAtUtc);
+    }
+
+    private static FormSubmissionResponse ToSubmissionResponse(FormSubmission submission)
+    {
+        using var document = JsonDocument.Parse(submission.ValuesJson);
+        return new FormSubmissionResponse(
+            submission.Id, submission.TemplateId, submission.TemplateCode,
+            submission.TemplateTitle, submission.TemplateVersion, submission.SiteId,
+            submission.AssetId, submission.WorkOrderId, document.RootElement.Clone(),
+            submission.SubmittedAtUtc, submission.SubmittedByUserId);
+    }
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,39}$", RegexOptions.CultureInvariant)]
+    private static partial Regex CodeRegex();
+}
+
+public sealed record CreateFormTemplateRequest(
+    string Code,
+    string Title,
+    string Category,
+    string? Description,
+    JsonElement Schema);
+
+public sealed record CreateFormSubmissionRequest(
+    Guid TemplateId,
+    Guid SiteId,
+    Guid? AssetId,
+    Guid? WorkOrderId,
+    JsonElement Values);
+
+public sealed record FormTemplateResponse(
+    Guid Id,
+    string Code,
+    string Title,
+    string Category,
+    string? Description,
+    int Version,
+    bool IsActive,
+    JsonElement Schema,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record FormSubmissionResponse(
+    Guid Id,
+    Guid TemplateId,
+    string TemplateCode,
+    string TemplateTitle,
+    int TemplateVersion,
+    Guid SiteId,
+    Guid? AssetId,
+    Guid? WorkOrderId,
+    JsonElement Values,
+    DateTimeOffset SubmittedAtUtc,
+    Guid SubmittedByUserId);

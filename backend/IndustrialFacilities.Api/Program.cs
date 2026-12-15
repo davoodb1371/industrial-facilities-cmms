@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Features.Development;
+using IndustrialFacilities.Api.Features.Forms;
 using IndustrialFacilities.Api.Features.PreventiveMaintenance;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
@@ -135,6 +136,30 @@ builder.Services.AddAuthorization(options =>
                 TenantRoleCodes.AssetManager,
                 TenantRoleCodes.MaintenancePlanner,
                 TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.FormRead, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.AssetViewer,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.FormManage, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner)));
+
+    options.AddPolicy(AuthenticationPolicies.FormSubmit, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(
+                TenantRoleCodes.TenantAdmin,
+                TenantRoleCodes.AssetManager,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
 });
 
 var app = builder.Build();
@@ -172,6 +197,7 @@ app.MapGet("/api/v1/info", () =>
 
 app.MapAssetRegistryEndpoints();
 app.MapWorkOrderEndpoints();
+app.MapFormManagementEndpoints();
 app.MapPreventiveMaintenanceEndpoints();
 app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
 
