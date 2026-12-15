@@ -150,14 +150,12 @@ class _ModuleCard extends StatelessWidget {
     required this.title,
     required this.description,
     this.onTap,
-    this.enabled = true,
   });
 
   final IconData icon;
   final String title;
   final String description;
   final VoidCallback? onTap;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -165,9 +163,10 @@ class _ModuleCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Opacity(
-          opacity: enabled ? 1 : 0.62,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -193,10 +192,7 @@ class _ModuleCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (enabled)
-                  const Icon(Icons.chevron_left)
-                else
-                  const Icon(Icons.lock_outline, size: 18),
+                const Icon(Icons.chevron_left),
               ],
             ),
           ),
