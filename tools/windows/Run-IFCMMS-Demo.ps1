@@ -101,17 +101,56 @@ function Start-PrivateDemoCluster {
         & $pgCtl status -D $demoPgData 2>&1 | Out-Null
         $clusterIsRunning = ($LASTEXITCODE -eq 0)
         if (-not $clusterIsRunning) {
-            Write-LauncherStatus "Starting private PostgreSQL. This check can take up to 30 seconds. Detailed log: $postgresLog"
-            $startOutput = & $pgCtl start -D $demoPgData -l $postgresLog -o "-h 127.0.0.1 -p $dbPort" -w -t 30 2>&1
-            $startExitCode = $LASTEXITCODE
-            foreach ($line in $startOutput) {
-                Write-Host $line
-                Add-Content -LiteralPath $launcherLog -Value ([string]$line) -Encoding ASCII
+            Write-LauncherStatus "Starting private PostgreSQL with a 45-second hard timeout. Detailed log: $postgresLog"
+            $pgCtlStdout = Join-Path $logs 'pg-ctl-start-out.log'
+            $pgCtlStderr = Join-Path $logs 'pg-ctl-start-error.log'
+            Remove-Item $pgCtlStdout, $pgCtlStderr -Force -ErrorAction SilentlyContinue
+
+            # Run pg_ctl as a separate process. A direct native PowerShell call can
+            # block indefinitely even when pg_ctl has its own -t timeout; bounding
+            # the parent process prevents the launcher from hanging forever.
+            $pgCtlArguments = 'start -D "' + $demoPgData + '" -l "' + $postgresLog + '" -o "-h 127.0.0.1 -p ' + $dbPort + '" -w -t 30'
+            $pgCtlProcess = Start-Process -FilePath $pgCtl -ArgumentList $pgCtlArguments -PassThru -WindowStyle Hidden -RedirectStandardOutput $pgCtlStdout -RedirectStandardError $pgCtlStderr
+
+            $pgCtlFinished = $false
+            for ($waitSecond = 1; $waitSecond -le 45; $waitSecond++) {
+                if ($pgCtlProcess.WaitForExit(1000)) {
+                    $pgCtlFinished = $true
+                    break
+                }
+                if (($waitSecond % 5) -eq 0) {
+                    Write-LauncherStatus "PostgreSQL start command is still running ($waitSecond/45 seconds)..."
+                    if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 4 }
+                }
             }
-            if ($startExitCode -ne 0) {
-                Write-LauncherStatus "ERROR: PostgreSQL did not start. Last server log lines follow."
-                if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 30 }
-                throw "Could not start private PostgreSQL on port $dbPort. Startup details: $launcherLog and $postgresLog"
+
+            if (-not $pgCtlFinished) {
+                Write-LauncherStatus "WARNING: pg_ctl exceeded 45 seconds. Stopping the waiting pg_ctl process and checking whether PostgreSQL actually started."
+                Stop-Process -Id $pgCtlProcess.Id -Force -ErrorAction SilentlyContinue
+                $pgCtlProcess.Refresh()
+            }
+
+            if (Test-Path $pgCtlStdout) {
+                Get-Content $pgCtlStdout -Tail 20 | ForEach-Object { Write-Host $_; Add-Content -LiteralPath $launcherLog -Value ([string]$_) -Encoding ASCII }
+            }
+            if (Test-Path $pgCtlStderr) {
+                Get-Content $pgCtlStderr -Tail 20 | ForEach-Object { Write-Host $_; Add-Content -LiteralPath $launcherLog -Value ([string]$_) -Encoding ASCII }
+            }
+
+            $startReady = $false
+            for ($readySecond = 0; $readySecond -lt 15; $readySecond++) {
+                & $pgReady -h 127.0.0.1 -p $dbPort -q
+                if ($LASTEXITCODE -eq 0) { $startReady = $true; break }
+                Start-Sleep -Seconds 1
+            }
+            if (-not $startReady) {
+                Write-LauncherStatus "ERROR: PostgreSQL did not become ready after the bounded startup attempt. Last server log lines follow."
+                if (Test-Path $postgresLog) { Get-Content $postgresLog -Tail 50 }
+                throw "Could not start private PostgreSQL on port $dbPort. Startup details: $launcherLog, $pgCtlStdout, $pgCtlStderr and $postgresLog"
+            }
+
+            if ($pgCtlFinished -and $pgCtlProcess.ExitCode -ne 0) {
+                Write-LauncherStatus "WARNING: pg_ctl returned exit code $($pgCtlProcess.ExitCode), but PostgreSQL is accepting connections. Continuing to verify the database."
             }
             Set-Content -Path $demoPgMarker -Value 'started-by-ifcmms-demo' -Encoding ASCII
         }

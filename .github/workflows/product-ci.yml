@@ -237,6 +237,9 @@ jobs:
           if ($runText -notmatch 'launcher-startup\.log' -or $runText -notmatch 'Step 1/5' -or $runText -notmatch 'Step 5/5') {
             throw "Windows launcher must provide visible startup stages and a persistent diagnostic log."
           }
+          if ($runText -notmatch 'WaitForExit\(1000\)' -or $runText -notmatch '45-second hard timeout' -or $runText -notmatch 'pg-ctl-start-error\.log') {
+            throw "Windows PostgreSQL startup must use a bounded external process and capture pg_ctl output."
+          }
           $releaseDir = "build/windows/x64/runner/Release"
           foreach ($runtimeName in @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
             if (-not (Test-Path (Join-Path $releaseDir $runtimeName))) {
