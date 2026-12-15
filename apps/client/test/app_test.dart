@@ -14,7 +14,10 @@ void main() {
   testWidgets('opens the preventive maintenance workspace', (tester) async {
     await tester.pumpWidget(const MaterialAppForTest());
 
-    await tester.tap(find.text('برنامه نگهداری'));
+    final maintenanceCard = find.text('برنامه نگهداری');
+    await tester.ensureVisible(maintenanceCard);
+    await tester.pumpAndSettle();
+    await tester.tap(maintenanceCard);
     await tester.pumpAndSettle();
 
     expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
