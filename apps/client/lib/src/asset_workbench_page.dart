@@ -87,10 +87,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     return null;
   }
 
-  String _templateTitle(Object? id) =>
-      _templateById(id)?['title']?.toString() ?? 'فرم به برنامه متصل نشده است';
-
-  String _frequencyLabel(Map<String, dynamic> plan) {
+   String _frequencyLabel(Map<String, dynamic> plan) {
     final value = plan['frequency']?.toString().toLowerCase() ?? '';
     final interval = plan['intervalValue']?.toString() ?? '1';
     final unit = switch (value) {
@@ -880,6 +877,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   }
 
   Future<void> _showSubmission(Map<String, dynamic> item) async {
+    final values = item['values'] as Map? ?? const {};
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Directionality(
@@ -1062,7 +1060,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     );
   }
 
-  Widget _processGuide() => Card(
+  Widget _processGuide() => const Card(
         margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
         color: const Color(0xFFF0F6F7),
         child: Padding(
@@ -1372,6 +1370,69 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         ],
       );
 
+  Future<void> _retireAsset() async {
+    final api = _api;
+    if (api == null) return;
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('بازنشسته‌سازی تجهیز'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'تجهیز از چرخه عملیاتی و برنامه‌های نگهداری خارج می‌شود؛ سوابق قبلی پاک نمی‌شوند.',
+                  style: TextStyle(height: 1.6),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonController,
+                  autofocus: true,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'علت بازنشسته‌سازی *'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = reasonController.text.trim();
+                if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+              },
+              child: const Text('تأیید بازنشسته‌سازی'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.retireAsset(
+        _assetId,
+        expectedVersion: (widget.asset['version'] as num?)?.toInt() ?? 1,
+        reason: reason.trim(),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Widget _identityTab() {
     final specifications = widget.asset['specifications'] as Map? ?? const {};
     return ListView(
@@ -1386,6 +1447,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         _detailRow('بحرانیّت', widget.asset['criticality']),
         _detailRow('شناسه تجهیز', _assetId),
         _detailRow('شرح', widget.asset['description']),
+        const SizedBox(height: 12),
+        if (widget.asset['status'] != 'retired')
+          FilledButton.icon(
+            onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _retireAsset,
+            icon: const Icon(Icons.archive_outlined),
+            label: const Text('بازنشسته‌سازی تجهیز'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB95C52)),
+          ),
         const Divider(),
         const Text('مشخصات فنی ثبت‌شده', style: TextStyle(fontWeight: FontWeight.w900)),
         if (specifications.isEmpty) const Text('مشخصات فنی اختصاصی تکمیل نشده است.'),

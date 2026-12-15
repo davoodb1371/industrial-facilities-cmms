@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'asset_workbench_page.dart';
 import 'api_client.dart';
-import 'api_client.dart';
 import 'equipment_starter_catalog.dart';
 
 class AssetRegistryPage extends StatefulWidget {
@@ -653,17 +652,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     return depth;
   }
 
-  String _locationLabel(Object? locationId) {
-    if (locationId == null) return 'ثبت نشده';
-    for (final location in _locations) {
-      if (location['id'].toString() == locationId.toString()) {
-        return location['code'].toString() + ' - ' + location['name'].toString();
-      }
-    }
-    return locationId.toString();
-  }
-
-  Future<void> _createAsset() async {
+   Future<void> _createAsset() async {
     final api = _api;
     if (api == null) {
       _message('ابتدا به سرویس متصل شوید.');
@@ -1065,76 +1054,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       await api.createAsset(body);
       await _load();
       _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
-    } catch (error) {
-      _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _retireAsset(
-    Map<String, dynamic> asset,
-    BuildContext dialogContext,
-  ) async {
-    final api = _api;
-    if (api == null) return;
-    final reasonController = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('بازنشسته‌سازی تجهیز'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'تجهیز از چرخه عملیاتی و برنامه‌های PM خارج می‌شود؛ تاریخچه و دستورکارهای قبلی حفظ خواهند شد.',
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reasonController,
-                  autofocus: true,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'علت بازنشسته‌سازی *',
-                    hintText: 'مثلاً خارج‌شدن دائمی از سرویس یا عدم وجود تجهیز در سایت',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('انصراف'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = reasonController.text.trim();
-                if (value.isNotEmpty) Navigator.pop(context, value);
-              },
-              child: const Text('ثبت بازنشسته‌سازی'),
-            ),
-          ],
-        ),
-      ),
-    );
-    reasonController.dispose();
-    if (reason == null || reason.trim().isEmpty || !mounted) return;
-
-    setState(() => _loading = true);
-    try {
-      await api.retireAsset(
-        asset['id'].toString(),
-        expectedVersion: (asset['version'] as num?)?.toInt() ?? 1,
-        reason: reason.trim(),
-      );
-      if (dialogContext.mounted) Navigator.pop(dialogContext);
-      await _load();
-      _message('تجهیز بازنشسته شد؛ سوابق حفظ و برنامه‌های PM آن غیرفعال شدند.');
     } catch (error) {
       _message(_errorText(error));
     } finally {
