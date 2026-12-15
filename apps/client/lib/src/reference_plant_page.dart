@@ -167,7 +167,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       return 'نشست ورود معتبر نیست؛ دوباره متصل شو.';
     }
     if (error is ApiException && error.statusCode == 403) {
-      return 'برای نصب کارخانه مرجع، نقش مدیر دارایی/برنامه‌ریز نگهداری و مجوز مدیریت فرم لازم است.';
+      return 'برای نصب کارخانه مرجع، نقش مدیر مستأجر یا مدیر دارایی لازم است.';
     }
     return error.toString();
   }
@@ -315,7 +315,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
                 const Text('هنوز سایتی در این حساب ثبت نشده است.')
               else
                 DropdownButtonFormField<String>(
-                  value: _siteId,
+                  initialValue: _siteId,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'سایت مقصد'),
                   items: _sites.map((site) => DropdownMenuItem<String>(
@@ -424,7 +424,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
                   Text('نکته مهم قبل از نصب', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF77551E))),
                 ],
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               Text(
                 'این‌ها دارایی‌های نمونه هستند، نه شناسنامه تجهیزات واقعی شما. شماره پلاک، مدل، سازنده، سریال، ظرفیت و حدود مجاز باید از روی تجهیز و مدارک اصلی تکمیل شود. برنامه‌ها با تولید خودکار دستورکار خاموش ثبت می‌شوند؛ تناوب هر تجهیز باید با OEM، ریسک، ساعت کارکرد و مقررات جاری تطبیق و توسط مسئول فنی تأیید شود. بازرسی قانونی دیگ، مخزن، برق و بالابر از PM داخلی جداست.',
                 style: TextStyle(color: Color(0xFF6D5D42), fontSize: 11, height: 1.8),
