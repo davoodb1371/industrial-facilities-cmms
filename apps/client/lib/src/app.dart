@@ -6,6 +6,7 @@ import 'dashboard_visuals.dart';
 import 'forms_documents_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
+import 'reference_plant_page.dart';
 import 'work_orders_page.dart';
 
 class AppHomePage extends StatefulWidget {
@@ -270,6 +271,13 @@ class _AppHomePageState extends State<AppHomePage> {
                                 subtitle: 'شناسنامه، نوع و مکان عملکردی',
                                 accent: const Color(0xFF197C83),
                                 onTap: () => _open(context, const AssetRegistryPage()),
+                              ),
+                              _ModuleCard(
+                                icon: Icons.factory_rounded,
+                                title: 'کارخانه مرجع',
+                                subtitle: 'نصب بانک جامع تجهیزات، PM و فرم‌های آماده',
+                                accent: const Color(0xFF0D7778),
+                                onTap: () => _open(context, const ReferencePlantPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.calendar_month_rounded,

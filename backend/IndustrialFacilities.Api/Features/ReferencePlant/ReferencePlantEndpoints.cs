@@ -1,0 +1,709 @@
+using System.Text.Json;
+using IndustrialFacilities.Api.Data;
+using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace IndustrialFacilities.Api.Features.ReferencePlant;
+
+public static class ReferencePlantEndpoints
+{
+    private const string SeedMarker = "[IFCMMS-REFERENCE-PLANT-1]";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public static IEndpointRouteBuilder MapReferencePlantEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapPost("/api/v1/reference-plant/install", InstallAsync)
+            .RequireAuthorization(AuthenticationPolicies.AssetWrite)
+            .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
+            .RequireAuthorization(AuthenticationPolicies.FormManage)
+            .WithName("InstallReferencePlant");
+        return endpoints;
+    }
+
+    private static async Task<IResult> InstallAsync(
+        ReferencePlantInstallRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var site = await db.Sites.SingleOrDefaultAsync(
+            x => x.Id == request.SiteId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (site is null)
+            return Results.NotFound(new { error = "سایت انتخاب‌شده در حساب جاری وجود ندارد یا غیرفعال است." });
+
+        var knownFamilies = FamilyDefinitions.Select(x => x.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var selectedFamilies = request.FamilyCodes is { Length: > 0 }
+            ? request.FamilyCodes.Select(x => x.Trim().ToUpperInvariant())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : knownFamilies;
+
+        if (selectedFamilies.Count == 0)
+            return Results.BadRequest(new { error = "حداقل یک خانواده تجهیز انتخاب کنید." });
+
+        var unknown = selectedFamilies.Where(x => !knownFamilies.Contains(x)).ToArray();
+        if (unknown.Length > 0)
+            return Results.BadRequest(new { error = "کد خانواده نامعتبر است: " + string.Join(", ", unknown) });
+
+        var familyDefinitions = FamilyDefinitions.Where(x => selectedFamilies.Contains(x.Code)).ToArray();
+        var typeDefinitions = TypeDefinitions.Where(x => selectedFamilies.Contains(x.FamilyCode)).ToArray();
+        var assetDefinitions = AssetDefinitions.Where(x => selectedFamilies.Contains(x.FamilyCode)).ToArray();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var familiesCreated = 0;
+        var typesCreated = 0;
+        var locationsCreated = 0;
+        var assetsCreated = 0;
+        var plansCreated = 0;
+        var formsCreated = 0;
+        var skippedExisting = 0;
+
+        var familyByCode = await db.AssetFamilies
+            .Where(x => x.TenantId == actor.TenantId)
+            .ToDictionaryAsync(x => x.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var activeFamilyCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var definition in familyDefinitions)
+        {
+            if (familyByCode.TryGetValue(definition.Code, out var existing))
+            {
+                if (existing.IsActive) activeFamilyCodes.Add(definition.Code);
+                else skippedExisting++;
+                continue;
+            }
+
+            var family = new AssetFamily
+            {
+                Id = Guid.NewGuid(), TenantId = actor.TenantId,
+                Code = definition.Code, Name = definition.Name, Description = definition.Description,
+                IsActive = true, CreatedAtUtc = now, CreatedByUserId = actor.UserId,
+                UpdatedAtUtc = now, UpdatedByUserId = actor.UserId, Version = 1
+            };
+            db.AssetFamilies.Add(family);
+            familyByCode[family.Code] = family;
+            activeFamilyCodes.Add(definition.Code);
+            familiesCreated++;
+        }
+
+        var typeByKey = new Dictionary<string, AssetType>(StringComparer.OrdinalIgnoreCase);
+        var suppressedTypeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var existingTypes = await db.AssetTypes
+            .Where(x => x.TenantId == actor.TenantId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in existingTypes)
+        {
+            var family = familyByCode.Values.FirstOrDefault(x => x.Id == item.AssetFamilyId);
+            if (family is null) continue;
+            var key = TypeKey(family.Code, item.Code);
+            if (item.IsActive) typeByKey[key] = item;
+            else suppressedTypeKeys.Add(key);
+        }
+
+        foreach (var definition in typeDefinitions)
+        {
+            if (!activeFamilyCodes.Contains(definition.FamilyCode)) continue;
+            var key = TypeKey(definition.FamilyCode, definition.Code);
+            if (typeByKey.ContainsKey(key) || suppressedTypeKeys.Contains(key))
+            {
+                skippedExisting++;
+                continue;
+            }
+
+            var family = familyByCode[definition.FamilyCode];
+            var assetType = new AssetType
+            {
+                Id = Guid.NewGuid(), TenantId = actor.TenantId, AssetFamilyId = family.Id,
+                Code = definition.Code, Name = definition.Name, Description = definition.Description,
+                SpecificationSchemaJson = BuildSpecificationSchema(definition.Fields),
+                IsActive = true, CreatedAtUtc = now, CreatedByUserId = actor.UserId, Version = 1
+            };
+            db.AssetTypes.Add(assetType);
+            typeByKey[key] = assetType;
+            typesCreated++;
+        }
+
+        var locations = await db.FunctionalLocations
+            .Where(x => x.TenantId == actor.TenantId && x.SiteId == site.Id)
+            .ToListAsync(cancellationToken);
+        var locationByCode = locations.ToDictionary(x => x.Code, StringComparer.OrdinalIgnoreCase);
+
+        if (!locationByCode.TryGetValue("RF-PLANT", out var rootLocation))
+        {
+            rootLocation = new FunctionalLocation
+            {
+                Id = Guid.NewGuid(), TenantId = actor.TenantId, SiteId = site.Id,
+                Code = "RF-PLANT", Name = "کارخانه مرجع — زیرساخت و تأسیسات",
+                Description = "ریشه ساختار مکان‌های عملکردی بسته مرجع IFCMMS؛ قابل تطبیق با ساختار واقعی سایت.",
+                IsActive = true, CreatedAtUtc = now, CreatedByUserId = actor.UserId, Version = 1
+            };
+            db.FunctionalLocations.Add(rootLocation);
+            locationByCode[rootLocation.Code] = rootLocation;
+            locationsCreated++;
+        }
+
+        var requiredAreas = assetDefinitions
+            .Select(x => new LocationDefinition(x.AreaCode, x.AreaName))
+            .DistinctBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        foreach (var area in requiredAreas)
+        {
+            if (locationByCode.ContainsKey(area.Code))
+            {
+                skippedExisting++;
+                continue;
+            }
+
+            var location = new FunctionalLocation
+            {
+                Id = Guid.NewGuid(), TenantId = actor.TenantId, SiteId = site.Id,
+                ParentLocationId = rootLocation.Id, Code = area.Code, Name = area.Name,
+                Description = "ناحیه نمونه در کارخانه مرجع؛ نام و کد باید با واقعیت سایت تطبیق داده شود.",
+                IsActive = true, CreatedAtUtc = now, CreatedByUserId = actor.UserId, Version = 1
+            };
+            db.FunctionalLocations.Add(location);
+            locationByCode[location.Code] = location;
+            locationsCreated++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        var assetCodes = assetDefinitions.Select(x => x.Code).ToArray();
+        var existingAssets = await db.Assets
+            .Where(x => x.TenantId == actor.TenantId && assetCodes.Contains(x.Code))
+            .ToListAsync(cancellationToken);
+        var assetByCode = existingAssets.ToDictionary(x => x.Code, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var definition in assetDefinitions)
+        {
+            if (assetByCode.ContainsKey(definition.Code))
+            {
+                skippedExisting++;
+                continue;
+            }
+
+            if (!typeByKey.TryGetValue(TypeKey(definition.FamilyCode, definition.TypeCode), out var type) ||
+                !locationByCode.TryGetValue(definition.AreaCode, out var location))
+            {
+                skippedExisting++;
+                continue;
+            }
+
+            var asset = new Asset
+            {
+                Id = Guid.NewGuid(), TenantId = actor.TenantId, SiteId = site.Id,
+                AssetTypeId = type.Id, FunctionalLocationId = location.Id,
+                Code = definition.Code, TagNumber = "RF-" + definition.Code,
+                Name = definition.Name,
+                Description = SeedMarker + " " + definition.Description +
+                    " نمونه مرجع است؛ سازنده، مدل، شماره سریال و داده‌های پلاک از تجهیز واقعی تکمیل شوند.",
+                Status = AssetStatus.InService, Criticality = definition.Criticality,
+                SpecificationsJson = "{}", CreatedAtUtc = now, CreatedByUserId = actor.UserId,
+                UpdatedAtUtc = now, UpdatedByUserId = actor.UserId, Version = 1
+            };
+            db.Assets.Add(asset);
+            assetByCode[asset.Code] = asset;
+            assetsCreated++;
+        }
+
+        if (request.IncludeForms)
+        {
+            var existingForms = await db.ControlledFormTemplates
+                .Where(x => x.TenantId == actor.TenantId)
+                .ToListAsync(cancellationToken);
+
+            foreach (var definition in FormDefinitions)
+            {
+                var versions = existingForms
+                    .Where(x => string.Equals(x.Code, definition.Code, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (versions.Any(x => x.IsActive))
+                {
+                    skippedExisting++;
+                    continue;
+                }
+
+                var template = new ControlledFormTemplate
+                {
+                    Id = Guid.NewGuid(), TenantId = actor.TenantId,
+                    Code = definition.Code, Title = definition.Title, Category = definition.Category,
+                    Description = definition.Description,
+                    Version = versions.Count == 0 ? 1 : versions.Max(x => x.Version) + 1,
+                    SchemaJson = BuildFormSchema(definition.Fields),
+                    IsActive = true, CreatedAtUtc = now, CreatedByUserId = actor.UserId
+                };
+                db.ControlledFormTemplates.Add(template);
+                existingForms.Add(template);
+                formsCreated++;
+            }
+        }
+
+        if (request.IncludeMaintenancePlans)
+        {
+            var existingPlanCodes = await db.PreventiveMaintenancePlans
+                .Where(x => x.TenantId == actor.TenantId)
+                .Select(x => x.Code)
+                .ToListAsync(cancellationToken);
+            var planCodeSet = existingPlanCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var definition in assetDefinitions)
+            {
+                if (!assetByCode.TryGetValue(definition.Code, out var asset) ||
+                    asset.SiteId != site.Id ||
+                    asset.Description?.Contains(SeedMarker, StringComparison.Ordinal) != true)
+                    continue;
+
+                foreach (var cadence in GetCadences(definition))
+                {
+                    var planCode = "RFPM-" + definition.Code + "-" + cadence.Code;
+                    if (!planCodeSet.Add(planCode))
+                    {
+                        skippedExisting++;
+                        continue;
+                    }
+
+                    var dueOn = cadence.GetFirstDueDate(today);
+                    var formCode = request.IncludeForms ? cadence.FormCode : "در صورت انتخاب سایت";
+                    var description =
+                        "دامنه پیشنهادی: " + GetTaskScope(definition, cadence) +
+                        " فرم پیشنهادی: " + formCode + ". " +
+                        "مبنای طراحی: مدیریت چرخه عمر دارایی با ISO 55000:2024؛ ساختار داده قابلیت اطمینان با الگوبرداری از ISO 14224:2016؛ پایش وضعیت با ISO 17359:2018. " +
+                        "این منابع به‌تنهایی تناوب قانونی یا روش سرویس سازنده را تعیین نمی‌کنند. پیش از فعال‌سازی، OEM، شرایط بهره‌برداری، ریسک، صلاحیت اجراکننده و مقررات جاری محل باید بررسی و مستند شوند." +
+                        (cadence.IsOverhaulReview
+                            ? " این مورد فقط بازنگری مهندسی دامنه اورهال است، نه الزام به اورهال در این فاصله."
+                            : string.Empty);
+
+                    db.PreventiveMaintenancePlans.Add(new PreventiveMaintenancePlan
+                    {
+                        Id = Guid.NewGuid(), TenantId = actor.TenantId, SiteId = site.Id, AssetId = asset.Id,
+                        Code = planCode, Title = cadence.Title + " — " + definition.Name,
+                        Description = description, Frequency = cadence.Frequency,
+                        IntervalValue = cadence.IntervalValue, AnchorDayOfMonth = dueOn.Day,
+                        AnchorIsMonthEnd = dueOn.Day == DateTime.DaysInMonth(dueOn.Year, dueOn.Month),
+                        NextDueOn = dueOn, LeadTimeDays = cadence.LeadTimeDays,
+                        AutoGenerateWorkOrder = false, IsActive = true,
+                        CreatedAtUtc = now, CreatedByUserId = actor.UserId,
+                        UpdatedAtUtc = now, UpdatedByUserId = actor.UserId, Version = 1
+                    });
+                    plansCreated++;
+                }
+            }
+        }
+
+        db.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(), TenantId = actor.TenantId, ActorUserId = actor.UserId,
+            EntityType = "ReferencePlant", EntityId = site.Id, Action = "Installed",
+            OccurredAtUtc = now, CorrelationId = httpContext.TraceIdentifier,
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                siteId = site.Id, familyCodes = selectedFamilies,
+                familiesCreated, typesCreated, locationsCreated, assetsCreated,
+                plansCreated, formsCreated, skippedExisting
+            }, JsonOptions)
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Results.Conflict(new
+            {
+                error = "بسته کارخانه مرجع به‌علت تداخل شناسه یا داده ذخیره نشد؛ هیچ بخش ناقصی ثبت نشد. کدهای تکراری سایت را بررسی کنید."
+            });
+        }
+
+        return Results.Ok(new ReferencePlantInstallResponse(
+            site.Id, familyDefinitions.Length, familiesCreated, typesCreated, locationsCreated,
+            assetsCreated, plansCreated, formsCreated, skippedExisting,
+            request.IncludeMaintenancePlans, request.IncludeForms,
+            "برنامه‌های PM با تولید خودکار دستورکار خاموش ثبت شدند؛ پس از تکمیل اطلاعات واقعی و تأیید مسئول فنی، هر برنامه را جداگانه فعال کنید."));
+    }
+
+    private static string TypeKey(string familyCode, string typeCode) => familyCode + "|" + typeCode;
+
+    private static string BuildSpecificationSchema(IReadOnlyList<FieldDefinition> definitions)
+    {
+        var fields = definitions.Select(field =>
+        {
+            var item = new Dictionary<string, object?>
+            {
+                ["code"] = field.Code, ["label"] = field.Label,
+                ["dataType"] = field.DataType, ["required"] = false
+            };
+            if (field.Options.Length > 0) item["options"] = field.Options;
+            return item;
+        }).ToArray();
+        return JsonSerializer.Serialize(new { fields }, JsonOptions);
+    }
+
+    private static string BuildFormSchema(IReadOnlyList<FormFieldDefinition> definitions)
+    {
+        var fields = definitions.Select(field =>
+        {
+            var item = new Dictionary<string, object?>
+            {
+                ["code"] = field.Code, ["label"] = field.Label,
+                ["dataType"] = field.DataType, ["required"] = field.Required
+            };
+            if (field.Options.Length > 0) item["options"] = field.Options;
+            return item;
+        }).ToArray();
+        return JsonSerializer.Serialize(new { fields }, JsonOptions);
+    }
+
+    private static IEnumerable<ReferenceCadence> GetCadences(AssetDefinition asset)
+    {
+        if (asset.DailyRound)
+            yield return new("D", "بازدید روزانه/هر شیفت", MaintenanceFrequency.Days, 1, 0, "FM-OPS-DAILY", 1, 0, 0, false);
+        yield return new("M", "بازرسی ماهانه", MaintenanceFrequency.Months, 1, 7, "FM-PM-MONTHLY", 0, 1, 0, false);
+        yield return new("Q", "بازرسی فصلی", MaintenanceFrequency.Months, 3, 14, "FM-PM-QUARTERLY", 0, 3, 0, false);
+        yield return new("H", "بازرسی شش‌ماهه", MaintenanceFrequency.Months, 6, 21, "FM-PM-6M", 0, 6, 0, false);
+        yield return new("Y", "بازرسی سالانه", MaintenanceFrequency.Years, 1, 30, "FM-PM-ANNUAL", 0, 0, 1, false);
+        if (asset.OverhaulReview)
+            yield return new("OH", "بازنگری مهندسی اورهال", MaintenanceFrequency.Years, 5, 30, "FM-OVERHAUL", 0, 0, 5, true);
+    }
+
+    private static string GetTaskScope(AssetDefinition asset, ReferenceCadence cadence)
+    {
+        if (cadence.Code == "D")
+            return "کنترل اپراتوری قابل مشاهده شامل نشتی، صدا، لرزش محسوس، دما/فشار/سطح و آلارم‌ها؛ بدون بازکردن حفاظ یا ورود به محدوده خطر.";
+        return asset.FamilyCode switch
+        {
+            "ELEC" => "بازبینی محیط، تهویه، آلارم، نشانه داغی و مدارک حفاظتی؛ آزمون برقی فقط با مجوز و فرد صلاحیت‌دار.",
+            "GEN" => "کنترل آماده‌به‌کاری، باتری و شارژر، سوخت، نشتی، خنک‌کاری، آزمون عملکردی و ساعت کار طبق OEM.",
+            "ROT" => "بازبینی نشتی، یاتاقان، روانکاری، کوپلینگ، پایه، هم‌محوری، لرزش، دما و آمپر متناسب با نوع تجهیز.",
+            "AIR" => "کنترل فشار و دما، نشتی، فیلتر و درایر، کندانس، کیفیت هوای خروجی و ساعت کار طبق OEM.",
+            "BOI" => "کنترل مدار آب و سوخت، کیفیت آب، سطح/فشار/دما، مشعل، کنترل‌ها و سوابق آزمون؛ آزمون ایمنی فقط توسط مرجع مجاز.",
+            "HVAC" => "بازبینی دمای رفت‌وبرگشت، فشار، دبی، کیفیت آب، فن، پمپ، فیلتر، کویل، لرزش و راندمان در بار.",
+            "FLU" => "بازرسی نشتی، خوردگی، ساپورت، اتصالات، عایق، ضخامت و وضعیت شیر ایمنی؛ آزمون فشار/NDT فقط با روش مصوب.",
+            "WTR" => "کنترل دبی، فشار، کیفیت آب، هدایت الکتریکی، فیلترها، ممبران، تزریق مواد و وضعیت پمپ‌ها.",
+            "INS" => "کنترل سلامت سیگنال، آلارم، صحت نمایش، اتصالات، لوپ، کالیبراسیون و سوابق گواهی ابزار.",
+            "FIR" => "کنترل آمادگی سامانه، خطا/آلارم، فشار و دسترس‌پذیری؛ آزمون طبق روش مصوب HSE و آتش‌نشانی سایت.",
+            "LFT" => "بازبینی ترمز، قلاب، سیم‌بکسل/زنجیر، محدودکننده‌ها، ریل و تغییر شکل؛ آزمون بار فقط توسط فرد صلاحیت‌دار.",
+            "CIV" => "بازبینی سازه، پوشش، خوردگی، روشنایی، زهکشی، آب‌بندی، ارت و دسترسی ایمن.",
+            _ => "بازبینی وضعیت عمومی تجهیز، عملکرد، علائم خرابی و سوابق."
+        };
+    }
+
+    private static readonly FamilyDefinition[] FamilyDefinitions =
+    [
+        new("ELEC", "برق و توزیع انرژی", "ترانس، پست، تابلوهای MV/LV، MCC، UPS، باتری و بانک خازنی."),
+        new("GEN", "تولید برق اضطراری", "دیزل‌ژنراتور، ATS، تابلو سنکرون و مخزن سوخت."),
+        new("ROT", "تجهیزات دوار و انتقال قدرت", "پمپ، موتور، فن، بلوئر، گیربکس و متعلقات."),
+        new("AIR", "هوای فشرده", "کمپرسور، درایر، مخزن هوای فشرده و فیلترها."),
+        new("BOI", "بخار و حرارت", "دیگ بخار، مشعل، پمپ تغذیه، سختی‌گیر، کندانس و تله بخار."),
+        new("HVAC", "سرمایش و تهویه", "چیلر، برج خنک‌کن، هواساز، فن‌کویل، پمپ و اگزاست."),
+        new("FLU", "تجهیزات سیالات و تحت فشار", "مبدل، مخزن، خطوط، شیر اطمینان و شیر کنترل."),
+        new("WTR", "آب و فاضلاب", "RO، مخازن، پمپاژ، تزریق شیمیایی و تصفیه پساب."),
+        new("INS", "ابزار دقیق و کنترل", "PLC، ترانسمیتر، فلومتر، لوپ و دتکتور گاز."),
+        new("FIR", "آتش‌نشانی و حفاظت", "پمپ آتش، اعلام حریق، اسپرینکلر و خاموش‌کننده."),
+        new("LFT", "بالابری و جابه‌جایی", "جرثقیل سقفی، بالابر، وینچ و آسانسور صنعتی."),
+        new("CIV", "ابنیه و زیرساخت", "درب صنعتی، روشنایی، زهکشی و شبکه اتصال زمین.")
+    ];
+
+    private static readonly TypeDefinition[] TypeDefinitions =
+    [
+        new("ELEC", "POWER-TRANSFORMER", "ترانسفورماتور قدرت/توزیع", "ترانس روغنی یا خشک", [F("ratedPowerKva", "توان نامی (kVA)", "decimal"), F("primaryVoltageKv", "ولتاژ اولیه (kV)", "decimal"), F("secondaryVoltageKv", "ولتاژ ثانویه (kV)", "decimal"), F("coolingClass", "کلاس خنک‌کاری", "text")]),
+        new("ELEC", "MV-SWITCHGEAR", "تابلو فشار متوسط", "سوئیچگیر و کلیدهای MV", [F("ratedVoltageKv", "ولتاژ نامی (kV)", "decimal"), F("ratedCurrentA", "جریان نامی (A)", "decimal"), F("shortCircuitKa", "قدرت قطع (kA)", "decimal"), F("breakerTechnology", "فناوری کلید", "enum", "خلأ", "SF6", "سایر")]),
+        new("ELEC", "LV-MCC", "تابلو فشار ضعیف و MCC", "تابلو توزیع و کنترل موتور", [F("ratedVoltageV", "ولتاژ نامی (V)", "integer"), F("ratedCurrentA", "جریان نامی (A)", "decimal"), F("shortCircuitKa", "جریان اتصال کوتاه (kA)", "decimal")]),
+        new("ELEC", "UPS", "دستگاه UPS", "منبع تغذیه بدون وقفه", [F("ratedPowerKva", "توان نامی (kVA)", "decimal"), F("backupMinutes", "زمان پشتیبانی (دقیقه)", "integer"), F("batteryTechnology", "فناوری باتری", "text")]),
+        new("ELEC", "BATTERY-BANK", "بانک باتری", "بانک باتری پشتیبان", [F("batteryCount", "تعداد باتری", "integer"), F("nominalVoltageV", "ولتاژ نامی (V)", "decimal"), F("batteryTechnology", "فناوری", "text")]),
+        new("ELEC", "CAPACITOR-BANK", "بانک خازنی", "اصلاح ضریب توان", [F("ratedKvar", "توان راکتیو (kVAr)", "decimal"), F("ratedVoltageV", "ولتاژ نامی (V)", "decimal"), F("stepCount", "تعداد پله", "integer")]),
+        new("GEN", "DIESEL-GENERATOR", "دیزل‌ژنراتور", "مجموعه موتور و آلترناتور", [F("ratedPowerKva", "توان (kVA)", "decimal"), F("ratedVoltageV", "ولتاژ (V)", "integer"), F("frequencyHz", "فرکانس (Hz)", "integer"), F("engineHours", "ساعت کارکرد", "decimal")]),
+        new("GEN", "ATS", "تابلو انتقال خودکار ATS", "انتقال خودکار برق شهر/ژنراتور", [F("ratedCurrentA", "جریان نامی (A)", "decimal"), F("ratedVoltageV", "ولتاژ (V)", "integer"), F("transferType", "نوع انتقال", "text")]),
+        new("GEN", "FUEL-TANK", "مخزن سوخت", "ذخیره‌سازی سوخت ژنراتور", [F("volumeM3", "حجم (m³)", "decimal"), F("fuelType", "نوع سوخت", "text"), F("material", "جنس", "text")]),
+        new("ROT", "CENTRIFUGAL-PUMP", "پمپ سانتریفیوژ", "پمپ افقی/عمودی فرایندی یا خدماتی", [F("ratedFlowM3H", "دبی نامی (m³/h)", "decimal"), F("ratedHeadM", "هد (m)", "decimal"), F("motorPowerKw", "توان موتور (kW)", "decimal"), F("sealType", "نوع آب‌بند", "text")]),
+        new("ROT", "ELECTRIC-MOTOR", "الکتروموتور", "موتور القایی یا سنکرون", [F("ratedPowerKw", "توان (kW)", "decimal"), F("ratedVoltageV", "ولتاژ (V)", "integer"), F("ratedSpeedRpm", "سرعت (rpm)", "integer"), F("insulationClass", "کلاس عایقی", "text")]),
+        new("ROT", "GEARBOX", "گیربکس صنعتی", "گیربکس و کاهنده دور", [F("ratedPowerKw", "توان (kW)", "decimal"), F("ratio", "نسبت تبدیل", "decimal"), F("inputSpeedRpm", "سرعت ورودی (rpm)", "integer"), F("oilGrade", "گرید روغن", "text")]),
+        new("ROT", "INDUSTRIAL-FAN", "فن صنعتی", "فن محوری یا سانتریفیوژ", [F("airFlowM3H", "دبی هوا (m³/h)", "decimal"), F("staticPressurePa", "فشار استاتیک (Pa)", "decimal"), F("motorPowerKw", "توان موتور (kW)", "decimal")]),
+        new("ROT", "BLOWER", "بلوئر", "بلوئر هوادهی یا خدماتی", [F("airFlowM3H", "دبی (m³/h)", "decimal"), F("dischargePressureBar", "فشار خروجی (bar)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal")]),
+        new("AIR", "SCREW-COMPRESSOR", "کمپرسور اسکرو", "کمپرسور هوای فشرده", [F("capacityM3Min", "ظرفیت (m³/min)", "decimal"), F("workingPressureBar", "فشار کاری (bar)", "decimal"), F("motorPowerKw", "توان موتور (kW)", "decimal"), F("oilType", "نوع روغن", "text")]),
+        new("AIR", "AIR-DRYER", "درایر هوای فشرده", "درایر جذبی یا تبریدی", [F("dryerTechnology", "فناوری", "text"), F("ratedFlowM3Min", "دبی نامی (m³/min)", "decimal"), F("pressureDewPointC", "نقطه شبنم فشاری (°C)", "decimal")]),
+        new("AIR", "AIR-RECEIVER", "مخزن هوای فشرده", "رسیور هوای فشرده", [F("volumeM3", "حجم (m³)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal"), F("designTemperatureC", "دمای طراحی (°C)", "decimal")]),
+        new("AIR", "LINE-FILTER", "فیلتر خط هوای فشرده", "فیلتر ذرات/روغن/رطوبت", [F("filterGrade", "کلاس فیلتراسیون", "text"), F("ratedFlowM3Min", "دبی نامی (m³/min)", "decimal"), F("maxDifferentialPressureBar", "حد اختلاف فشار (bar)", "decimal")]),
+        new("BOI", "STEAM-BOILER", "دیگ بخار", "دیگ فایرتیوب یا واترتیوب", [F("boilerTechnology", "نوع دیگ", "text"), F("steamCapacityKgH", "ظرفیت بخار (kg/h)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal"), F("fuelType", "نوع سوخت", "text")]),
+        new("BOI", "BURNER", "مشعل", "مشعل گازسوز یا دوگانه‌سوز", [F("fuelType", "نوع سوخت", "text"), F("thermalPowerKw", "توان حرارتی (kW)", "decimal")]),
+        new("BOI", "FEEDWATER-PUMP", "پمپ تغذیه دیگ", "پمپ آب تغذیه بویلر", [F("ratedFlowM3H", "دبی (m³/h)", "decimal"), F("ratedHeadM", "هد (m)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal")]),
+        new("BOI", "WATER-SOFTENER", "سختی‌گیر آب", "واحد تبادل یونی و احیا", [F("capacityM3H", "ظرفیت (m³/h)", "decimal"), F("resinVolumeL", "حجم رزین (L)", "decimal"), F("regenerationType", "نوع احیا", "text")]),
+        new("BOI", "CONDENSATE-TANK", "مخزن کندانس", "مخزن جمع‌آوری کندانس", [F("volumeM3", "حجم (m³)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal"), F("material", "جنس", "text")]),
+        new("BOI", "STEAM-TRAP", "تله بخار", "تله بخار ترمودینامیکی/شناوری/ترموستاتیک", [F("trapTechnology", "فناوری", "text"), F("connectionSize", "سایز اتصال", "text"), F("designPressureBar", "فشار طراحی (bar)", "decimal")]),
+        new("HVAC", "CHILLER", "چیلر", "چیلر تراکمی یا جذبی", [F("chillerTechnology", "نوع چیلر", "text"), F("coolingCapacityKw", "ظرفیت سرمایش (kW)", "decimal"), F("refrigerant", "مبرد", "text")]),
+        new("HVAC", "COOLING-TOWER", "برج خنک‌کننده", "برج مدار باز یا بسته", [F("waterFlowM3H", "دبی آب (m³/h)", "decimal"), F("fanMotorPowerKw", "توان فن (kW)", "decimal"), F("towerTechnology", "نوع برج", "text")]),
+        new("HVAC", "AHU", "هواساز", "Air Handling Unit", [F("airFlowM3H", "دبی هوا (m³/h)", "decimal"), F("filterClass", "کلاس فیلتر", "text"), F("fanPowerKw", "توان فن (kW)", "decimal")]),
+        new("HVAC", "FAN-COIL", "فن‌کویل", "واحد فن‌کویل", [F("coolingCapacityKw", "ظرفیت سرمایش (kW)", "decimal"), F("heatingCapacityKw", "ظرفیت گرمایش (kW)", "decimal"), F("fanSpeedCount", "تعداد دور فن", "integer")]),
+        new("HVAC", "HVAC-PUMP", "پمپ مدار تهویه", "پمپ آب سرد/گرم/کندانسور", [F("ratedFlowM3H", "دبی (m³/h)", "decimal"), F("ratedHeadM", "هد (m)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal")]),
+        new("HVAC", "EXHAUST-FAN", "فن تخلیه", "اگزاست فن و تهویه موضعی", [F("airFlowM3H", "دبی (m³/h)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal"), F("fanTechnology", "نوع فن", "text")]),
+        new("FLU", "HEAT-EXCHANGER", "مبدل حرارتی", "مبدل پوسته و لوله یا صفحه‌ای", [F("exchangerTechnology", "نوع مبدل", "text"), F("heatTransferAreaM2", "سطح انتقال حرارت (m²)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal")]),
+        new("FLU", "PRESSURE-VESSEL", "مخزن تحت فشار", "مخزن فرایندی یا ذخیره‌سازی", [F("volumeM3", "حجم (m³)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal"), F("designTemperatureC", "دمای طراحی (°C)", "decimal"), F("designCode", "کد طراحی", "text")]),
+        new("FLU", "SAFETY-VALVE", "شیر اطمینان", "شیر ایمنی فشار", [F("setPressureBar", "فشار تنظیم (bar)", "decimal"), F("orifice", "سایز اوریفیس", "text"), F("lastTestDate", "تاریخ آخرین آزمون", "date")]),
+        new("FLU", "PROCESS-PIPING", "خط لوله فرایندی", "خط لوله و متعلقات", [F("nominalDiameter", "قطر اسمی", "text"), F("material", "جنس", "text"), F("designPressureBar", "فشار طراحی (bar)", "decimal")]),
+        new("FLU", "CONTROL-VALVE", "شیر کنترلی", "Control valve و اکچویتور", [F("valveSize", "سایز شیر", "text"), F("valveType", "نوع شیر", "text"), F("actuatorType", "نوع اکچویتور", "text")]),
+        new("WTR", "REVERSE-OSMOSIS", "پکیج اسمز معکوس RO", "تصفیه آب غشایی", [F("capacityM3H", "ظرفیت (m³/h)", "decimal"), F("membraneStageCount", "تعداد استیج", "integer"), F("normalConductivityUsCm", "هدایت الکتریکی (µS/cm)", "decimal")]),
+        new("WTR", "RAW-WATER-PUMP", "پمپ آب خام", "پمپ انتقال آب خام", [F("ratedFlowM3H", "دبی (m³/h)", "decimal"), F("ratedHeadM", "هد (m)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal")]),
+        new("WTR", "WATER-TANK", "مخزن ذخیره آب", "مخزن آب خام/آشامیدنی/آتش‌نشانی", [F("volumeM3", "حجم (m³)", "decimal"), F("material", "جنس", "text"), F("tankService", "کاربری", "text")]),
+        new("WTR", "CHEMICAL-DOSING", "اسکید تزریق مواد شیمیایی", "پمپ تزریق و مخزن مواد", [F("chemicalName", "نام ماده", "text"), F("dosingRateLh", "دبی تزریق (L/h)", "decimal"), F("tankVolumeL", "حجم مخزن (L)", "decimal")]),
+        new("WTR", "WASTEWATER-PACKAGE", "پکیج تصفیه فاضلاب", "واحد تصفیه پساب و لجن", [F("capacityM3Day", "ظرفیت (m³/day)", "decimal"), F("processType", "فرایند", "text"), F("blowerPowerKw", "توان بلوئر (kW)", "decimal")]),
+        new("INS", "PLC-PANEL", "تابلو PLC", "کنترلر منطقی برنامه‌پذیر و I/O", [F("controllerModel", "مدل کنترلر", "text"), F("ioCount", "تعداد I/O", "integer"), F("networkProtocol", "پروتکل شبکه", "text")]),
+        new("INS", "PRESSURE-TRANSMITTER", "ترانسمیتر فشار", "ابزار اندازه‌گیری فشار", [F("measurementRange", "محدوده اندازه‌گیری", "text"), F("outputSignal", "سیگنال خروجی", "text"), F("accuracyPercent", "دقت (%)", "decimal")]),
+        new("INS", "FLOW-METER", "فلومتر", "دبی‌سنج خطی", [F("measurementTechnology", "فناوری اندازه‌گیری", "text"), F("nominalDiameter", "قطر اسمی", "text"), F("outputSignal", "خروجی", "text")]),
+        new("INS", "INSTRUMENT-LOOP", "لوپ ابزار دقیق", "لوپ اندازه‌گیری و کنترل", [F("loopNumber", "شماره لوپ", "text"), F("signalType", "نوع سیگنال", "text"), F("loopFunction", "کارکرد", "text")]),
+        new("INS", "GAS-DETECTOR", "دتکتور گاز", "آشکارساز ثابت گاز", [F("detectedGas", "گاز هدف", "text"), F("measurementRange", "محدوده", "text"), F("calibrationGas", "گاز کالیبراسیون", "text")]),
+        new("FIR", "FIRE-PUMP", "پمپ آتش‌نشانی", "پمپ اصلی/رزرو/جوکی", [F("pumpRole", "نقش پمپ", "text"), F("ratedFlowM3H", "دبی (m³/h)", "decimal"), F("ratedHeadM", "هد (m)", "decimal"), F("driverType", "محرک", "text")]),
+        new("FIR", "FIRE-ALARM-PANEL", "مرکز کنترل اعلام حریق", "پنل مرکزی اعلام حریق", [F("zoneCount", "تعداد زون", "integer"), F("loopCount", "تعداد لوپ", "integer"), F("panelTechnology", "فناوری", "text")]),
+        new("FIR", "SPRINKLER-SYSTEM", "شبکه اسپرینکلر", "شبکه آب‌پاش خودکار", [F("zoneCount", "تعداد زون", "integer"), F("designDensity", "چگالی طراحی", "text"), F("waterSupply", "منبع آب", "text")]),
+        new("FIR", "FIRE-EXTINGUISHER", "خاموش‌کننده آتش‌نشانی", "خاموش‌کننده دستی و چرخ‌دار", [F("extinguisherAgent", "عامل اطفا", "text"), F("agentCapacityKg", "ظرفیت (kg)", "decimal"), F("lastInspectionDate", "آخرین بازرسی", "date")]),
+        new("LFT", "OVERHEAD-CRANE", "جرثقیل سقفی", "جرثقیل تک‌پل/دوپل", [F("ratedCapacityTon", "ظرفیت (تن)", "decimal"), F("spanM", "دهانه (m)", "decimal"), F("liftingHeightM", "ارتفاع بالابری (m)", "decimal"), F("craneClass", "کلاس کاری", "text")]),
+        new("LFT", "HOIST", "بالابر/وینچ", "بالابر زنجیری/سیمی", [F("ratedCapacityTon", "ظرفیت (تن)", "decimal"), F("liftingHeightM", "ارتفاع (m)", "decimal"), F("driveType", "نوع محرک", "text")]),
+        new("LFT", "INDUSTRIAL-ELEVATOR", "آسانسور صنعتی", "آسانسور نفر/بار", [F("ratedLoadKg", "ظرفیت (kg)", "integer"), F("ratedSpeedMs", "سرعت (m/s)", "decimal"), F("servedFloors", "تعداد توقف", "integer")]),
+        new("CIV", "INDUSTRIAL-DOOR", "درب صنعتی", "درب سریع/سکشنال/کشویی", [F("doorTechnology", "نوع درب", "text"), F("openingWidthM", "عرض (m)", "decimal"), F("openingHeightM", "ارتفاع (m)", "decimal")]),
+        new("CIV", "INDUSTRIAL-LIGHTING", "سامانه روشنایی صنعتی", "روشنایی سالن و محوطه", [F("fixtureCount", "تعداد چراغ", "integer"), F("supplyVoltageV", "ولتاژ (V)", "integer"), F("emergencyCircuit", "مدار اضطراری دارد", "boolean")]),
+        new("CIV", "ROOF-DRAINAGE", "سامانه زهکشی و آبرو", "آبرو، ناودان و کف‌شور صنعتی", [F("drainCount", "تعداد آبرو", "integer"), F("roofAreaM2", "مساحت بام (m²)", "decimal")]),
+        new("CIV", "EARTHING-GRID", "شبکه اتصال زمین", "ارت حفاظتی و هم‌بندی", [F("earthPitCount", "تعداد چاه/الکترود", "integer"), F("targetResistanceOhm", "حد هدف مقاومت (Ω)", "decimal"), F("lastTestDate", "تاریخ آخرین آزمون", "date")])
+    ];
+
+    private static readonly AssetDefinition[] AssetDefinitions =
+    [
+        A("ELEC","POWER-TRANSFORMER","TX-001","ترانسفورماتور اصلی پست برق","ELEC-SUB","پست و توزیع برق",AssetCriticality.Critical,true,true),
+        A("ELEC","MV-SWITCHGEAR","SW-MV-001","تابلو سلول‌های فشار متوسط","ELEC-SUB","پست و توزیع برق",AssetCriticality.Critical,true,true),
+        A("ELEC","LV-MCC","MCC-001","تابلو MCC سالن تأسیسات","ELEC-MCC","توزیع فشار ضعیف",AssetCriticality.High,true,true),
+        A("ELEC","UPS","UPS-001","UPS کنترل و ابزار دقیق","ELEC-UPS","برق بدون وقفه",AssetCriticality.Critical,true,true),
+        A("ELEC","BATTERY-BANK","BAT-001","بانک باتری UPS","ELEC-UPS","برق بدون وقفه",AssetCriticality.High,false,false),
+        A("ELEC","CAPACITOR-BANK","CAP-001","بانک خازنی اصلاح ضریب توان","ELEC-MCC","توزیع فشار ضعیف",AssetCriticality.Medium,false,false),
+        A("GEN","DIESEL-GENERATOR","GEN-001","دیزل‌ژنراتور اضطراری شماره ۱","GEN-ROOM","اتاق مولد اضطراری",AssetCriticality.Critical,true,true),
+        A("GEN","ATS","ATS-001","تابلو انتقال خودکار برق","GEN-ROOM","اتاق مولد اضطراری",AssetCriticality.Critical,true,false),
+        A("GEN","FUEL-TANK","FUEL-001","مخزن ذخیره سوخت ژنراتور","GEN-ROOM","اتاق مولد اضطراری",AssetCriticality.High,false,false),
+        A("ROT","CENTRIFUGAL-PUMP","P-CHW-001","پمپ اصلی مدار آب سرد","HVAC-MECH","موتورخانه سرمایش",AssetCriticality.High,true,true),
+        A("ROT","CENTRIFUGAL-PUMP","P-CW-001","پمپ مدار آب برج خنک‌کن","HVAC-MECH","موتورخانه سرمایش",AssetCriticality.High,true,true),
+        A("ROT","CENTRIFUGAL-PUMP","P-RAW-001","پمپ انتقال آب خام","WTR-ROOM","تصفیه و انتقال آب",AssetCriticality.High,true,true),
+        A("ROT","ELECTRIC-MOTOR","M-001","الکتروموتور رزرو خط خدماتی","MECH-ROOM","تجهیزات مکانیکی عمومی",AssetCriticality.Medium,false,true),
+        A("ROT","GEARBOX","GB-001","گیربکس فن خنک‌کننده","HVAC-MECH","موتورخانه سرمایش",AssetCriticality.Medium,false,true),
+        A("ROT","INDUSTRIAL-FAN","FAN-001","فن تهویه سالن تأسیسات","MECH-ROOM","تجهیزات مکانیکی عمومی",AssetCriticality.High,true,true),
+        A("ROT","BLOWER","BLOW-001","بلوئر هوادهی تصفیه‌خانه","WTR-ROOM","تصفیه و انتقال آب",AssetCriticality.High,true,true),
+        A("AIR","SCREW-COMPRESSOR","AC-001","کمپرسور اسکرو هوای ابزار دقیق","AIR-ROOM","ایستگاه هوای فشرده",AssetCriticality.Critical,true,true),
+        A("AIR","SCREW-COMPRESSOR","AC-002","کمپرسور اسکرو رزرو","AIR-ROOM","ایستگاه هوای فشرده",AssetCriticality.High,true,true),
+        A("AIR","AIR-DRYER","DRY-001","درایر هوای فشرده","AIR-ROOM","ایستگاه هوای فشرده",AssetCriticality.High,true,true),
+        A("AIR","AIR-RECEIVER","AR-001","مخزن هوای فشرده","AIR-ROOM","ایستگاه هوای فشرده",AssetCriticality.High,true,false),
+        A("AIR","LINE-FILTER","FLT-001","فیلتر اصلی خط هوای فشرده","AIR-ROOM","ایستگاه هوای فشرده",AssetCriticality.Medium,false,false),
+        A("BOI","STEAM-BOILER","BLR-001","دیگ بخار شماره ۱","BOILER-HOUSE","موتورخانه بخار",AssetCriticality.Critical,true,true),
+        A("BOI","BURNER","BNR-001","مشعل دیگ بخار شماره ۱","BOILER-HOUSE","موتورخانه بخار",AssetCriticality.Critical,true,true),
+        A("BOI","FEEDWATER-PUMP","BFP-001","پمپ تغذیه دیگ بخار","BOILER-HOUSE","موتورخانه بخار",AssetCriticality.Critical,true,true),
+        A("BOI","WATER-SOFTENER","WSF-001","سختی‌گیر آب تغذیه","BOILER-HOUSE","موتورخانه بخار",AssetCriticality.High,true,false),
+        A("BOI","CONDENSATE-TANK","CNT-001","مخزن جمع‌آوری کندانس","BOILER-HOUSE","موتورخانه بخار",AssetCriticality.Medium,false,false),
+        A("BOI","STEAM-TRAP","ST-001","مجموعه تله‌های بخار خط اصلی","BOILER-HOUSE","موتورخانه بخار",AssetCriticality.High,false,false),
+        A("HVAC","CHILLER","CH-001","چیلر اصلی کارخانه","HVAC-MECH","موتورخانه سرمایش",AssetCriticality.Critical,true,true),
+        A("HVAC","COOLING-TOWER","CTWR-001","برج خنک‌کننده شماره ۱","HVAC-ROOF","بام و برج خنک‌کننده",AssetCriticality.High,true,true),
+        A("HVAC","AHU","AHU-001","هواساز سالن تولید","HVAC-AHU","تهویه سالن‌ها",AssetCriticality.High,true,true),
+        A("HVAC","AHU","AHU-002","هواساز ساختمان اداری","HVAC-AHU","تهویه سالن‌ها",AssetCriticality.Medium,false,false),
+        A("HVAC","FAN-COIL","FCU-001","فن‌کویل اتاق کنترل","HVAC-AHU","تهویه سالن‌ها",AssetCriticality.High,false,false),
+        A("HVAC","HVAC-PUMP","P-HVAC-001","پمپ مدار تهویه","HVAC-MECH","موتورخانه سرمایش",AssetCriticality.High,true,true),
+        A("HVAC","EXHAUST-FAN","EF-001","اگزاست فن موضعی","HVAC-AHU","تهویه سالن‌ها",AssetCriticality.High,true,true),
+        A("FLU","HEAT-EXCHANGER","HX-001","مبدل حرارتی مدار خدماتی","PROCESS-UTIL","سیستم‌های سیالات و انتقال حرارت",AssetCriticality.High,false,true),
+        A("FLU","PRESSURE-VESSEL","PV-001","مخزن تحت فشار فرایندی","PROCESS-UTIL","سیستم‌های سیالات و انتقال حرارت",AssetCriticality.Critical,true,true),
+        A("FLU","SAFETY-VALVE","PSV-001","شیر اطمینان مخزن تحت فشار","PROCESS-UTIL","سیستم‌های سیالات و انتقال حرارت",AssetCriticality.Critical,false,false),
+        A("FLU","PROCESS-PIPING","LINE-001","هدر اصلی آب و بخار خدماتی","PROCESS-UTIL","سیستم‌های سیالات و انتقال حرارت",AssetCriticality.High,false,true),
+        A("FLU","CONTROL-VALVE","CV-001","شیر کنترلی آب سرد","PROCESS-UTIL","سیستم‌های سیالات و انتقال حرارت",AssetCriticality.High,false,true),
+        A("WTR","REVERSE-OSMOSIS","RO-001","پکیج اسمز معکوس آب خدماتی","WTR-ROOM","تصفیه و انتقال آب",AssetCriticality.High,true,true),
+        A("WTR","WATER-TANK","WT-001","مخزن ذخیره آب خام","WTR-ROOM","تصفیه و انتقال آب",AssetCriticality.High,true,false),
+        A("WTR","CHEMICAL-DOSING","CD-001","اسکید تزریق مواد شیمیایی","WTR-ROOM","تصفیه و انتقال آب",AssetCriticality.High,true,true),
+        A("WTR","WASTEWATER-PACKAGE","WWTP-001","پکیج تصفیه پساب","WTR-ROOM","تصفیه و انتقال آب",AssetCriticality.High,true,true),
+        A("INS","PLC-PANEL","PLC-001","تابلو کنترل PLC موتورخانه","CONTROL-ROOM","کنترل و ابزار دقیق",AssetCriticality.Critical,true,true),
+        A("INS","PRESSURE-TRANSMITTER","PT-001","ترانسمیتر فشار هدر هوای فشرده","CONTROL-ROOM","کنترل و ابزار دقیق",AssetCriticality.High,false,false),
+        A("INS","FLOW-METER","FM-001","فلومتر خط آب اصلی","CONTROL-ROOM","کنترل و ابزار دقیق",AssetCriticality.High,false,false),
+        A("INS","INSTRUMENT-LOOP","LOOP-001","لوپ کنترل فشار دیگ","CONTROL-ROOM","کنترل و ابزار دقیق",AssetCriticality.Critical,true,true),
+        A("INS","GAS-DETECTOR","GD-001","دتکتور گاز موتورخانه","CONTROL-ROOM","کنترل و ابزار دقیق",AssetCriticality.Critical,true,false),
+        A("FIR","FIRE-PUMP","FP-001","پمپ اصلی آتش‌نشانی","FIRE-PUMP-ROOM","اتاق پمپ آتش‌نشانی",AssetCriticality.Critical,true,true),
+        A("FIR","FIRE-PUMP","JP-001","جوکی‌پمپ شبکه آتش‌نشانی","FIRE-PUMP-ROOM","اتاق پمپ آتش‌نشانی",AssetCriticality.Critical,true,false),
+        A("FIR","FIRE-ALARM-PANEL","FAP-001","مرکز کنترل اعلام حریق","FIRE-CONTROL","سامانه اعلام حریق",AssetCriticality.Critical,true,true),
+        A("FIR","SPRINKLER-SYSTEM","SPK-001","شبکه اسپرینکلر و رایزرها","FIRE-CONTROL","سامانه اعلام حریق",AssetCriticality.Critical,false,true),
+        A("FIR","FIRE-EXTINGUISHER","EXT-001","ایستگاه خاموش‌کننده‌های دستی","FIRE-CONTROL","سامانه اعلام حریق",AssetCriticality.High,false,false),
+        A("LFT","OVERHEAD-CRANE","CR-001","جرثقیل سقفی سالن تعمیرگاه","LIFTING-AREA","تجهیزات بالابری و جابه‌جایی",AssetCriticality.High,true,true),
+        A("LFT","HOIST","HOIST-001","بالابر زنجیری تعمیرگاه","LIFTING-AREA","تجهیزات بالابری و جابه‌جایی",AssetCriticality.Medium,true,false),
+        A("LFT","INDUSTRIAL-ELEVATOR","ELV-001","آسانسور صنعتی حمل بار","LIFTING-AREA","تجهیزات بالابری و جابه‌جایی",AssetCriticality.High,true,true),
+        A("CIV","INDUSTRIAL-DOOR","DOOR-001","درب سکشنال سالن تولید","CIVIL-INFRA","ابنیه و زیرساخت",AssetCriticality.Medium,false,false),
+        A("CIV","INDUSTRIAL-LIGHTING","LUX-001","سامانه روشنایی صنعتی سالن","CIVIL-INFRA","ابنیه و زیرساخت",AssetCriticality.High,false,false),
+        A("CIV","ROOF-DRAINAGE","DRAIN-001","سامانه آبرو و زهکشی بام","CIVIL-INFRA","ابنیه و زیرساخت",AssetCriticality.Medium,false,false),
+        A("CIV","EARTHING-GRID","EARTH-001","شبکه اتصال زمین کارخانه","CIVIL-INFRA","ابنیه و زیرساخت",AssetCriticality.Critical,false,true)
+    ];
+
+    private static readonly FormDefinition[] FormDefinitions =
+    [
+        new("FM-OPS-DAILY", "فرم بازدید روزانه/هر شیفت اپراتور", "operation", "بازدیدهای مجاز اپراتوری؛ بدون بازکردن حفاظ یا کار تعمیراتی پرخطر.", [
+            FF("result","نتیجه بازدید","enum",true,"مطلوب","نیازمند اقدام","نامنطبق"),
+            FF("leakage","وضعیت نشتی","enum",true,"بدون نشتی","نشتی مشاهده شد","قابل ارزیابی نیست"),
+            FF("noiseVibration","صدا/لرزش غیرعادی","enum",true,"خیر","بله","قابل ارزیابی نیست"),
+            FF("temperature","دمای اندازه‌گیری‌شده (°C)","decimal",false),
+            FF("pressure","فشار اندازه‌گیری‌شده همراه واحد","text",false),
+            FF("alarmStatus","وضعیت آلارم","enum",true,"بدون آلارم","آلارم فعال"),
+            FF("actionRequired","نیاز به اقدام اصلاحی","boolean",true),
+            FF("remarks","شرح مشاهده و ارجاع","text",false)
+        ]),
+        new("FM-PM-MONTHLY", "چک‌لیست نگهداری ماهانه", "maintenance", "چک‌لیست عمومی؛ مراحل تجهیزمحور باید با OEM تطبیق داده شود.", [
+            FF("condition","وضعیت عمومی تجهیز","enum",true,"مطلوب","نیازمند اقدام","نامنطبق"),
+            FF("cleanliness","نظافت و آلودگی","enum",true,"مطلوب","نیازمند نظافت"),
+            FF("leakage","نشتی/خوردگی/شل‌شدگی","enum",true,"مشاهده نشد","مشاهده شد"),
+            FF("measurements","مقادیر و واحدهای اندازه‌گیری","text",false),
+            FF("lubrication","وضعیت روانکاری در صورت کاربرد","text",false),
+            FF("parts","قطعات و مواد مصرفی","text",false),
+            FF("inspector","نام اجراکننده و تأیید","text",true)
+        ]),
+        new("FM-PM-QUARTERLY", "فرم بازرسی فصلی و تحلیل روند", "inspection", "ثبت روند عملکرد و تغییرات نسبت به خط مبنا.", [
+            FF("baseline","خط مبنا/مقدار مرجع و منبع","text",true),
+            FF("readings","قرائت فعلی همراه واحد","text",true),
+            FF("trend","نتیجه تحلیل روند","enum",true,"پایدار","رو به وخامت","نیازمند بررسی"),
+            FF("method","روش اندازه‌گیری و ابزار","text",false),
+            FF("findings","یافته‌ها و توصیه","text",true),
+            FF("reviewer","بازبین فنی","text",true)
+        ]),
+        new("FM-PM-6M", "چک‌لیست سرویس شش‌ماهه", "maintenance", "سرویس عمیق‌تر و آزمون منتخب؛ فقط طبق مدل و دستورالعمل معتبر تجهیز.", [
+            FF("scope","دامنه سرویس مصوب","text",true),
+            FF("isolation","وضعیت ایزولاسیون/مجوز کار","enum",true,"تأیید شد","نیازمند تکمیل","کار متوقف شد"),
+            FF("parts","قطعات و مواد مصرف‌شده","text",false),
+            FF("testResults","نتایج آزمون و مقادیر واقعی","text",true),
+            FF("deviations","انحراف از دستورالعمل و علت","text",false),
+            FF("approval","تأیید مسئول فنی","text",true)
+        ]),
+        new("FM-PM-ANNUAL", "گزارش بازرسی و سرویس سالانه", "inspection", "بازرسی داخلی سالانه؛ بازرسی قانونی جداگانه ثبت شود.", [
+            FF("scope","دامنه بازرسی و مرجع","text",true),
+            FF("result","نتیجه","enum",true,"مطلوب","مشروط","نامنطبق"),
+            FF("measurements","اندازه‌گیری‌ها و واحدها","text",false),
+            FF("certificates","شماره گواهی‌ها و گزارش‌ها","text",false),
+            FF("nextDueDate","موعد بعدی بر اساس مرجع تأییدشده","date",false),
+            FF("recommendations","اقدام پیشنهادی و اولویت","text",true),
+            FF("approval","تأیید مسئول فنی","text",true)
+        ]),
+        new("FM-INSP-PRESSURE", "گزارش بازرسی تجهیزات تحت فشار", "statutory-inspection", "برای ثبت گزارش مرجع صلاحیت‌دار؛ جایگزین گواهی رسمی یا تعیین دوره قانونی نیست.", [
+            FF("designCode","کد طراحی و مشخصات پلاک","text",true),
+            FF("inspectionBody","نام شرکت/بازرس ذی‌صلاح","text",true),
+            FF("credential","شماره صلاحیت/مجوز بازرس","text",true),
+            FF("method","روش بازرسی و NDT","text",true),
+            FF("thickness","نتایج ضخامت‌سنجی/آزمون","text",false),
+            FF("reliefCertificate","گواهی شیر اطمینان","text",false),
+            FF("reportNumber","شماره گزارش رسمی","text",true),
+            FF("legalNextDue","موعد بعدی طبق گزارش/مرجع جاری","date",true),
+            FF("acceptance","نتیجه پذیرش","enum",true,"مجاز طبق گزارش","مشروط","ممنوع/خارج از سرویس")
+        ]),
+        new("FM-INSP-BOILER", "گزارش بازرسی دیگ و موتورخانه", "statutory-inspection", "نوع دیگ، مرجع و ویرایش آیین‌نامه در هر سایت جداگانه ثبت شود.", [
+            FF("boilerType","نوع دیگ","enum",true,"آب گرم","آب داغ","بخار"),
+            FF("standard","شماره و ویرایش استاندارد/آیین‌نامه","text",true),
+            FF("authority","بازرس/مرجع ذی‌صلاح","text",true),
+            FF("combustion","نتایج آزمون احتراق","text",false),
+            FF("safetyDevices","نتیجه آزمون تجهیزات ایمنی","text",true),
+            FF("waterTreatment","وضعیت تصفیه و کیفیت آب","text",true),
+            FF("report","شماره گزارش و گواهی","text",true),
+            FF("nextInspectionDate","موعد بعدی تعیین‌شده توسط مرجع","date",true)
+        ]),
+        new("FM-ELECTRICAL-TEST", "فرم آزمون و بازرسی تجهیزات برقی", "inspection", "آزمون فقط با ایزولاسیون، مجوز و صلاحیت لازم؛ حدود از استاندارد و سازنده اخذ شود.", [
+            FF("voltage","سطح ولتاژ و پلاک","text",true),
+            FF("testType","نوع آزمون","text",true),
+            FF("instrument","شناسه ابزار و اعتبار کالیبراسیون","text",true),
+            FF("values","مقادیر واقعی و واحدها","text",true),
+            FF("limit","حد پذیرش و مرجع","text",true),
+            FF("result","نتیجه","enum",true,"مطلوب","مشروط","نامنطبق"),
+            FF("authorizedPerson","فرد صلاحیت‌دار","text",true)
+        ]),
+        new("FM-CALIBRATION", "فرم کالیبراسیون و ردیابی ابزار", "calibration", "ثبت مرجع کالیبراسیون، گواهی، عدم قطعیت و ردیابی.", [
+            FF("instrumentId","شناسه/شماره سریال ابزار","text",true),
+            FF("range","محدوده و واحد","text",true),
+            FF("reference","استاندارد/مرجع کالیبراسیون","text",true),
+            FF("certificate","شماره گواهی","text",true),
+            FF("asFound","نتیجه قبل از تنظیم","text",true),
+            FF("asLeft","نتیجه پس از تنظیم","text",true),
+            FF("uncertainty","عدم قطعیت/دقت","text",false),
+            FF("nextDue","موعد بعدی مصوب","date",true)
+        ]),
+        new("FM-LOTO", "فرم مجوز کار و قفل‌گذاری/برچسب‌گذاری", "safety", "فرم کمکی کنترل انرژی؛ مطابق روش اجرایی مصوب HSE سایت تکمیل شود.", [
+            FF("scope","شرح کار و محدوده","text",true),
+            FF("energySources","منابع انرژی شناسایی‌شده","text",true),
+            FF("isolationPoints","نقاط ایزولاسیون","text",true),
+            FF("locks","شماره قفل‌ها و برچسب‌ها","text",true),
+            FF("zeroEnergy","تأیید بی‌انرژی بودن","enum",true,"تأیید شد","تأیید نشد — توقف کار"),
+            FF("permit","شماره مجوز کار","text",true),
+            FF("issuer","صادرکننده مجوز","text",true),
+            FF("receiver","تحویل‌گیرنده/سرپرست کار","text",true)
+        ]),
+        new("FM-OVERHAUL", "پرونده فنی اورهال و بازگشت به سرویس", "overhaul", "ثبت دامنه، قطعات، اندازه‌گیری، کنترل کیفیت و تحویل نهایی.", [
+            FF("scope","دامنه و دلیل اورهال","text",true),
+            FF("asFound","وضعیت تجهیز قبل از بازکردن","text",true),
+            FF("measurements","اندازه‌گیری‌ها و نتایج NDT","text",true),
+            FF("parts","قطعات تعمیر/تعویض‌شده و شماره فنی","text",true),
+            FF("assembly","کنترل مونتاژ، لقی، هم‌محوری و گشتاورها","text",true),
+            FF("testRun","نتیجه آزمون عملکردی/راه‌اندازی","text",true),
+            FF("asLeft","وضعیت نهایی و محدودیت‌های بهره‌برداری","text",true),
+            FF("quality","تأیید کنترل کیفیت","text",true),
+            FF("handover","تحویل بهره‌برداری و امضاها","text",true)
+        ]),
+        new("FM-FAILURE", "گزارش خرابی، توقف و تحلیل علت ریشه‌ای", "reliability", "ساختار ثبت خرابی با الگوبرداری از داده قابلیت اطمینان ISO 14224؛ در صنایع دیگر تطبیق لازم است.", [
+            FF("failureMode","حالت خرابی","text",true),
+            FF("cause","علت/مکانیزم خرابی","text",false),
+            FF("effect","پیامد ایمنی/تولید/کیفیت/محیط‌زیست","text",true),
+            FF("downtimeMinutes","مدت توقف (دقیقه)","integer",true),
+            FF("repair","اقدام اصلاحی و قطعات مصرفی","text",true),
+            FF("rootCause","نتیجه تحلیل علت ریشه‌ای","text",false),
+            FF("lessons","اقدام پیشگیرانه و درس‌آموخته","text",false)
+        ])
+    ];
+
+    private static FieldDefinition F(string code, string label, string dataType, params string[] options) =>
+        new(code, label, dataType, options);
+
+    private static FormFieldDefinition FF(
+        string code, string label, string dataType, bool required, params string[] options) =>
+        new(code, label, dataType, required, options);
+
+    private static AssetDefinition A(
+        string familyCode, string typeCode, string code, string name,
+        string areaCode, string areaName, AssetCriticality criticality,
+        bool dailyRound, bool overhaulReview) =>
+        new(familyCode, typeCode, code, name,
+            "دارایی نمونه از کارخانه مرجع؛ اطلاعات سازنده و پلاک باید از تجهیز واقعی تکمیل شوند.",
+            areaCode, areaName, criticality, dailyRound, overhaulReview);
+
+    private sealed record FamilyDefinition(string Code, string Name, string Description);
+    private sealed record LocationDefinition(string Code, string Name);
+    private sealed record FieldDefinition(string Code, string Label, string DataType, string[] Options);
+    private sealed record TypeDefinition(string FamilyCode, string Code, string Name, string Description, FieldDefinition[] Fields);
+    private sealed record AssetDefinition(
+        string FamilyCode, string TypeCode, string Code, string Name, string Description,
+        string AreaCode, string AreaName, AssetCriticality Criticality, bool DailyRound, bool OverhaulReview);
+    private sealed record FormFieldDefinition(string Code, string Label, string DataType, bool Required, string[] Options);
+    private sealed record FormDefinition(string Code, string Title, string Category, string Description, FormFieldDefinition[] Fields);
+    private sealed record ReferenceCadence(
+        string Code, string Title, MaintenanceFrequency Frequency, int IntervalValue,
+        int LeadTimeDays, string FormCode, int DaysOffset, int MonthsOffset, int YearsOffset, bool IsOverhaulReview)
+    {
+        public DateOnly GetFirstDueDate(DateOnly today) =>
+            today.AddDays(DaysOffset).AddMonths(MonthsOffset).AddYears(YearsOffset);
+    }
+}
+
+public sealed record ReferencePlantInstallRequest(
+    Guid SiteId,
+    string[]? FamilyCodes,
+    bool IncludeMaintenancePlans = true,
+    bool IncludeForms = true);
+
+public sealed record ReferencePlantInstallResponse(
+    Guid SiteId,
+    int FamiliesSelected,
+    int FamiliesCreated,
+    int TypesCreated,
+    int LocationsCreated,
+    int AssetsCreated,
+    int PlansCreated,
+    int FormsCreated,
+    int SkippedExisting,
+    bool MaintenancePlansIncluded,
+    bool FormsIncluded,
+    string ActivationNote);

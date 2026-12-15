@@ -175,6 +175,34 @@ class PreventiveMaintenanceApiClient {
   Future<Map<String, dynamic>> createAsset(Map<String, dynamic> body) async =>
       _asMap(await _request('POST', '/api/v1/assets', body: body));
 
+  Future<Map<String, dynamic>> installReferencePlant({
+    required String siteId,
+    required List<String> familyCodes,
+    bool includeMaintenancePlans = true,
+    bool includeForms = true,
+  }) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/reference-plant/install',
+        body: {
+          'siteId': siteId,
+          'familyCodes': familyCodes,
+          'includeMaintenancePlans': includeMaintenancePlans,
+          'includeForms': includeForms,
+        },
+      ));
+
+  Future<Map<String, dynamic>> retireAsset(
+    String assetId, {
+    required int expectedVersion,
+    required String reason,
+  }) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/retire',
+        body: {'expectedVersion': expectedVersion, 'reason': reason},
+      ));
+
   Future<Map<String, dynamic>> createWorkOrder(
     Map<String, dynamic> body,
   ) async =>

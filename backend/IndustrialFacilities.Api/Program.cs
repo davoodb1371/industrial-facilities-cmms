@@ -5,6 +5,7 @@ using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Features.Development;
 using IndustrialFacilities.Api.Features.Forms;
 using IndustrialFacilities.Api.Features.PreventiveMaintenance;
+using IndustrialFacilities.Api.Features.ReferencePlant;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -199,6 +200,7 @@ app.MapAssetRegistryEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapFormManagementEndpoints();
 app.MapPreventiveMaintenanceEndpoints();
+app.MapReferencePlantEndpoints();
 app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))

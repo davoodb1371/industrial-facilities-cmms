@@ -1072,6 +1072,76 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     }
   }
 
+  Future<void> _retireAsset(
+    Map<String, dynamic> asset,
+    BuildContext dialogContext,
+  ) async {
+    final api = _api;
+    if (api == null) return;
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('بازنشسته‌سازی تجهیز'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'تجهیز از چرخه عملیاتی و برنامه‌های PM خارج می‌شود؛ تاریخچه و دستورکارهای قبلی حفظ خواهند شد.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonController,
+                  autofocus: true,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'علت بازنشسته‌سازی *',
+                    hintText: 'مثلاً خارج‌شدن دائمی از سرویس یا عدم وجود تجهیز در سایت',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = reasonController.text.trim();
+                if (value.isNotEmpty) Navigator.pop(context, value);
+              },
+              child: const Text('ثبت بازنشسته‌سازی'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      await api.retireAsset(
+        asset['id'].toString(),
+        expectedVersion: (asset['version'] as num?)?.toInt() ?? 1,
+        reason: reason.trim(),
+      );
+      if (dialogContext.mounted) Navigator.pop(dialogContext);
+      await _load();
+      _message('تجهیز بازنشسته شد؛ سوابق حفظ و برنامه‌های PM آن غیرفعال شدند.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   void _showAssetDetails(Map<String, dynamic> asset) {
     final specifications = asset['specifications'] as Map? ?? const {};
     final specItems = specifications.entries.toList();
@@ -1125,6 +1195,12 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
             ),
           ),
           actions: [
+            if (asset['status'] != 'retired')
+              TextButton.icon(
+                onPressed: () => _retireAsset(asset, dialogContext),
+                icon: const Icon(Icons.archive_outlined),
+                label: const Text('بازنشسته‌سازی'),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('بستن'),
