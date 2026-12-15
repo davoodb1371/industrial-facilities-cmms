@@ -191,7 +191,7 @@ class _AppHomePageState extends State<AppHomePage> {
                             crossAxisCount: isWide ? 4 : (isTablet ? 2 : 2),
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
-                            childAspectRatio: isWide ? 1.42 : (isTablet ? 1.7 : 1.2),
+                            childAspectRatio: isWide ? 1.42 : (isTablet ? 1.45 : .96),
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             children: [
@@ -260,7 +260,7 @@ class _AppHomePageState extends State<AppHomePage> {
                             crossAxisCount: isWide ? 3 : (isTablet ? 2 : 2),
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
-                            childAspectRatio: isWide ? 2.1 : (isTablet ? 1.9 : 1.17),
+                            childAspectRatio: isWide ? 2.1 : (isTablet ? 1.75 : 1.08),
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             children: [

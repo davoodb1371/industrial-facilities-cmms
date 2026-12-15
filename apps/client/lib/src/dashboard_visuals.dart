@@ -336,7 +336,7 @@ class _DonutPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round;
-      canvas.drawArc(rect, start, math.max(0.0, sweep - .025), false, paint);
+      canvas.drawArc(rect, start, math.max(0.0, sweep - .025).toDouble(), false, paint);
       start += sweep;
     }
   }
