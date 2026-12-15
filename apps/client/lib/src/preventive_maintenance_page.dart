@@ -113,6 +113,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   }
 
   Future<void> _loadData(PreventiveMaintenanceApiClient client) async {
+    DemoApiSession.beginReadCycle();
     final plans = await client.listPlans();
     final duePlans = await client.listDuePlans();
     final assets = await client.listAssets();
@@ -387,6 +388,16 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
           if (_loading) const LinearProgressIndicator(),
+          if (DemoApiSession.offlineReadOnlyMode)
+            const Card(
+              color: Color(0xFFFFF3CD),
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.cloud_off_outlined),
+                title: Text('حالت آفلاین — برنامه‌ها از آخرین داده‌های ذخیره‌شده‌اند.'),
+                subtitle: Text('ایجاد برنامه و تولید دستورکار نیاز به اتصال دارد.'),
+              ),
+            ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

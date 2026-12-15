@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
 
@@ -16,6 +19,9 @@ class DemoApiSession {
 
   static String baseUrl = 'http://127.0.0.1:5080';
   static String bearerToken = '';
+  static bool offlineReadOnlyMode = false;
+
+  static void beginReadCycle() => offlineReadOnlyMode = false;
 
   static void configure({
     required String url,
@@ -203,11 +209,43 @@ class PreventiveMaintenanceApiClient {
   }
 
   Future<List<Map<String, dynamic>>> _getList(String path) async {
-    final value = await _request('GET', path);
-    if (value is! List) {
-      throw const FormatException('پاسخ سرور در قالب فهرست نیست.');
+    final accountFingerprint =
+        sha256.convert(utf8.encode(bearerToken)).toString().substring(0, 24);
+    final resourceFingerprint =
+        sha256.convert(utf8.encode(baseUrl + '|' + path)).toString();
+    final cacheKey = 'ifcmms.list.' + accountFingerprint + '.' + resourceFingerprint;
+    try {
+      final value = await _request('GET', path);
+      if (value is! List) {
+        throw const FormatException('پاسخ سرور در قالب فهرست نیست.');
+      }
+      final items = value
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      try {
+        await SharedPreferencesAsync().setString(cacheKey, jsonEncode(items));
+      } catch (_) {
+        // A cache write failure must not make a successful online read fail.
+      }
+      return items;
+    } catch (error) {
+      if (error is ApiException) rethrow;
+      try {
+        final cachedJson = await SharedPreferencesAsync().getString(cacheKey);
+        if (cachedJson != null) {
+          final cached = jsonDecode(cachedJson);
+          if (cached is List) {
+            DemoApiSession.offlineReadOnlyMode = true;
+            return cached
+                .map((item) => Map<String, dynamic>.from(item as Map))
+                .toList();
+          }
+        }
+      } catch (_) {
+        // Preserve the original network/decoding error when no valid cache exists.
+      }
+      rethrow;
     }
-    return value.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
   Map<String, dynamic> _asMap(Object? value) {

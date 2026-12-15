@@ -59,6 +59,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   }
 
   Future<void> _load() async {
+    DemoApiSession.beginReadCycle();
     final api = _api;
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
@@ -440,6 +441,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
             children: [
               if (_api == null) _connectionPanel(),
               if (_loading) const LinearProgressIndicator(),
+              if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
               if (_api != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -545,6 +547,16 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       ),
     );
   }
+
+  Widget _offlineCacheBanner() => const Card(
+        color: Color(0xFFFFF3CD),
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),
+          title: Text('حالت آفلاین — داده‌های آخرین همگام‌سازی نمایش داده می‌شوند.'),
+          subtitle: Text('مشاهده مجاز است؛ ثبت و تغییر اطلاعات تا اتصال مجدد انجام نمی‌شود.'),
+        ),
+      );
 
   Widget _connectionPanel() => Card(
         margin: const EdgeInsets.all(16),

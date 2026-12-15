@@ -56,6 +56,7 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _load() async {
+    DemoApiSession.beginReadCycle();
     final api = _api;
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
@@ -151,6 +152,16 @@ class _ReportsPageState extends State<ReportsPage> {
                           'شاخص‌ها از اطلاعات واقعی دیتابیس محاسبه می‌شوند.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
+                        if (DemoApiSession.offlineReadOnlyMode)
+                          const Card(
+                            color: Color(0xFFFFF3CD),
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.cloud_off_outlined),
+                              title: Text('حالت آفلاین — شاخص‌ها از آخرین داده‌های ذخیره‌شده‌اند.'),
+                              subtitle: Text('برای به‌روزرسانی و ثبت عملیات به سرویس متصل شوید.'),
+                            ),
+                          ),
                         const SizedBox(height: 12),
                         _metric('کل تجهیزات', _assets.length,
                             Icons.precision_manufacturing_outlined),
