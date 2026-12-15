@@ -119,7 +119,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         const InputDecoration(labelText: 'شرح درخواست'),
                   ),
                   DropdownButtonFormField<String>(
-                    value: siteId,
+                    initialValue: siteId,
                     decoration: const InputDecoration(labelText: 'سایت'),
                     items: _sites
                         .map((item) => DropdownMenuItem<String>(
@@ -135,7 +135,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     },
                   ),
                   DropdownButtonFormField<String?>(
-                    value: assetId,
+                    initialValue: assetId,
                     decoration:
                         const InputDecoration(labelText: 'تجهیز (اختیاری)'),
                     items: [
@@ -158,7 +158,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         setDialogState(() => assetId = value),
                   ),
                   DropdownButtonFormField<String>(
-                    value: type,
+                    initialValue: type,
                     decoration: const InputDecoration(labelText: 'نوع کار'),
                     items: const [
                       DropdownMenuItem(
@@ -175,7 +175,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     },
                   ),
                   DropdownButtonFormField<String>(
-                    value: priority,
+                    initialValue: priority,
                     decoration: const InputDecoration(labelText: 'اولویت'),
                     items: const [
                       DropdownMenuItem(value: 'low', child: Text('کم')),

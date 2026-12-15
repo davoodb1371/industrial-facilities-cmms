@@ -125,7 +125,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     decoration: const InputDecoration(labelText: 'نام تجهیز'),
                   ),
                   DropdownButtonFormField<String>(
-                    value: siteId,
+                    initialValue: siteId,
                     decoration: const InputDecoration(labelText: 'سایت'),
                     items: _sites
                         .map((item) => DropdownMenuItem<String>(
@@ -138,7 +138,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     },
                   ),
                   DropdownButtonFormField<String>(
-                    value: typeId,
+                    initialValue: typeId,
                     decoration: const InputDecoration(labelText: 'نوع تجهیز'),
                     items: types
                         .map((item) => DropdownMenuItem<String>(
