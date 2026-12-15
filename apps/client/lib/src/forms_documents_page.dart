@@ -892,9 +892,8 @@ class _FormFieldDraft {
     String dataTypeValue = 'text',
     String optionsValue = '',
     bool requiredValue = true,
-  }) {
-    dataType = dataTypeValue;
-    required = requiredValue;
+  }) : dataType = dataTypeValue,
+       required = requiredValue {
     code.text = codeValue;
     label.text = labelValue;
     options.text = optionsValue;
