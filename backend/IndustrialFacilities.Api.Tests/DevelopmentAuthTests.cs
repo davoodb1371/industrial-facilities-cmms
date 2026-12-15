@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using IndustrialFacilities.Api.Features.Development;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace IndustrialFacilities.Api.Tests;
@@ -43,4 +46,35 @@ public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
         string TokenType,
         DateTimeOffset ExpiresAtUtc,
         string Username);
+    [Fact]
+    public async Task Demo_seeder_creates_a_queryable_pump_asset_and_preventive_plan()
+    {
+        await factory.ResetDatabaseAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var seeder = scope.ServiceProvider.GetRequiredService<DevelopmentDemoSeeder>();
+            await seeder.SeedAsync();
+        }
+
+        var demoTenantId = Guid.Parse("7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001");
+        using var client = factory.CreateAuthenticatedClient(
+            demoTenantId,
+            ApiFactory.TestUser);
+
+        using var assetsResponse = await client.GetAsync(
+            "/api/v1/preventive-maintenance/assets");
+        Assert.Equal(HttpStatusCode.OK, assetsResponse.StatusCode);
+        var assets = await assetsResponse.Content.ReadFromJsonAsync<List<JsonElement>>();
+        Assert.NotNull(assets);
+        Assert.Contains(assets, asset => asset.GetProperty("code").GetString() == "P-101");
+
+        using var plansResponse = await client.GetAsync(
+            "/api/v1/preventive-maintenance/plans");
+        Assert.Equal(HttpStatusCode.OK, plansResponse.StatusCode);
+        var plans = await plansResponse.Content.ReadFromJsonAsync<List<JsonElement>>();
+        Assert.NotNull(plans);
+        Assert.Contains(plans, plan => plan.GetProperty("code").GetString() == "PM-P101-30D");
+    }
+
 }

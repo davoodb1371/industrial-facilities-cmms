@@ -74,10 +74,6 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
-      - name: Normalize Dart formatting and report exact diff
-        run: |
-          dart format lib test
-          git diff -- lib/src/api_client.dart lib/src/preventive_maintenance_page.dart
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze

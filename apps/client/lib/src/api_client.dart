@@ -154,7 +154,6 @@ class PreventiveMaintenanceApiClient {
   }
 }
 
-
 Future<String> requestDevelopmentToken({
   required String baseUrl,
   required String username,
@@ -170,8 +169,7 @@ Future<String> requestDevelopmentToken({
     );
   }
 
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final request = await client
         .postUrl(uri)
@@ -183,9 +181,7 @@ Future<String> requestDevelopmentToken({
     );
     request.write(jsonEncode({'username': username, 'password': password}));
 
-    final response = await request.close().timeout(
-      const Duration(seconds: 30),
-    );
+    final response = await request.close().timeout(const Duration(seconds: 30));
     final responseText = await utf8.decoder
         .bind(response)
         .join()
@@ -201,13 +197,13 @@ Future<String> requestDevelopmentToken({
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      var message = 'ورود دمو ناموفق بود (' +
-          response.statusCode.toString() +
-          ').';
+      var message =
+          'ورود دمو ناموفق بود (' + response.statusCode.toString() + ').';
       if (response.statusCode == 401) {
         message = 'نام کاربری یا رمز عبور مدیر نمونه صحیح نیست.';
       } else if (response.statusCode == 404) {
-        message = 'ورود دمو روی این سرور فعال نیست؛ از اتصال با توکن دستی استفاده کنید.';
+        message =
+            'ورود دمو روی این سرور فعال نیست؛ از اتصال با توکن دستی استفاده کنید.';
       } else if (decoded is Map) {
         message = (decoded['detail'] ?? decoded['title'] ?? message).toString();
       }

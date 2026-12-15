@@ -22,7 +22,9 @@ void main() {
 
     expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
     expect(find.text('آدرس سرویس API'), findsOneWidget);
-    expect(find.text('توکن دسترسی (Bearer)'), findsOneWidget);
+    expect(find.text('نام کاربری مدیر نمونه'), findsOneWidget);
+    expect(find.text('رمز عبور مدیر نمونه'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت اطلاعات'), findsOneWidget);
   });
 }
 

@@ -11,8 +11,9 @@ class PreventiveMaintenancePage extends StatefulWidget {
 }
 
 class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
-  final _baseUrlController =
-      TextEditingController(text: 'http://127.0.0.1:5080');
+  final _baseUrlController = TextEditingController(
+    text: 'http://127.0.0.1:5080',
+  );
   final _tokenController = TextEditingController();
   final _usernameController = TextEditingController(text: 'demo-admin');
   final _passwordController = TextEditingController(text: 'Demo-Only-2026!');
