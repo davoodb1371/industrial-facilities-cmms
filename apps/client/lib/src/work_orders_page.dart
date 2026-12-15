@@ -23,10 +23,18 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   @override
   void initState() {
     super.initState();
-    if (DemoApiSession.bearerToken.isNotEmpty) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
+  }
+
+  Future<void> _restoreSession() async {
+    await DemoApiSession.restoreSession();
+    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+    setState(() {
       _api = DemoApiSession.client;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-    }
+      _baseUrlController.text = DemoApiSession.baseUrl;
+      _tokenController.text = DemoApiSession.bearerToken;
+    });
+    await _load();
   }
 
   @override
@@ -46,7 +54,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               password: 'Demo-Only-2026!',
             )
           : _tokenController.text.trim();
-      DemoApiSession.configure(url: _baseUrlController.text, token: token);
+      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
       _api = DemoApiSession.client;
       _tokenController.text = token;
       await _load();

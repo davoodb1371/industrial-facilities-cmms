@@ -25,6 +25,20 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   bool _loading = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
+  }
+
+  Future<void> _restoreSession() async {
+    await DemoApiSession.restoreSession();
+    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+    _baseUrlController.text = DemoApiSession.baseUrl;
+    _tokenController.text = DemoApiSession.bearerToken;
+    await _initializeConnection(DemoApiSession.bearerToken);
+  }
+
+  @override
   void dispose() {
     _baseUrlController.dispose();
     _tokenController.dispose();
@@ -79,7 +93,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   }
 
   Future<void> _initializeConnection(String token) async {
-    DemoApiSession.configure(
+    await DemoApiSession.configure(
       url: _baseUrlController.text.trim(),
       token: token,
     );
