@@ -69,7 +69,9 @@ public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, assetsResponse.StatusCode);
         var assets = await assetsResponse.Content.ReadFromJsonAsync<List<JsonElement>>();
         Assert.NotNull(assets);
-        Assert.Contains(assets, asset => asset.GetProperty("code").GetString() == "P-101");
+        Assert.Contains(assets, asset =>
+            asset.GetProperty("code").GetString() == "P-101" &&
+            asset.GetProperty("name").GetString() == "پمپ آب خنک‌کننده P-101");
 
         using var plansResponse = await client.GetAsync(
             "/api/v1/preventive-maintenance/plans");
