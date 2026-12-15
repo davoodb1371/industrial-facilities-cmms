@@ -67,6 +67,18 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.Equal(HttpStatusCode.OK, formsResponse.StatusCode);
         using var formsDocument = JsonDocument.Parse(await formsResponse.Content.ReadAsStringAsync());
         Assert.True(formsDocument.RootElement.GetArrayLength() >= 10);
+        var pumpForm = formsDocument.RootElement.EnumerateArray()
+            .Single(form => form.GetProperty("code").GetString() == "FM-EQ-CENTRIFUGAL-PUMP");
+        var pumpFormId = pumpForm.GetProperty("id").GetGuid();
+        var pumpMonthlyPlan = plansDocument.RootElement.EnumerateArray()
+            .Single(plan => plan.GetProperty("code").GetString() == "RFPM-P-CHW-001-M");
+        Assert.Equal(pumpFormId, pumpMonthlyPlan.GetProperty("formTemplateId").GetGuid());
+        Assert.Contains(
+            formsDocument.RootElement.EnumerateArray(),
+            form => form.GetProperty("code").GetString() == "FM-INSP-LIFTING");
+        Assert.Contains(
+            formsDocument.RootElement.EnumerateArray(),
+            form => form.GetProperty("code").GetString() == "FM-INSP-FIRE");
 
         using var secondResponse = await _client.PostAsJsonAsync("/api/v1/reference-plant/install", request);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);

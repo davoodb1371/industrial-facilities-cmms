@@ -410,7 +410,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 _SetupCountChip(value: '۱۲', label: 'خانواده تجهیز'),
                 _SetupCountChip(value: '۵۶', label: 'نوع تجهیز'),
                 _SetupCountChip(value: '۶۰', label: 'دارایی نمونه'),
-                _SetupCountChip(value: '۱۲', label: 'فرم فارسی'),
+                _SetupCountChip(value: '۷۰', label: 'فرم آماده'),
               ],
             ),
             const SizedBox(height: 15),

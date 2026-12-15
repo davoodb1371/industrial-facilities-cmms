@@ -219,7 +219,7 @@ public static class ReferencePlantEndpoints
 
         if (request.IncludeForms)
         {
-            foreach (var definition in FormDefinitions)
+            foreach (var definition in GetFormDefinitions(typeDefinitions))
             {
                 var versions = existingForms
                     .Where(x => string.Equals(x.Code, definition.Code, StringComparison.OrdinalIgnoreCase))
@@ -375,15 +375,28 @@ public static class ReferencePlantEndpoints
 
     private static IEnumerable<ReferenceCadence> GetCadences(AssetDefinition asset)
     {
+        var equipmentFormCode = "FM-EQ-" + asset.TypeCode;
         if (asset.DailyRound)
             yield return new("D", "بازدید روزانه/هر شیفت", MaintenanceFrequency.Days, 1, 0, "FM-OPS-DAILY", 1, 0, 0, false);
-        yield return new("M", "بازرسی ماهانه", MaintenanceFrequency.Months, 1, 7, "FM-PM-MONTHLY", 0, 1, 0, false);
-        yield return new("Q", "بازرسی فصلی", MaintenanceFrequency.Months, 3, 14, "FM-PM-QUARTERLY", 0, 3, 0, false);
-        yield return new("H", "بازرسی شش‌ماهه", MaintenanceFrequency.Months, 6, 21, "FM-PM-6M", 0, 6, 0, false);
-        yield return new("Y", "بازرسی سالانه", MaintenanceFrequency.Years, 1, 30, "FM-PM-ANNUAL", 0, 0, 1, false);
+        yield return new("M", "بازرسی ماهانه تخصصی", MaintenanceFrequency.Months, 1, 7, equipmentFormCode, 0, 1, 0, false);
+        yield return new("Q", "بازرسی فصلی تخصصی", MaintenanceFrequency.Months, 3, 14, equipmentFormCode, 0, 3, 0, false);
+        yield return new("H", "بازرسی شش‌ماهه تخصصی", MaintenanceFrequency.Months, 6, 21, equipmentFormCode, 0, 6, 0, false);
+        yield return new("Y", "بازرسی سالانه", MaintenanceFrequency.Years, 1, 30, GetAnnualFormCode(asset), 0, 0, 1, false);
         if (asset.OverhaulReview)
             yield return new("OH", "بازنگری مهندسی اورهال", MaintenanceFrequency.Years, 5, 30, "FM-OVERHAUL", 0, 0, 5, true);
     }
+
+    private static string GetAnnualFormCode(AssetDefinition asset) => asset.FamilyCode switch
+    {
+        "BOI" => "FM-INSP-BOILER",
+        "FLU" => "FM-INSP-PRESSURE",
+        "AIR" when asset.TypeCode == "AIR-RECEIVER" => "FM-INSP-PRESSURE",
+        "ELEC" => "FM-ELECTRICAL-TEST",
+        "INS" => "FM-CALIBRATION",
+        "FIR" => "FM-INSP-FIRE",
+        "LFT" => "FM-INSP-LIFTING",
+        _ => "FM-PM-ANNUAL"
+    };
 
     private static string GetTaskScope(AssetDefinition asset, ReferenceCadence cadence)
     {
@@ -662,8 +675,148 @@ public static class ReferencePlantEndpoints
             FF("repair","اقدام اصلاحی و قطعات مصرفی","text",true),
             FF("rootCause","نتیجه تحلیل علت ریشه‌ای","text",false),
             FF("lessons","اقدام پیشگیرانه و درس‌آموخته","text",false)
+        ]),
+        new("FM-INSP-FIRE", "گزارش آزمون و بازرسی سامانه‌های حریق", "statutory-inspection", "ثبت آزمون و بازرسی توسط فرد/مرجع صلاحیت‌دار طبق روش مصوب سایت و ضوابط مرجع آتش‌نشانی؛ این فرم جایگزین تأییدیه رسمی نیست.", [
+            FF("systemType","نوع سامانه","enum",true,"اعلام حریق","پمپ و شبکه آب آتش‌نشانی","اسپرینکلر","خاموش‌کننده"),
+            FF("testProcedure","روش و نسخه دستورالعمل آزمون","text",true),
+            FF("alarmAndFaults","وضعیت آلارم‌ها و خطاها","text",true),
+            FF("pressureAndFlow","فشار/دبی اندازه‌گیری‌شده و واحد","text",false),
+            FF("functionalTest","نتیجه آزمون عملکردی و محدودیت‌ها","text",true),
+            FF("authorityReport","مرجع، شماره گزارش/گواهی و موعد تأییدشده","text",false),
+            FF("acceptance","نتیجه","enum",true,"مطلوب","مشروط","نامنطبق/خارج از سرویس"),
+            FF("authorizedInspector","بازرس/اجراکننده صلاحیت‌دار","text",true)
+        ]),
+        new("FM-INSP-LIFTING", "گزارش بازرسی و آزمون تجهیزات بالابری", "statutory-inspection", "بازرسی ترمز، قلاب، زنجیر/سیم‌بکسل، محدودکننده‌ها و سوابق آزمون؛ آزمون بار و صدور گواهی فقط توسط مرجع و فرد صلاحیت‌دار طبق ضوابط جاری.", [
+            FF("equipmentType","نوع تجهیز بالابری","text",true),
+            FF("ratedCapacity","ظرفیت نامی و واحد","text",true),
+            FF("hookRopeChain","نتیجه بازرسی قلاب/سیم‌بکسل/زنجیر","text",true),
+            FF("brakeAndLimitSwitches","نتیجه آزمون ترمز و محدودکننده‌ها","text",true),
+            FF("loadTest","نتیجه آزمون بار، مقدار و روش مصوب","text",false),
+            FF("inspectionBody","بازرس/مرجع صلاحیت‌دار","text",true),
+            FF("certificateNumber","شماره گواهی و تاریخ اعتبار","text",false),
+            FF("nextDueDate","موعد بعدی درج‌شده در گواهی معتبر","date",false),
+            FF("acceptance","نتیجه","enum",true,"مجاز طبق گزارش","مشروط","ممنوع/خارج از سرویس")
         ])
     ];
+
+    private static IEnumerable<FormDefinition> GetFormDefinitions(IEnumerable<TypeDefinition> selectedTypes)
+    {
+        foreach (var form in FormDefinitions)
+            yield return form;
+        foreach (var type in selectedTypes)
+            yield return BuildEquipmentFormDefinition(type);
+    }
+
+    private static FormDefinition BuildEquipmentFormDefinition(TypeDefinition type)
+    {
+        var fields = new List<FormFieldDefinition>
+        {
+            FF("assetCondition", "وضعیت تجهیز", "enum", true, "مطلوب", "نیازمند اقدام", "نامنطبق", "خارج از سرویس"),
+            FF("visualFindings", "یافته‌های بازرسی ظاهری و عملکردی", "text", true),
+            FF("measuredReadings", "مقادیر اندازه‌گیری‌شده همراه واحد و شرایط کار", "text", false),
+            FF("safetyAndIsolation", "وضعیت ایمنی، مجوز و ایزولاسیون در صورت نیاز", "enum", true, "تأیید شد", "نیازمند تکمیل", "توقف کار")
+        };
+        fields.AddRange(GetFamilyInspectionFields(type.FamilyCode));
+        foreach (var spec in type.Fields)
+        {
+            fields.Add(FF("reading_" + spec.Code, "مقدار ثبت‌شده/اندازه‌گیری‌شده: " + spec.Label,
+                spec.DataType, false, spec.Options));
+        }
+        fields.AddRange(
+        [
+            FF("workPerformed", "اقدام انجام‌شده و نتیجه", "text", false),
+            FF("partsConsumed", "قطعات، روانکار و مواد مصرف‌شده", "text", false),
+            FF("actionRequired", "نیاز به اقدام اصلاحی", "boolean", true),
+            FF("technician", "نام و امضای اجراکننده", "text", true),
+            FF("technicalReviewer", "بازبین فنی/سرپرست", "text", false)
+        ]);
+        return new FormDefinition(
+            "FM-EQ-" + type.Code,
+            "چک‌لیست تخصصی " + type.Name,
+            "equipment-maintenance",
+            "فرم تجهیزمحور برای " + type.Name +
+            ". حدود پذیرش، ابزار، روش، تناوب و صلاحیت باید از پلاک و دستورالعمل OEM، ارزیابی ریسک و مقررات معتبر سایت تکمیل و تأیید شود.",
+            fields.ToArray());
+    }
+
+    private static IEnumerable<FormFieldDefinition> GetFamilyInspectionFields(string familyCode) =>
+        familyCode switch
+        {
+            "ELEC" =>
+            [
+                FF("thermalScan", "وضعیت ترموگرافی/نشانه داغی و اتصالات", "enum", false, "طبیعی", "نیازمند بررسی", "نامنطبق"),
+                FF("protectionStatus", "وضعیت حفاظت و اینترلاک", "text", false),
+                FF("electricalTestResults", "نتایج آزمون برق، ابزار و مرجع حدود", "text", false)
+            ],
+            "GEN" =>
+            [
+                FF("engineHours", "ساعت کارکرد موتور", "decimal", false),
+                FF("batteryAndCharging", "وضعیت باتری، شارژر و استارت", "text", false),
+                FF("loadTest", "نتیجه آزمون عملکرد/بار و شرایط آزمون", "text", false)
+            ],
+            "ROT" =>
+            [
+                FF("vibration", "مقدار لرزش و محل/جهت اندازه‌گیری", "text", false),
+                FF("bearingTemperature", "دمای یاتاقان و واحد", "decimal", false),
+                FF("lubricationCondition", "وضعیت روانکاری", "enum", false, "مطلوب", "نیازمند سرویس", "نامنطبق"),
+                FF("alignmentAndCoupling", "نتیجه هم‌محوری، کوپلینگ و پایه", "text", false)
+            ],
+            "AIR" =>
+            [
+                FF("filterDifferentialPressure", "افت فشار فیلتر و واحد", "decimal", false),
+                FF("dewPoint", "نقطه شبنم و واحد", "decimal", false),
+                FF("condensateAndDrain", "وضعیت تخلیه کندانس", "enum", false, "سالم", "نیازمند اقدام", "نامنطبق")
+            ],
+            "BOI" =>
+            [
+                FF("waterChemistry", "نتایج کیفیت آب و مواد شیمیایی", "text", false),
+                FF("combustionAnalysis", "نتایج آنالیز احتراق و مرجع پذیرش", "text", false),
+                FF("safetyDevices", "نتیجه بررسی تجهیزات ایمنی", "text", false)
+            ],
+            "HVAC" =>
+            [
+                FF("supplyReturnTemperatures", "دمای رفت و برگشت همراه واحد", "text", false),
+                FF("temperatureDifference", "اختلاف دمای اندازه‌گیری‌شده", "decimal", false),
+                FF("coilAndWaterCondition", "وضعیت کویل، فیلتر و مدار آب", "text", false)
+            ],
+            "FLU" =>
+            [
+                FF("wallThickness", "ضخامت اندازه‌گیری‌شده و محل قرائت", "text", false),
+                FF("corrosionAndLeakage", "نتیجه بررسی خوردگی و نشتی", "text", false),
+                FF("reliefDeviceCertificate", "وضعیت شیر اطمینان و مرجع/گواهی", "text", false)
+            ],
+            "WTR" =>
+            [
+                FF("conductivityOrTds", "هدایت الکتریکی/TDS و واحد", "decimal", false),
+                FF("filterDifferentialPressure", "افت فشار فیلتر و واحد", "decimal", false),
+                FF("membraneAndDosing", "وضعیت ممبران و تزریق مواد", "text", false)
+            ],
+            "INS" =>
+            [
+                FF("asFound", "نتیجه کالیبراسیون قبل از تنظیم (As Found)", "text", false),
+                FF("asLeft", "نتیجه کالیبراسیون پس از تنظیم (As Left)", "text", false),
+                FF("traceability", "مرجع، عدم قطعیت و ردیابی گواهی", "text", false)
+            ],
+            "FIR" =>
+            [
+                FF("systemPressure", "فشار اندازه‌گیری‌شده و محل", "text", false),
+                FF("pumpFunctionalTest", "نتیجه آزمون عملکرد پمپ طبق روش مصوب", "text", false),
+                FF("alarmAndDetection", "نتیجه آزمون اعلام/کشف حریق", "text", false)
+            ],
+            "LFT" =>
+            [
+                FF("ropeHookAndChain", "وضعیت سیم‌بکسل/زنجیر/قلاب", "enum", false, "مطلوب", "نیازمند اقدام", "ممنوع/خارج از سرویس"),
+                FF("brakeAndLimitSwitches", "نتیجه بررسی ترمز و محدودکننده‌ها", "text", false),
+                FF("competentInspectionCertificate", "شماره گواهی/بازرسی مرجع صلاحیت‌دار", "text", false)
+            ],
+            "CIV" =>
+            [
+                FF("corrosionAndCoating", "وضعیت خوردگی و پوشش", "enum", false, "مطلوب", "نیازمند ترمیم", "نامنطبق"),
+                FF("drainageAndWaterproofing", "وضعیت زهکشی و آب‌بندی", "text", false),
+                FF("earthingAndLighting", "نتیجه آزمون ارت و روشنایی در صورت کاربرد", "text", false)
+            ],
+            _ => []
+        };
 
     private static FieldDefinition F(string code, string label, string dataType, params string[] options) =>
         new(code, label, dataType, options);
