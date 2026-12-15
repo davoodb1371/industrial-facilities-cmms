@@ -2,8 +2,22 @@
 $ErrorActionPreference = 'Stop'
 $localData = Join-Path $env:LOCALAPPDATA 'IFCMMS'
 $pidFile = Join-Path $localData 'api.pid'
+$clientPidFile = Join-Path $localData 'client.pid'
 $demoPgData = Join-Path $localData 'postgres-data'
 $demoPgMarker = Join-Path $localData 'postgres-started-by-demo.txt'
+
+if (Test-Path $clientPidFile) {
+    $clientProcessId = 0
+    [int]::TryParse((Get-Content $clientPidFile -Raw).Trim(), [ref]$clientProcessId) | Out-Null
+    if ($clientProcessId -gt 0) {
+        $clientProcess = Get-Process -Id $clientProcessId -ErrorAction SilentlyContinue
+        if ($clientProcess -and $clientProcess.ProcessName -eq 'industrial_facilities_cmms') {
+            Stop-Process -Id $clientProcessId -Force
+            Write-Host 'IFCMMS Windows client stopped.' -ForegroundColor Green
+        }
+    }
+    Remove-Item $clientPidFile -Force -ErrorAction SilentlyContinue
+}
 
 if (Test-Path $pidFile) {
     $apiProcessId = 0

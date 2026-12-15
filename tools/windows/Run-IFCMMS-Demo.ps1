@@ -220,5 +220,44 @@ Write-Host 'The demo uses a separate PostgreSQL cluster; your existing databases
 Write-Host 'Local demo login is for this computer only. Do not expose it to a network.'
 Write-Host ''
 
-Start-Process -FilePath $clientExe -WorkingDirectory $root
-Write-Host 'IFCMMS Windows client started. Use Stop-IFCMMS-Demo.cmd to stop the API and its private database server.'
+# Flutter Windows executables link against the MSVC runtime. The package now
+# carries these redistributable DLLs beside the executable so a clean Windows
+# installation can start the client without a separate VC++ installation.
+$requiredRuntimeFiles = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+foreach ($runtimeFile in $requiredRuntimeFiles) {
+    if (-not (Test-Path (Join-Path $root $runtimeFile))) {
+        throw "The Windows package is incomplete: required runtime file is missing: $runtimeFile"
+    }
+}
+
+$clientStdout = Join-Path $logs 'client-out.log'
+$clientStderr = Join-Path $logs 'client-error.log'
+$clientPidFile = Join-Path $localData 'client.pid'
+Remove-Item $clientStdout, $clientStderr -Force -ErrorAction SilentlyContinue
+
+try {
+    $clientProcess = Start-Process -FilePath $clientExe -WorkingDirectory $root -PassThru -WindowStyle Normal -RedirectStandardOutput $clientStdout -RedirectStandardError $clientStderr
+    Set-Content -Path $clientPidFile -Value $clientProcess.Id -Encoding ASCII
+
+    # Detect immediate loader or startup failures instead of reporting a false success.
+    Start-Sleep -Seconds 4
+    $clientProcess.Refresh()
+    if ($clientProcess.HasExited) {
+        $exitCode = $clientProcess.ExitCode
+        if (Test-Path $clientStderr) { Get-Content $clientStderr -Tail 30 }
+        if (Test-Path $clientStdout) { Get-Content $clientStdout -Tail 30 }
+        Remove-Item $clientPidFile -Force -ErrorAction SilentlyContinue
+        throw "The IFCMMS Windows client exited during startup (exit code $exitCode). Client logs: $clientStdout and $clientStderr"
+    }
+
+    Write-Host ''
+    Write-Host 'IFCMMS Windows client started successfully.' -ForegroundColor Green
+    Write-Host "Client process ID: $($clientProcess.Id)"
+    Write-Host "Client logs: $clientStdout"
+    Write-Host 'Use Stop-IFCMMS-Demo.cmd to stop the client, API and private database server.'
+}
+catch {
+    Write-Host "Could not start the IFCMMS Windows client: $($_.Exception.Message)" -ForegroundColor Red
+    if (Test-Path $clientStderr) { Get-Content $clientStderr -Tail 30 }
+    throw
+}

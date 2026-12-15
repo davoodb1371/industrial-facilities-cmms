@@ -7,6 +7,7 @@
 - بسته قابل حمل PostgreSQL 18.7 که ابزارهای `initdb.exe`، `postgres.exe`، `pg_ctl.exe`، `pg_isready.exe`، `psql.exe` و `createdb.exe` را داشته باشد.
 - مسیر قابل شناسایی PostgreSQL: `%USERPROFILE%\pgsql-portable-18.7\pgsql\bin` یا `%USERPROFILE%\Downloads\pgsql-portable-18.7\pgsql\bin`.
 - فضای خالی کافی برای ایجاد یک خوشه مستقل PostgreSQL در `%LOCALAPPDATA%\IFCMMS\postgres-data`.
+- فایل‌های لازم Microsoft Visual C++ Runtime به‌صورت همراه داخل بسته ویندوز قرار دارند؛ نصب جداگانه Visual C++ Redistributable روی رایانه مقصد لازم نیست.
 
 ## اجرا
 1. ZIP را کامل در یک پوشه جدید استخراج کنید.
