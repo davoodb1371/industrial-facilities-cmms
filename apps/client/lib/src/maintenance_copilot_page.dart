@@ -107,10 +107,16 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
 
   bool _isGenerateCommand(String value) {
     final q = value.toLowerCase();
-    return q.contains('تولید دستورکار') ||
-        q.contains('ایجاد دستورکار') ||
-        q.contains('دستورکارهای سررسید') ||
-        q.contains('برنامه‌های سررسید را اجرا');
+    final mentionsDueWindow =
+        q.contains('سررسید') ||
+        q.contains('موعد رسیده') ||
+        q.contains('due maintenance');
+    final requestsGeneration =
+        q.contains('تولید') ||
+        q.contains('ایجاد') ||
+        q.contains('اجرا');
+    return mentionsDueWindow && requestsGeneration &&
+        (q.contains('دستورکار') || q.contains('برنامه') || q.contains('pm'));
   }
 
   bool _isCreateWorkOrderCommand(String value) {
