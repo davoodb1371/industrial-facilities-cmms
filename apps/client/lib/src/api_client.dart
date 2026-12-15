@@ -21,15 +21,44 @@ class DemoApiSession {
   static String bearerToken = '';
   static bool offlineReadOnlyMode = false;
 
-  static void beginReadCycle() => offlineReadOnlyMode = false;
-
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
+  static void beginReadCycle() => offlineReadOnlyMode = false;
 
   static Future<void> configure({
     required String url,
     required String token,
   }) async {
-    baseUrl = url.trim().replaceFirst(RegExp(r'/+
+    baseUrl = url.trim().replaceFirst(RegExp(r'/+$'), '');
+    bearerToken = token.trim();
+    offlineReadOnlyMode = false;
+    await _secureStorage.write(
+      key: 'ifcmms.session.baseUrl',
+      value: baseUrl,
+    );
+    await _secureStorage.write(
+      key: 'ifcmms.session.bearerToken',
+      value: bearerToken,
+    );
+  }
+
+  static Future<bool> restoreSession() async {
+    if (bearerToken.isNotEmpty) return true;
+    try {
+      final savedToken =
+          await _secureStorage.read(key: 'ifcmms.session.bearerToken');
+      final savedUrl =
+          await _secureStorage.read(key: 'ifcmms.session.baseUrl');
+      if (savedToken == null || savedToken.trim().isEmpty) return false;
+      bearerToken = savedToken;
+      if (savedUrl != null && savedUrl.trim().isNotEmpty) {
+        baseUrl = savedUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static PreventiveMaintenanceApiClient get client =>
       PreventiveMaintenanceApiClient(
