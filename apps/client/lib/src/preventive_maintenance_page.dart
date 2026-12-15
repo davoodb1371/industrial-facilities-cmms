@@ -51,7 +51,9 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
         _duePlans = duePlans;
         _assets = assets;
       });
-      _showMessage('اتصال برقرار شد؛ ' + plans.length.toString() + ' برنامه دریافت شد.');
+      _showMessage(
+        'اتصال برقرار شد؛ ' + plans.length.toString() + ' برنامه دریافت شد.',
+      );
     } catch (error) {
       _showMessage(_friendlyError(error));
     } finally {
@@ -89,10 +91,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (client == null) return;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => _PlanEditorDialog(
-        assets: _assets,
-        plan: plan,
-      ),
+      builder: (context) => _PlanEditorDialog(assets: _assets, plan: plan),
     );
     if (result == null || !mounted) return;
 
@@ -330,7 +329,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 runSpacing: 12,
                 children: [
                   _SummaryValue(label: 'کل برنامه‌ها', value: _plans.length),
-                  _SummaryValue(label: 'نزدیک به سررسید', value: _duePlans.length),
+                  _SummaryValue(
+                    label: 'نزدیک به سررسید',
+                    value: _duePlans.length,
+                  ),
                   _SummaryValue(
                     label: 'تجهیزات قابل انتخاب',
                     value: _assets.length,
@@ -369,11 +371,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
             final assetId = plan['assetId'].toString();
             final frequency = plan['frequency'].toString();
             final isDue = dueIds.contains(plan['id'].toString());
-            final title = plan['title'].toString() +
-                ' (' +
-                plan['code'].toString() +
-                ')';
-            final subtitle = _assetLabel(assetId) +
+            final title =
+                plan['title'].toString() + ' (' + plan['code'].toString() + ')';
+            final subtitle =
+                _assetLabel(assetId) +
                 '\nسررسید بعدی: ' +
                 plan['nextDueOn'].toString() +
                 ' | هر ' +
@@ -472,12 +473,15 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   void initState() {
     super.initState();
     final plan = widget.plan;
-    _codeController =
-        TextEditingController(text: plan?['code']?.toString() ?? '');
-    _titleController =
-        TextEditingController(text: plan?['title']?.toString() ?? '');
-    _descriptionController =
-        TextEditingController(text: plan?['description']?.toString() ?? '');
+    _codeController = TextEditingController(
+      text: plan?['code']?.toString() ?? '',
+    );
+    _titleController = TextEditingController(
+      text: plan?['title']?.toString() ?? '',
+    );
+    _descriptionController = TextEditingController(
+      text: plan?['description']?.toString() ?? '',
+    );
     _intervalController = TextEditingController(
       text: plan?['intervalValue']?.toString() ?? '1',
     );
@@ -570,7 +574,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                 ),
                 if (!_isEditing)
                   DropdownButtonFormField<String>(
-                    value: _assetId,
+                    initialValue: _assetId,
                     decoration: const InputDecoration(labelText: 'تجهیز'),
                     items: widget.assets
                         .map(
@@ -596,7 +600,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                   maxLines: 2,
                 ),
                 DropdownButtonFormField<String>(
-                  value: _frequency,
+                  initialValue: _frequency,
                   decoration: const InputDecoration(labelText: 'تناوب'),
                   items: const [
                     DropdownMenuItem(value: 'days', child: Text('روز')),
@@ -669,10 +673,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('انصراف'),
         ),
-        FilledButton(
-          onPressed: _save,
-          child: const Text('ذخیره'),
-        ),
+        FilledButton(onPressed: _save, child: const Text('ذخیره')),
       ],
     );
   }

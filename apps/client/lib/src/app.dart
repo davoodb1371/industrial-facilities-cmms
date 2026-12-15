@@ -62,7 +62,7 @@ class AppHomePage extends StatelessWidget {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           children: [
-                            _ModuleCard(
+                            const _ModuleCard(
                               icon: Icons.precision_manufacturing_outlined,
                               title: 'شناسنامه و بانک تجهیزات',
                               description: 'خانواده‌ها، دارایی‌ها و تاریخچه',
@@ -80,22 +80,22 @@ class AppHomePage extends StatelessWidget {
                                 );
                               },
                             ),
-                            _ModuleCard(
+                            const _ModuleCard(
                               icon: Icons.assignment_outlined,
                               title: 'درخواست و دستورکار',
                               description: 'برنامه‌ریزی، اجرا و تأیید',
                             ),
-                            _ModuleCard(
+                            const _ModuleCard(
                               icon: Icons.handyman_outlined,
                               title: 'تعمیرات و اورهال',
                               description: 'توقف، تعمیر اساسی و راه‌اندازی',
                             ),
-                            _ModuleCard(
+                            const _ModuleCard(
                               icon: Icons.description_outlined,
                               title: 'فرم‌ها و مستندات',
                               description: 'فرم نسخه‌دار و PDF قابل چاپ',
                             ),
-                            _ModuleCard(
+                            const _ModuleCard(
                               icon: Icons.analytics_outlined,
                               title: 'گزارش‌های مدیریتی',
                               description: 'شاخص‌ها، هزینه و قابلیت اطمینان',

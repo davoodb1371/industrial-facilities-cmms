@@ -82,7 +82,9 @@ class PreventiveMaintenanceApiClient {
     if (!uri.hasScheme ||
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
-      throw const FormatException('آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.');
+      throw const FormatException(
+        'آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.',
+      );
     }
     if (bearerToken.trim().isEmpty) {
       throw const FormatException('توکن دسترسی وارد نشده است.');
@@ -91,9 +93,9 @@ class PreventiveMaintenanceApiClient {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {
-      final request = await client.openUrl(method, uri).timeout(
-        const Duration(seconds: 25),
-      );
+      final request = await client
+          .openUrl(method, uri)
+          .timeout(const Duration(seconds: 25));
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set(
         HttpHeaders.authorizationHeader,
@@ -110,9 +112,10 @@ class PreventiveMaintenanceApiClient {
       final response = await request.close().timeout(
         const Duration(seconds: 30),
       );
-      final responseText = await utf8.decoder.bind(response).join().timeout(
-        const Duration(seconds: 30),
-      );
+      final responseText = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 30));
       Object? decoded;
       if (responseText.trim().isNotEmpty) {
         try {
@@ -125,11 +128,12 @@ class PreventiveMaintenanceApiClient {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         var message = 'خطای سرویس (' + response.statusCode.toString() + ')';
         if (decoded is Map) {
-          message = (decoded['error'] ??
-                  decoded['detail'] ??
-                  decoded['title'] ??
-                  message)
-              .toString();
+          message =
+              (decoded['error'] ??
+                      decoded['detail'] ??
+                      decoded['title'] ??
+                      message)
+                  .toString();
           if (decoded['errors'] is Map) {
             final errors = decoded['errors'] as Map;
             final details = errors.values
