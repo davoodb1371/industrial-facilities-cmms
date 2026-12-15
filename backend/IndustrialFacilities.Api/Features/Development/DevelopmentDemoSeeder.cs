@@ -41,7 +41,7 @@ public sealed class DevelopmentDemoSeeder(FacilitiesDbContext db)
                  '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001',
                  '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0003',
                  'CENTRIFUGAL-PUMP', 'پمپ سانتریفیوژ', 'نمونه پمپ فرآیندی',
-                 '{"fields":[]}'::jsonb, TRUE, NOW(),
+                 '{{"fields":[]}}'::jsonb, TRUE, NOW(),
                  '99999999-9999-4999-8999-999999999999', 1)
             ON CONFLICT ("Id") DO NOTHING;
 
@@ -71,7 +71,7 @@ public sealed class DevelopmentDemoSeeder(FacilitiesDbContext db)
                  'تجهیز نمونه برای تمرین ثبت و برنامه‌ریزی سرویس',
                  'Sample Manufacturer', 'CP-50', 'DEMO-P101-0001',
                  'InService', 'High', CURRENT_DATE - 1000, CURRENT_DATE - 1000,
-                 '{"flowRate":"50 m3/h","motorPower":"15 kW"}'::jsonb,
+                 '{{"flowRate":"50 m3/h","motorPower":"15 kW"}}'::jsonb,
                  NOW(), '99999999-9999-4999-8999-999999999999',
                  NOW(), '99999999-9999-4999-8999-999999999999', 1)
             ON CONFLICT ("Id") DO NOTHING;
