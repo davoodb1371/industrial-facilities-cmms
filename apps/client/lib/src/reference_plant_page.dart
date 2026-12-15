@@ -410,7 +410,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
         ),
       );
 
-  Widget _warningCard() => Card(
+  Widget _warningCard() => const Card(
         color: const Color(0xFFFFF8E8),
         child: const Padding(
           padding: EdgeInsets.all(16),
