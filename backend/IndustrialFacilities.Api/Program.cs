@@ -112,7 +112,9 @@ builder.Services.AddAuthorization(options =>
             .AddRequirements(new TenantMembershipRequirement(
                 TenantRoleCodes.TenantAdmin,
                 TenantRoleCodes.AssetManager,
-                TenantRoleCodes.AssetViewer)));
+                TenantRoleCodes.AssetViewer,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
 
     options.AddPolicy(AuthenticationPolicies.AssetWrite, policy =>
         policy.RequireAuthenticatedUser()
