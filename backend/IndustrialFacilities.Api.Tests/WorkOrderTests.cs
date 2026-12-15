@@ -118,6 +118,110 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Work_order_with_required_form_cannot_close_until_technician_submits_that_form()
+    {
+        using var templateResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/templates",
+            new
+            {
+                code = "REQUIRED-CHECK",
+                title = "Required equipment checklist",
+                category = "inspection",
+                description = "Checklist required before closing the work order",
+                schema = new
+                {
+                    fields = new object[]
+                    {
+                        new
+                        {
+                            code = "result",
+                            label = "Inspection result",
+                            dataType = "enum",
+                            options = new[] { "pass", "fail" },
+                            required = true
+                        }
+                    }
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, templateResponse.StatusCode);
+        using var templateDocument = JsonDocument.Parse(await templateResponse.Content.ReadAsStringAsync());
+        var templateId = templateDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var createResponse = await _client.PostAsJsonAsync(
+            "/api/v1/work-orders",
+            new
+            {
+                workOrderNumber = "WO-FORM-" + Guid.NewGuid().ToString("N")[..8],
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                formTemplateId = templateId,
+                title = "Inspect critical equipment",
+                description = "The linked checklist must be completed",
+                workOrderType = "inspection",
+                priority = "high",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            });
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(created);
+        Assert.Equal(templateId, created.FormTemplateId);
+
+        using var assignResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/assign",
+            new
+            {
+                assignedToUserId = ApiFactory.TestUser,
+                expectedVersion = created.Version,
+                comment = "Assign checklist to technician"
+            });
+        Assert.Equal(HttpStatusCode.OK, assignResponse.StatusCode);
+
+        await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.Technician);
+        using var startResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/start",
+            new { expectedVersion = 2, comment = "Technician started the work" });
+        Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
+
+        using var blockedCompletion = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/complete",
+            new
+            {
+                expectedVersion = 3,
+                workPerformed = "Inspection performed",
+                actualDurationMinutes = 45,
+                comment = "Attempt before checklist"
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, blockedCompletion.StatusCode);
+
+        using var submissionResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId = created.Id,
+                values = new { result = "pass" }
+            });
+        Assert.Equal(HttpStatusCode.Created, submissionResponse.StatusCode);
+
+        using var finalCompletion = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/complete",
+            new
+            {
+                expectedVersion = 3,
+                workPerformed = "Inspection performed; all readings recorded",
+                actualDurationMinutes = 45,
+                comment = "Checklist was submitted"
+            });
+        Assert.Equal(HttpStatusCode.OK, finalCompletion.StatusCode);
+        var result = await finalCompletion.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(WorkOrderStatus.Completed, result.Status);
+    }
+
+    [Fact]
     public async Task Open_work_order_cannot_be_completed_without_starting()
     {
         var created = await CreateOrderAsync();

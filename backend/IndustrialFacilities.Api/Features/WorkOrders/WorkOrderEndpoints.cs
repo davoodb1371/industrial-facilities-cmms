@@ -95,8 +95,24 @@ public static class WorkOrderEndpoints
                 cancellationToken);
             if (!assetExists) return Results.ValidationProblem(new Dictionary<string, string[]> { ["assetId"] = ["The asset does not belong to the selected site and tenant or is retired."] });
         }
-        if (request.FormTemplateId.HasValue && !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
-                x => x.Id == request.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
+        PreventiveMaintenancePlan? linkedPlan = null;
+        if (request.PreventiveMaintenancePlanId.HasValue)
+        {
+            linkedPlan = await db.PreventiveMaintenancePlans.AsNoTracking().SingleOrDefaultAsync(
+                x => x.Id == request.PreventiveMaintenancePlanId.Value &&
+                     x.TenantId == actor.TenantId &&
+                     x.SiteId == request.SiteId &&
+                     x.AssetId == request.AssetId,
+                cancellationToken);
+            if (linkedPlan is null)
+                return Results.ValidationProblem(new Dictionary<string, string[]> {
+                    ["preventiveMaintenancePlanId"] = ["برنامه انتخاب‌شده به همین تجهیز و سایت تعلق ندارد."]
+                });
+        }
+
+        var effectiveFormTemplateId = request.FormTemplateId ?? linkedPlan?.FormTemplateId;
+        if (effectiveFormTemplateId.HasValue && !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
+                x => x.Id == effectiveFormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
                 cancellationToken))
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["formTemplateId"] = ["The selected form template is inactive or belongs to another tenant."]
@@ -114,7 +130,8 @@ public static class WorkOrderEndpoints
             TenantId = actor.TenantId,
             SiteId = request.SiteId,
             AssetId = request.AssetId,
-            FormTemplateId = request.FormTemplateId,
+            FormTemplateId = effectiveFormTemplateId,
+            PreventiveMaintenancePlanId = linkedPlan?.Id,
             WorkOrderNumber = request.WorkOrderNumber.Trim(),
             Title = request.Title.Trim(),
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
@@ -223,6 +240,20 @@ public static class WorkOrderEndpoints
         if (string.IsNullOrWhiteSpace(request.WorkPerformed) || request.WorkPerformed.Length > 10000 || request.ActualDurationMinutes < 0)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["completion"] = ["Work performed is required and duration must be zero or greater."] });
 
+        if (order.FormTemplateId.HasValue)
+        {
+            var requiredFormSubmitted = await db.FormSubmissions.AsNoTracking().AnyAsync(
+                x => x.TenantId == actor.TenantId &&
+                     x.WorkOrderId == order.Id &&
+                     x.AssetId == order.AssetId &&
+                     x.TemplateId == order.FormTemplateId.Value,
+                cancellationToken);
+            if (!requiredFormSubmitted)
+                return Results.ValidationProblem(new Dictionary<string, string[]> {
+                    ["formSubmission"] = ["ابتدا فرم اجرایی متصل به دستورکار را تکمیل و ثبت کنید؛ سپس امکان بستن دستورکار وجود دارد."]
+                });
+        }
+
         var oldStatus = order.Status;
         order.Status = WorkOrderStatus.Completed;
         order.WorkPerformed = request.WorkPerformed.Trim();
@@ -276,7 +307,8 @@ public static class WorkOrderEndpoints
     };
 
     private static WorkOrderResponse ToResponse(WorkOrder order) => new(
-        order.Id, order.TenantId, order.SiteId, order.AssetId, order.FormTemplateId, order.WorkOrderNumber,
+        order.Id, order.TenantId, order.SiteId, order.AssetId, order.FormTemplateId,
+        order.PreventiveMaintenancePlanId, order.WorkOrderNumber,
         order.Title, order.Description, order.WorkOrderType, order.Priority, order.Status,
         order.RequestedByUserId, order.AssignedToUserId, order.RequestedAtUtc,
         order.ScheduledStartAtUtc, order.DueAtUtc, order.StartedAtUtc, order.CompletedAtUtc,
@@ -293,7 +325,8 @@ public sealed record CreateWorkOrderRequest(
     WorkOrderPriority Priority,
     DateTimeOffset? ScheduledStartAtUtc,
     DateTimeOffset? DueAtUtc,
-    Guid? FormTemplateId = null);
+    Guid? FormTemplateId = null,
+    Guid? PreventiveMaintenancePlanId = null);
 
 public sealed record AssignWorkOrderRequest(Guid AssignedToUserId, int ExpectedVersion, string? Comment);
 public sealed record ChangeWorkOrderVersionRequest(int ExpectedVersion, string? Comment);
@@ -305,6 +338,7 @@ public sealed record WorkOrderResponse(
     Guid SiteId,
     Guid? AssetId,
     Guid? FormTemplateId,
+    Guid? PreventiveMaintenancePlanId,
     string WorkOrderNumber,
     string Title,
     string? Description,

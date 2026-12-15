@@ -127,8 +127,11 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetRegistry() =>
       _getList('/api/v1/assets');
 
-  Future<List<Map<String, dynamic>>> listWorkOrders() =>
-      _getList('/api/v1/work-orders');
+  Future<List<Map<String, dynamic>>> listWorkOrders({String? assetId}) =>
+      _getList(
+        '/api/v1/work-orders' +
+            (assetId == null ? '' : '?assetId=' + Uri.encodeQueryComponent(assetId)),
+      );
 
   Future<List<Map<String, dynamic>>> listFormTemplates({
     bool includeInactive = false,
@@ -138,8 +141,17 @@ class PreventiveMaintenanceApiClient {
             (includeInactive ? '?includeInactive=true' : ''),
       );
 
-  Future<List<Map<String, dynamic>>> listFormSubmissions() =>
-      _getList('/api/v1/forms/submissions');
+  Future<List<Map<String, dynamic>>> listFormSubmissions({
+    String? assetId,
+    String? workOrderId,
+  }) {
+    final query = <String, String>{
+      if (assetId != null) 'assetId': assetId,
+      if (workOrderId != null) 'workOrderId': workOrderId,
+    };
+    final suffix = query.isEmpty ? '' : '?' + Uri(queryParameters: query).query;
+    return _getList('/api/v1/forms/submissions' + suffix);
+  }
 
   Future<Map<String, dynamic>> createFormTemplate(
     Map<String, dynamic> body,

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-
+import 'asset_workbench_page.dart';
+import 'api_client.dart';
 import 'api_client.dart';
 import 'equipment_starter_catalog.dart';
 
@@ -1142,95 +1142,15 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     }
   }
 
-  void _showAssetDetails(Map<String, dynamic> asset) {
-    final specifications = asset['specifications'] as Map? ?? const {};
-    final specItems = specifications.entries.toList();
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text(asset['name'].toString()),
-          content: SizedBox(
-            width: 560,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                _detailRow('کد تجهیز', asset['code']),
-                _detailRow('تگ تجهیز', asset['tagNumber']),
-                _detailRow('سازنده', asset['manufacturer']),
-                _detailRow('مدل', asset['model']),
-                _detailRow('شماره سریال', asset['serialNumber']),
-                _detailRow('وضعیت', _statusLabel(asset['status'])),
-                _detailRow('بحرانی‌بودن', _criticalityLabel(asset['criticality'])),
-                _detailRow('شناسه تجهیز', asset['id']),
-                _detailRow('مکان عملکردی', _locationLabel(asset['functionalLocationId'])),
-                _detailRow('تجهیز والد', _parentAssetLabel(asset['parentAssetId'])),
-                const Divider(),
-                const Text(
-                  'برچسب QR تجهیز',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: QrImageView(
-                    data: 'IFCMMS:ASSET:' + asset['id'].toString(),
-                    version: QrVersions.auto,
-                    size: 190,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-                Center(
-                  child: SelectableText('IFCMMS:ASSET:' + asset['id'].toString()),
-                ),
-                const Divider(),
-                const Text(
-                  'مشخصات اختصاصی تجهیز',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                if (specItems.isEmpty) const Text('مشخصات فنی تکمیلی ثبت نشده است.'),
-                for (final item in specItems)
-                  _detailRow(item.key.toString(), item.value),
-              ],
-            ),
-          ),
-          actions: [
-            if (asset['status'] != 'retired')
-              TextButton.icon(
-                onPressed: () => _retireAsset(asset, dialogContext),
-                icon: const Icon(Icons.archive_outlined),
-                label: const Text('بازنشسته‌سازی'),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('بستن'),
-            ),
-          ],
-        ),
+  Future<void> _showAssetDetails(Map<String, dynamic> asset) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetWorkbenchPage(asset: asset),
       ),
     );
+    if (mounted) await _load();
   }
 
-  String _parentAssetLabel(Object? parentId) {
-    if (parentId == null) return 'بدون والد';
-    for (final parent in _assets) {
-      if (parent['id'].toString() == parentId.toString()) {
-        return parent['code'].toString() + ' - ' + parent['name'].toString();
-      }
-    }
-    return parentId.toString();
-  }
-
-  Widget _detailRow(String label, Object? value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 135, child: Text(label)),
-            Expanded(child: SelectableText(value?.toString().isNotEmpty == true ? value.toString() : '-')),
-          ],
-        ),
-      );
 
   Widget _assetBadge(String label, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

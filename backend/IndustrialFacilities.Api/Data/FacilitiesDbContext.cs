@@ -220,6 +220,12 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.TenantId, x.FormTemplateId })
                 .HasFilter("\"FormTemplateId\" IS NOT NULL");
+            entity.HasOne<PreventiveMaintenancePlan>().WithMany()
+                .HasForeignKey(x => new { x.PreventiveMaintenancePlanId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.TenantId, x.PreventiveMaintenancePlanId })
+                .HasFilter("\"PreventiveMaintenancePlanId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<WorkOrderStatusHistory>(entity =>
