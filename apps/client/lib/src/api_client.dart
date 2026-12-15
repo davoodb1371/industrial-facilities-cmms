@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -223,7 +223,7 @@ class PreventiveMaintenanceApiClient {
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
       try {
-        await SharedPreferencesAsync().setString(cacheKey, jsonEncode(items));
+        await const FlutterSecureStorage().write(key: cacheKey, value: jsonEncode(items));
       } catch (_) {
         // A cache write failure must not make a successful online read fail.
       }
@@ -231,7 +231,7 @@ class PreventiveMaintenanceApiClient {
     } catch (error) {
       if (error is ApiException) rethrow;
       try {
-        final cachedJson = await SharedPreferencesAsync().getString(cacheKey);
+        final cachedJson = await const FlutterSecureStorage().read(key: cacheKey);
         if (cachedJson != null) {
           final cached = jsonDecode(cachedJson);
           if (cached is List) {
