@@ -171,6 +171,10 @@ class _AppHomePageState extends State<AppHomePage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _heroCard(isWide: isWide, isTablet: isTablet),
+                          if (_connected && _assets.isEmpty) ...[
+                            const SizedBox(height: 18),
+                            _emptyPlantSetupCard(context),
+                          ],
                           const SizedBox(height: 25),
                           const DashboardSectionTitle(
                             title: 'داشبورد مدیریت نگهداری و تعمیرات',
@@ -277,7 +281,7 @@ class _AppHomePageState extends State<AppHomePage> {
                                 title: 'کارخانه مرجع',
                                 subtitle: 'نصب بانک جامع تجهیزات، PM و فرم‌های آماده',
                                 accent: const Color(0xFF0D7778),
-                                onTap: () => _open(context, const ReferencePlantPage()),
+                                onTap: () => _openReferencePlant(context),
                               ),
                               _ModuleCard(
                                 icon: Icons.calendar_month_rounded,
@@ -329,6 +333,107 @@ class _AppHomePageState extends State<AppHomePage> {
               },
             ),
           ),
+        ),
+      );
+
+  Future<void> _openReferencePlant(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ReferencePlantPage()),
+    );
+    if (mounted) await _loadDashboard();
+  }
+
+  Widget _emptyPlantSetupCard(BuildContext context) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFD8E9E8)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0B164653),
+              blurRadius: 18,
+              offset: Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5F3F1),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Icon(
+                    Icons.factory_rounded,
+                    color: Color(0xFF0D7778),
+                    size: 25,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'بانک تجهیزات این کارخانه هنوز راه‌اندازی نشده است',
+                        style: TextStyle(
+                          color: Color(0xFF173F4B),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'برای شروع، بسته کارخانه مرجع را نصب و خانواده‌های موردنیاز را انتخاب کن.',
+                        style: TextStyle(
+                          color: Color(0xFF718790),
+                          fontSize: 11,
+                          height: 1.7,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: const [
+                _SetupCountChip(value: '۱۲', label: 'خانواده تجهیز'),
+                _SetupCountChip(value: '۵۶', label: 'نوع تجهیز'),
+                _SetupCountChip(value: '۶۰', label: 'دارایی نمونه'),
+                _SetupCountChip(value: '۱۲', label: 'فرم فارسی'),
+              ],
+            ),
+            const SizedBox(height: 15),
+            FilledButton.icon(
+              onPressed: () => _openReferencePlant(context),
+              icon: const Icon(Icons.playlist_add_check_circle_rounded),
+              label: const Text('راه‌اندازی کارخانه و افزودن تجهیزات'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0D7778),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'اطلاعات نمونه جایگزین شناسنامه واقعی نیست؛ نصب، غیرمخرب و قابل تکرار است و داده‌های فعلی را حذف نمی‌کند.',
+              style: TextStyle(
+                color: Color(0xFF899BA2),
+                fontSize: 10,
+                height: 1.7,
+              ),
+            ),
+          ],
         ),
       );
 
@@ -563,6 +668,44 @@ class _AppHomePageState extends State<AppHomePage> {
       MaterialPageRoute<void>(builder: (_) => page),
     );
   }
+}
+
+class _SetupCountChip extends StatelessWidget {
+  const _SetupCountChip({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F6F7),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              style: const TextStyle(
+                color: Color(0xFF176D70),
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF6F858E),
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _ModuleCard extends StatelessWidget {
