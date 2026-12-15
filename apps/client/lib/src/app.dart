@@ -612,9 +612,9 @@ class _ModuleCard extends StatelessWidget {
                       child: Icon(icon, color: accent, size: 25),
                     ),
                     const Spacer(),
-                    Icon(
+                    const Icon(
                       Icons.arrow_outward_rounded,
-                      color: const Color(0xFF9BAEB6),
+                      color: Color(0xFF9BAEB6),
                       size: 17,
                     ),
                   ],
