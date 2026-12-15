@@ -487,7 +487,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
               shadowColor: const Color(0x120D3142),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(17),
-                side: BorderSide(color: accent.withOpacity(.20)),
+                side: BorderSide(color: accent.withValues(alpha: .20)),
               ),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -496,7 +496,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                   width: 45,
                   height: 45,
                   decoration: BoxDecoration(
-                    color: accent.withOpacity(.10),
+                    color: accent.withValues(alpha: .10),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(

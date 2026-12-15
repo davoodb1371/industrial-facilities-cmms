@@ -452,9 +452,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Widget _workOrderPill(String label, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: color.withOpacity(.10),
+          color: color.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: color.withOpacity(.16)),
+          border: Border.all(color: color.withValues(alpha: .16)),
         ),
         child: Text(
           label,
@@ -571,7 +571,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                       width: 42,
                                                       height: 42,
                                                       decoration: BoxDecoration(
-                                                        color: statusColor.withOpacity(.11),
+                                                        color: statusColor.withValues(alpha: .11),
                                                         borderRadius: BorderRadius.circular(13),
                                                       ),
                                                       child: Icon(

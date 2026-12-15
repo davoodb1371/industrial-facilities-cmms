@@ -233,7 +233,7 @@ class _AppHomePageState extends State<AppHomePage> {
                             ],
                           ),
                           const SizedBox(height: 26),
-                          DashboardSectionTitle(
+                          const DashboardSectionTitle(
                             title: 'تحلیل عملیات',
                             subtitle: 'بر پایه اطلاعات دریافت‌شده از پایگاه داده',
                           ),
@@ -252,7 +252,7 @@ class _AppHomePageState extends State<AppHomePage> {
                             _workloadChart(),
                           ],
                           const SizedBox(height: 27),
-                          DashboardSectionTitle(
+                          const DashboardSectionTitle(
                             title: 'ماژول‌های عملیاتی',
                             subtitle: 'برای ورود به هر بخش، کارت مربوطه را انتخاب کنید',
                           ),
@@ -353,7 +353,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   height: 240,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(.08), width: 25),
+                    border: Border.all(color: Colors.white.withValues(alpha: .08), width: 25),
                   ),
                 ),
               ),
@@ -365,7 +365,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   height: 240,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(.07), width: 34),
+                    border: Border.all(color: Colors.white.withValues(alpha: .07), width: 34),
                   ),
                 ),
               ),
@@ -388,9 +388,9 @@ class _AppHomePageState extends State<AppHomePage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(.13),
+                        color: Colors.white.withValues(alpha: .13),
                         borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: Colors.white.withOpacity(.16)),
+                        border: Border.all(color: Colors.white.withValues(alpha: .16)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -433,7 +433,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       child: Text(
                         'تصویر یکپارچه از دارایی‌ها، قابلیت اطمینان تجهیزات و عملیات تعمیراتی کارخانه',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(.79),
+                          color: Colors.white.withValues(alpha: .79),
                           fontSize: 12,
                           height: 1.8,
                         ),
@@ -457,7 +457,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: BorderSide(color: Colors.white.withOpacity(.45)),
+                            side: BorderSide(color: Colors.white.withValues(alpha: .45)),
                             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                           ),
                           onPressed: () => _open(context, const AssetRegistryPage()),
@@ -603,7 +603,7 @@ class _ModuleCard extends StatelessWidget {
                       height: 47,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [accent.withOpacity(.18), accent.withOpacity(.07)],
+                          colors: [accent.withValues(alpha: .18), accent.withValues(alpha: .07)],
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
                         ),

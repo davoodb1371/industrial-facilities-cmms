@@ -601,7 +601,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   width: 43,
                   height: 43,
                   decoration: BoxDecoration(
-                    color: accent.withOpacity(.11),
+                    color: accent.withValues(alpha: .11),
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(_formCategoryIcon(template['category']), color: accent),
@@ -620,7 +620,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
-                    color: accent.withOpacity(.10),
+                    color: accent.withValues(alpha: .10),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(

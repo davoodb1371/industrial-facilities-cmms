@@ -1159,7 +1159,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   Widget _assetBadge(String label, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: color.withOpacity(.09),
+          color: color.withValues(alpha: .09),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -1405,7 +1405,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                               width: 48,
                                               height: 48,
                                               decoration: BoxDecoration(
-                                                color: accent.withOpacity(.10),
+                                                color: accent.withValues(alpha: .10),
                                                 borderRadius: BorderRadius.circular(15),
                                               ),
                                               child: Icon(

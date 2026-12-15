@@ -49,7 +49,7 @@ class DashboardMetricCard extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: accent.withOpacity(.11),
+                        color: accent.withValues(alpha: .11),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Icon(icon, color: accent, size: 23),

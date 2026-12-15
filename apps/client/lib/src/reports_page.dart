@@ -462,9 +462,9 @@ class _ReportsPageState extends State<ReportsPage> {
               width: isWide ? 95 : 65,
               height: isWide ? 95 : 65,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(.12),
+                color: Colors.white.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(.18)),
+                border: Border.all(color: Colors.white.withValues(alpha: .18)),
               ),
               child: Icon(
                 Icons.query_stats_rounded,
