@@ -251,6 +251,22 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               ),
             ),
             _connectionPill(),
+            if (wide) ...[
+              const SizedBox(width: 10),
+              FilledButton.tonalIcon(
+                onPressed: () => _open(const WorkOrdersPage()),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFE6F1F1),
+                  foregroundColor: const Color(0xFF176B70),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                ),
+                icon: const Icon(Icons.add_task_rounded, size: 17),
+                label: const Text(
+                  'ورود به صف دستورکار',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
             const SizedBox(width: 10),
             IconButton.filledTonal(
               onPressed: _loading ? null : _loadDashboard,
@@ -350,6 +366,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             ),
             _navItem(Icons.grid_view_rounded, 'مرکز فرمان', selected: true, onTap: () {}),
             _navItem(Icons.precision_manufacturing_rounded, 'بانک تجهیزات', onTap: () => _open(const AssetRegistryPage())),
+            _navItem(Icons.factory_rounded, 'کارخانه مرجع و کتابخانه فنی', onTap: () => _open(const ReferencePlantPage())),
             _navItem(Icons.assignment_rounded, 'دستورکارها', onTap: () => _open(const WorkOrdersPage())),
             _navItem(Icons.event_repeat_rounded, 'برنامه PM و بازرسی', onTap: () => _open(const PreventiveMaintenancePage())),
             _navItem(Icons.analytics_rounded, 'تحلیل و گزارش‌ها', onTap: () => _open(const ReportsPage())),
@@ -793,6 +810,13 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               insights.duePlanCount == 0 ? 0 : insights.overduePlans.length / insights.duePlanCount,
               const Color(0xFF9D78B8),
             ),
+            const SizedBox(height: 12),
+            _decisionBar(
+              'شناسنامه ناقص',
+              insights.incompleteAssets.length.toString(),
+              insights.totalAssets == 0 ? 0 : insights.incompleteAssets.length / insights.totalAssets,
+              const Color(0xFFB88A49),
+            ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -804,9 +828,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      insights.generatedInsightCount == 0
+                      insights.generatedInsightCount == 0 && insights.incompleteAssets.isEmpty
                           ? 'در داده‌های فعلی هشدار عملیاتی برجسته‌ای دیده نشد. این به معنی سلامت قطعی تجهیزات نیست؛ برای ارزیابی وضعیت، داده‌های بازرسی و اندازه‌گیری نیز لازم‌اند.'
-                          : 'موتور تصمیم‌یار ' + insights.generatedInsightCount.toString() + ' نشانه عملیاتی را برای بررسی اولویت‌بندی کرده است. روی هر مورد پرریسک برو تا علت امتیازدهی را ببینی.',
+                          : 'موتور تصمیم‌یار ' + insights.generatedInsightCount.toString() + ' نشانه عملیاتی را برای بررسی اولویت‌بندی کرده است. ' +
+                              insights.incompleteAssets.length.toString() +
+                              ' شناسنامه نیز به تکمیل اطلاعات هویتی نیاز دارد؛ روی موارد پرریسک بزن تا دلایل امتیازدهی را ببینی.',
                       style: const TextStyle(color: Color(0xFF60747E), fontSize: 10, height: 1.8),
                     ),
                   ),
