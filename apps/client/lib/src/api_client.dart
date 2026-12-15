@@ -33,29 +33,32 @@ class PreventiveMaintenanceApiClient {
       _getList('/api/v1/preventive-maintenance/plans/' + planId + '/history');
 
   Future<Map<String, dynamic>> createPlan(Map<String, dynamic> body) async {
-    return _asMap(await _request(
-      'POST',
-      '/api/v1/preventive-maintenance/plans',
-      body: body,
-    ));
+    return _asMap(
+      await _request(
+        'POST',
+        '/api/v1/preventive-maintenance/plans',
+        body: body,
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> updatePlan(
     String planId,
     Map<String, dynamic> body,
   ) async {
-    return _asMap(await _request(
-      'PUT',
-      '/api/v1/preventive-maintenance/plans/' + planId,
-      body: body,
-    ));
+    return _asMap(
+      await _request(
+        'PUT',
+        '/api/v1/preventive-maintenance/plans/' + planId,
+        body: body,
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> generateDue() async {
-    return _asMap(await _request(
-      'POST',
-      '/api/v1/preventive-maintenance/generate-due',
-    ));
+    return _asMap(
+      await _request('POST', '/api/v1/preventive-maintenance/generate-due'),
+    );
   }
 
   Future<List<Map<String, dynamic>>> _getList(String path) async {
@@ -63,9 +66,7 @@ class PreventiveMaintenanceApiClient {
     if (value is! List) {
       throw const FormatException('پاسخ سرور در قالب فهرست نیست.');
     }
-    return value
-        .map((item) => Map<String, dynamic>.from(item as Map))
-        .toList();
+    return value.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
   Map<String, dynamic> _asMap(Object? value) {
