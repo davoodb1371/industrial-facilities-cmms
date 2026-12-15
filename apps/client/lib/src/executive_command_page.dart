@@ -406,8 +406,18 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               children: [
                 Icon(icon, size: 19, color: foreground),
                 const SizedBox(width: 11),
-                Text(title, style: TextStyle(color: foreground, fontSize: 11, fontWeight: selected || accent ? FontWeight.w800 : FontWeight.w600)),
-                const Spacer(),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 11,
+                      fontWeight: selected || accent ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                ),
                 if (selected) const Icon(Icons.chevron_left_rounded, color: Colors.white70, size: 17),
               ],
             ),
