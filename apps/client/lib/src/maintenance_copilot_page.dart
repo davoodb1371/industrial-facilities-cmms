@@ -29,18 +29,24 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
   final _input = TextEditingController();
   final _scrollController = ScrollController();
   final List<_CopilotMessage> _messages = [];
+  List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _duePlans = [];
   bool _sending = false;
   bool _modelConfigured = false;
 
   MaintenanceInsightSnapshot get _snapshot => MaintenanceInsightSnapshot.build(
-        assets: widget.assets,
-        orders: widget.orders,
-        duePlans: widget.duePlans,
+        assets: _assets,
+        orders: _orders,
+        duePlans: _duePlans,
       );
 
   @override
   void initState() {
     super.initState();
+    _assets = List<Map<String, dynamic>>.from(widget.assets);
+    _orders = List<Map<String, dynamic>>.from(widget.orders);
+    _duePlans = List<Map<String, dynamic>>.from(widget.duePlans);
     final snapshot = _snapshot;
     _messages.add(_CopilotMessage(
       isUser: false,
@@ -351,7 +357,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
     setState(() => _sending = true);
     try {
       await DemoApiSession.client.createWorkOrder(body);
-      await widget.onDataChanged();
+      await _refreshData();
       _appendSystem(
         'دستورکار ' + body['workOrderNumber'].toString() +
         ' با موفقیت ثبت شد. رکورد با وضعیت «باز» ایجاد شد؛ تخصیص نیروی اجرایی و برنامه‌ریزی زمان باید در گردش‌کار مربوط انجام شود.',
@@ -395,7 +401,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
       try {
         final response = await DemoApiSession.client.generateDue();
         final count = (response['generatedCount'] as num?)?.toInt() ?? 0;
-        await widget.onDataChanged();
+        await _refreshData();
         _appendSystem(count == 0
             ? 'عملیات انجام شد؛ دستورکار جدیدی ایجاد نشد. احتمالاً برنامه واجد شرایطی نمانده یا رویداد آن قبلاً تولید شده است.'
             : 'عملیات با موفقیت انجام شد. ' + count.toString() + ' دستورکار جدید تولید و به برنامه‌های PM مربوط متصل شد.');
@@ -407,6 +413,23 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
     } else {
       _appendSystem('برای اجرای این عملیات، اتصال API و مجوز نوشتن لازم است. در حالت آفلاین فقط می‌توان گزارش‌ها را مشاهده کرد.');
     }
+  }
+
+  Future<void> _refreshData() async {
+    DemoApiSession.beginReadCycle();
+    final api = DemoApiSession.client;
+    final results = await Future.wait([
+      api.listAssetRegistry(),
+      api.listWorkOrders(),
+      api.listDuePlans(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _assets = results[0];
+      _orders = results[1];
+      _duePlans = results[2];
+    });
+    await widget.onDataChanged();
   }
 
   void _appendSystem(String text) {
