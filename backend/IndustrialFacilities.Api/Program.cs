@@ -2,8 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
-using IndustrialFacilities.Api.Features.WorkOrders;using IndustrialFacilities.Api.Features.PreventiveMaintenance;
-
+using IndustrialFacilities.Api.Features.Development;
+using IndustrialFacilities.Api.Features.PreventiveMaintenance;
+using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
+builder.Services.AddScoped<DevelopmentDemoSeeder>();
 builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -34,26 +36,65 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var authority = builder.Configuration["Authentication:Authority"];
-        var audience = builder.Configuration["Authentication:Audience"];
-
-        if (!string.IsNullOrWhiteSpace(authority))
-        {
-            options.Authority = authority;
-        }
-
-        if (!string.IsNullOrWhiteSpace(audience))
-        {
-            options.Audience = audience;
-        }
-
-        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+
+        var developmentSigningKey = builder.Configuration["Authentication:DevelopmentSigningKey"];
+        if (builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(developmentSigningKey))
         {
-            NameClaimType = "sub",
-            RoleClaimType = "role"
-        };
+            byte[] keyBytes;
+            try
+            {
+                keyBytes = Convert.FromBase64String(developmentSigningKey);
+            }
+            catch (FormatException exception)
+            {
+                throw new InvalidOperationException(
+                    "Authentication:DevelopmentSigningKey must be a Base64-encoded key.",
+                    exception);
+            }
+
+            if (keyBytes.Length < 32)
+            {
+                throw new InvalidOperationException(
+                    "Authentication:DevelopmentSigningKey must contain at least 256 bits.");
+            }
+
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
+                ValidateIssuer = true,
+                ValidIssuer = builder.Configuration["Authentication:DevelopmentIssuer"] ?? "ifcmms-local-demo",
+                ValidateAudience = true,
+                ValidAudience = builder.Configuration["Authentication:DevelopmentAudience"] ?? "ifcmms-local-client",
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = "name",
+                RoleClaimType = "role"
+            };
+        }
+        else
+        {
+            var authority = builder.Configuration["Authentication:Authority"];
+            var audience = builder.Configuration["Authentication:Audience"];
+
+            if (!string.IsNullOrWhiteSpace(authority))
+            {
+                options.Authority = authority;
+            }
+
+            if (!string.IsNullOrWhiteSpace(audience))
+            {
+                options.Audience = audience;
+            }
+
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                NameClaimType = "sub",
+                RoleClaimType = "role"
+            };
+        }
     });
 
 builder.Services.AddAuthorization(options =>
@@ -132,6 +173,7 @@ app.MapGet("/api/v1/info", () =>
 app.MapAssetRegistryEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapPreventiveMaintenanceEndpoints();
+app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
 {
@@ -139,6 +181,17 @@ if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
     var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
     await migrator.ApplyAsync();
     return;
+}
+
+if (app.Environment.IsDevelopment() &&
+    builder.Configuration.GetValue<bool>("Demo:SeedData"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
+    await migrator.ApplyAsync();
+
+    var seeder = scope.ServiceProvider.GetRequiredService<DevelopmentDemoSeeder>();
+    await seeder.SeedAsync();
 }
 
 app.Run();

@@ -153,3 +153,72 @@ class PreventiveMaintenanceApiClient {
     }
   }
 }
+
+
+Future<String> requestDevelopmentToken({
+  required String baseUrl,
+  required String username,
+  required String password,
+}) async {
+  final normalizedBaseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+  final uri = Uri.parse(normalizedBaseUrl + '/api/v1/dev-auth/login');
+  if (!uri.hasScheme ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.host.isEmpty) {
+    throw const FormatException(
+      'آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.',
+    );
+  }
+
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15);
+  try {
+    final request = await client
+        .postUrl(uri)
+        .timeout(const Duration(seconds: 25));
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    request.headers.set(
+      HttpHeaders.contentTypeHeader,
+      'application/json; charset=utf-8',
+    );
+    request.write(jsonEncode({'username': username, 'password': password}));
+
+    final response = await request.close().timeout(
+      const Duration(seconds: 30),
+    );
+    final responseText = await utf8.decoder
+        .bind(response)
+        .join()
+        .timeout(const Duration(seconds: 30));
+
+    Object? decoded;
+    if (responseText.trim().isNotEmpty) {
+      try {
+        decoded = jsonDecode(responseText);
+      } on FormatException {
+        decoded = responseText;
+      }
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      var message = 'ورود دمو ناموفق بود (' +
+          response.statusCode.toString() +
+          ').';
+      if (response.statusCode == 401) {
+        message = 'نام کاربری یا رمز عبور مدیر نمونه صحیح نیست.';
+      } else if (response.statusCode == 404) {
+        message = 'ورود دمو روی این سرور فعال نیست؛ از اتصال با توکن دستی استفاده کنید.';
+      } else if (decoded is Map) {
+        message = (decoded['detail'] ?? decoded['title'] ?? message).toString();
+      }
+      throw ApiException(response.statusCode, message);
+    }
+
+    if (decoded is Map && decoded['accessToken'] is String) {
+      return decoded['accessToken'] as String;
+    }
+    throw const FormatException('پاسخ ورود سرور فاقد توکن دسترسی معتبر است.');
+  } finally {
+    client.close(force: true);
+  }
+}

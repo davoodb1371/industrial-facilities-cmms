@@ -22,12 +22,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:DefaultConnection"] =
-                    "Host=127.0.0.1;Port=5432;Database=ifcmms_test;Username=ifcmms;Password=ifcmms_test_password"
+                    "Host=127.0.0.1;Port=5432;Database=ifcmms_test;Username=ifcmms;Password=ifcmms_test_password",
+                ["Authentication:DevelopmentSigningKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                ["Authentication:DevelopmentIssuer"] = "ifcmms-local-demo",
+                ["Authentication:DevelopmentAudience"] = "ifcmms-local-client",
+                ["Demo:EnableLocalLogin"] = "true",
+                ["DevelopmentAuth:Username"] = "demo-admin",
+                ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
+                ["DevelopmentAuth:UserId"] = "99999999-9999-4999-8999-999999999999",
+                ["DevelopmentAuth:TenantId"] = "7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001"
             });
         });
 

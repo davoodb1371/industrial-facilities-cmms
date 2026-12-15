@@ -11,8 +11,11 @@ class PreventiveMaintenancePage extends StatefulWidget {
 }
 
 class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
-  final _baseUrlController = TextEditingController();
+  final _baseUrlController =
+      TextEditingController(text: 'http://127.0.0.1:5080');
   final _tokenController = TextEditingController();
+  final _usernameController = TextEditingController(text: 'demo-admin');
+  final _passwordController = TextEditingController(text: 'Demo-Only-2026!');
 
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _plans = [];
@@ -24,7 +27,35 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   void dispose() {
     _baseUrlController.dispose();
     _tokenController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _connectWithDemoLogin() async {
+    final baseUrl = _baseUrlController.text.trim();
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    if (baseUrl.isEmpty || username.isEmpty || password.isEmpty) {
+      _showMessage('آدرس API، نام کاربری و رمز عبور را وارد کنید.');
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      final token = await requestDevelopmentToken(
+        baseUrl: baseUrl,
+        username: username,
+        password: password,
+      );
+      await _initializeConnection(token);
+      _tokenController.text = token;
+      _showMessage('ورود موفق بود؛ اطلاعات نمونه دریافت شد.');
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _connect() async {
@@ -37,28 +68,30 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
 
     setState(() => _loading = true);
     try {
-      final client = PreventiveMaintenanceApiClient(
-        baseUrl: baseUrl,
-        bearerToken: token,
-      );
-      final plans = await client.listPlans();
-      final duePlans = await client.listDuePlans();
-      final assets = await client.listAssets();
-      if (!mounted) return;
-      setState(() {
-        _api = client;
-        _plans = plans;
-        _duePlans = duePlans;
-        _assets = assets;
-      });
-      _showMessage(
-        'اتصال برقرار شد؛ ' + plans.length.toString() + ' برنامه دریافت شد.',
-      );
+      await _initializeConnection(token);
+      _showMessage('اتصال برقرار شد؛ اطلاعات دریافت شد.');
     } catch (error) {
       _showMessage(_friendlyError(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _initializeConnection(String token) async {
+    final client = PreventiveMaintenanceApiClient(
+      baseUrl: _baseUrlController.text.trim(),
+      bearerToken: token,
+    );
+    final plans = await client.listPlans();
+    final duePlans = await client.listDuePlans();
+    final assets = await client.listAssets();
+    if (!mounted) return;
+    setState(() {
+      _api = client;
+      _plans = plans;
+      _duePlans = duePlans;
+      _assets = assets;
+    });
   }
 
   Future<void> _reload() async {
@@ -278,25 +311,53 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
-                    controller: _tokenController,
-                    obscureText: true,
-                    maxLines: 1,
+                    controller: _usernameController,
                     decoration: const InputDecoration(
-                      labelText: 'توکن دسترسی (Bearer)',
+                      labelText: 'نام کاربری مدیر نمونه',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'توکن فقط تا زمان بسته‌شدن این صفحه در حافظه نگه‌داری می‌شود. '
-                    'در Android، آدرس باید به سرور قابل دسترسی از شبکه تلفن اشاره کند؛ '
-                    'از HTTPS استفاده کنید.',
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    maxLines: 1,
+                    decoration: const InputDecoration(
+                      labelText: 'رمز عبور مدیر نمونه',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: _loading ? null : _connect,
-                    icon: const Icon(Icons.link),
-                    label: const Text('اتصال و دریافت اطلاعات'),
+                    onPressed: _loading ? null : _connectWithDemoLogin,
+                    icon: const Icon(Icons.login),
+                    label: const Text('ورود دمو و دریافت اطلاعات'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'ورود دمو فقط در بسته محلی ویندوز فعال است و برای استفاده عملیاتی یا شبکه کارخانه نیست.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  ExpansionTile(
+                    title: const Text('اتصال با توکن دستی (سرور عملیاتی)'),
+                    children: [
+                      TextField(
+                        controller: _tokenController,
+                        obscureText: true,
+                        maxLines: 1,
+                        decoration: const InputDecoration(
+                          labelText: 'توکن دسترسی (Bearer)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _loading ? null : _connect,
+                        icon: const Icon(Icons.link),
+                        label: const Text('اتصال با توکن'),
+                      ),
+                    ],
                   ),
                   if (_loading) ...[
                     const SizedBox(height: 16),

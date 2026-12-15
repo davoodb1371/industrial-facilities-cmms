@@ -57,6 +57,7 @@
 | [وضعیت فاز صفر و نمونه فنی](docs/PHASE_ZERO_STATUS_FA.md) | وضعیت واقعی، محدودیت‌ها و گام بعد |
 | [مشخصات بانک تجهیزات](docs/ASSET_REGISTRY_SPEC_FA.md) | API، شناسنامه و فیلدهای پویا |
 | [مشخصات هویت و دسترسی](docs/IDENTITY_ACCESS_SPEC_FA.md) | عضویت tenant، نقش‌ها و ورود امن |
+| [راهنمای اجرای نمونه ویندوز](docs/LOCAL_DEMO_WINDOWS_FA.md) | اجرای API محلی، ورود دمو و داده‌های نمونه |
 
 ## وضعیت فعلی
 

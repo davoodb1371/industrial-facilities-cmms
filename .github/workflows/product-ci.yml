@@ -134,6 +134,19 @@ jobs:
         run: flutter pub get
       - name: Build Windows desktop
         run: flutter build windows --release
+      - name: Set up .NET 10 for bundled API
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish local demo API
+        run: dotnet publish ../../backend/IndustrialFacilities.Api/IndustrialFacilities.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o build/windows/x64/runner/Release/api
+      - name: Add demo launch scripts
+        shell: pwsh
+        run: |
+          Copy-Item ../../tools/windows/Run-IFCMMS-Demo.ps1 build/windows/x64/runner/Release/
+          Copy-Item ../../tools/windows/Run-IFCMMS-Demo.cmd build/windows/x64/runner/Release/
+          Copy-Item ../../tools/windows/Stop-IFCMMS-Demo.ps1 build/windows/x64/runner/Release/
+          Copy-Item ../../tools/windows/Stop-IFCMMS-Demo.cmd build/windows/x64/runner/Release/
       - name: Upload Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
