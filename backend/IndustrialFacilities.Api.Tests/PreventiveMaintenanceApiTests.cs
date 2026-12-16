@@ -154,8 +154,9 @@ public sealed class PreventiveMaintenanceApiTests : IClassFixture<ApiFactory>, I
         using var workOrdersResponse = await _client.GetAsync("/api/v1/work-orders");
         Assert.Equal(HttpStatusCode.OK, workOrdersResponse.StatusCode);
         using var workOrdersDocument = JsonDocument.Parse(await workOrdersResponse.Content.ReadAsStringAsync());
-        Assert.Single(workOrdersDocument.RootElement.EnumerateArray()
-            .Where(item => item.GetProperty("id").GetGuid() == generatedWorkOrderId));
+        Assert.Single(
+            workOrdersDocument.RootElement.EnumerateArray(),
+            item => item.GetProperty("id").GetGuid() == generatedWorkOrderId);
     }
 
 }
