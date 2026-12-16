@@ -26,6 +26,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     _searchController.addListener(() {
       if (mounted) setState(() => _search = _searchController.text.trim().toLowerCase());
     });
@@ -43,8 +44,22 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     await _load();
   }
 
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _assets = [];
+      _sites = [];
+      _families = [];
+      _locations = [];
+      _tokenController.clear();
+    });
+    _message('نشست ورود منقضی یا رد شد؛ لطفاً دوباره وارد شوید.');
+  }
+
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _baseUrlController.dispose();
     _tokenController.dispose();
     _searchController.dispose();
