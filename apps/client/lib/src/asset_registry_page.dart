@@ -658,7 +658,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       .replaceAll('ي', 'ی')
       .replaceAll('ك', 'ک')
       .replaceAll('‌', ' ')
-      .replaceAll(RegExp(r'\\s+'), ' ');
+      .replaceAll(RegExp(r'\s+'), ' ');
 
   Future<Map<String, String>> _ensureReferenceEquipmentType(
     PreventiveMaintenanceApiClient api,
