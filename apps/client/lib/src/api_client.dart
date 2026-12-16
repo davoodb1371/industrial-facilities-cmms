@@ -151,6 +151,19 @@ class PreventiveMaintenanceApiClient {
         body: {'expectedVersion': expectedVersion},
       ));
 
+  Future<Map<String, dynamic>> revisePreventivePlanChecklist(
+    String planId, {
+    required int expectedVersion,
+    required List<Map<String, dynamic>> fields,
+  }) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/preventive-maintenance/plans/' + planId + '/checklist',
+        body: {
+          'expectedVersion': expectedVersion,
+          'schema': {'fields': fields},
+        },
+      ));
+
   Future<List<Map<String, dynamic>>> listTenantMembers() =>
       _getList('/api/v1/access/members');
 
