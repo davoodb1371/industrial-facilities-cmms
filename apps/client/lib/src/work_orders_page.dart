@@ -878,12 +878,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                   ),
                 ),
               if (_api != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
                   child: Card(
                     margin: EdgeInsets.zero,
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: EdgeInsets.all(12),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
