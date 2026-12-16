@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'access_management_page.dart';
 import 'api_client.dart';
 import 'asset_registry_page.dart';
 import 'dashboard_visuals.dart';
@@ -127,7 +128,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'IFCMMS',
+                      'DABERIA',
                       style: TextStyle(
                         color: Color(0xFF153946),
                         fontSize: 15,
@@ -320,6 +321,13 @@ class _AppHomePageState extends State<AppHomePage> {
                                 subtitle: 'فرم‌های کنترل‌شده و چاپ A4',
                                 accent: const Color(0xFF528A69),
                                 onTap: () => _open(context, const FormsDocumentsPage()),
+                              ),
+                              _ModuleCard(
+                                icon: Icons.admin_panel_settings_rounded,
+                                title: 'مدیریت کاربران و دسترسی',
+                                subtitle: 'تعریف نقش مدیر، برنامه‌ریز و تکنسین',
+                                accent: const Color(0xFF7765A8),
+                                onTap: () => _open(context, const AccessManagementPage()),
                               ),
                             ],
                           ),
@@ -544,7 +552,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 490),
                       child: Text(
-                        'تصویر یکپارچه از دارایی‌ها، قابلیت اطمینان تجهیزات و عملیات تعمیراتی کارخانه',
+                        'تصویر یکپارچه دارایی‌ها، برنامه‌های نگهداری و عملیات تعمیراتی کارخانه',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: .79),
                           fontSize: 12,
@@ -647,7 +655,7 @@ class _AppHomePageState extends State<AppHomePage> {
             SizedBox(width: 9),
             Expanded(
               child: Text(
-                'IFCMMS  •  سامانه مدیریت دارایی و نگهداری تأسیسات صنعتی',
+                'DABERIA  •  دابریا | مهندسی دارایی و نگهداری',
                 style: TextStyle(
                   color: Color(0xFF607D88),
                   fontSize: 10,

@@ -171,3 +171,12 @@ This file is the durable record of decisions that affect product scope, architec
 - **Evidence:** Product CI run 27 passed all five jobs; 15 API integration tests passed against PostgreSQL 18 with zero failed/skipped. https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49237337690
 - **Consequences:** Database-backed membership authorization remains mandatory for tenant-scoped API policies. OIDC account/token issuance is a separate follow-up.
 - **Review:** After OpenIddict OIDC endpoints and membership administration workflow are implemented.
+
+## D-018 — DABERIA brand and operations-first engineering workspace
+
+- **Date:** 2026-12-16
+- **Status:** Accepted by product owner
+- **Context:** The first command-center presentation relied too heavily on generic KPI cards, a derived 0–100 readiness gauge, and a reliability-indicator section whose source data definitions are not yet mature enough for operational use.
+- **Decision:** The product brand is **DABERIA | دابریا**. Keep the technical repository, package identifier, and existing QR payload prefix stable for compatibility. Remove MTTR/MTBF/Availability and other reliability-index panels from the current dashboard and report screen. Present operational facts instead: overdue PM, critical/emergency orders, unassigned work, incomplete asset identity, and a traceable engineering work queue with work-order number, equipment reference, priority, status, and due date. Do not present an arbitrary 0–100 score as a measured engineering result.
+- **Consequences:** Android launcher and Windows title use DABERIA; PDF outputs and API product information use the same brand. Reliability formulas remain in the reporting specification for future approval but are not exposed as dashboard KPI cards in this product iteration.
+- **Review:** After engineering work-planning, measurement records, failure coding, operating hours, and downtime definitions are mature enough to support formally approved reliability reporting.

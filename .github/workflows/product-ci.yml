@@ -79,12 +79,12 @@ jobs:
           dart format lib test
           dart format --output=none --set-exit-if-changed lib test
       - name: Archive formatted Flutter sources
-        run: tar -czf /tmp/ifcmms-formatted-client.tar.gz lib test
+        run: tar -czf /tmp/daberia-client-source.tar.gz lib test
       - name: Upload formatted Flutter sources
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ifcmms-formatted-client-source
-          path: /tmp/ifcmms-formatted-client.tar.gz
+          name: daberia-client-source
+          path: /tmp/daberia-client-source.tar.gz
           if-no-files-found: error
           retention-days: 7
       - name: Analyze
@@ -109,6 +109,45 @@ jobs:
           cache: true
       - name: Generate Android runner
         run: flutter create --platforms=android --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Set DABERIA Android launcher name
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text(encoding="utf-8")
+          updated, count = re.subn(r'android:label="[^"]+"', 'android:label="DABERIA - دابریا"', source, count=1)
+          if count != 1:
+              raise SystemExit("Android manifest application label was not found exactly once.")
+          path.write_text(updated, encoding="utf-8")
+          PY
+      - name: Prefer Google-hosted Maven Central mirror
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          newline = chr(10)
+          # Keep this ahead of Maven Central to avoid transient public-repository rate limits.
+          mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }' + newline
+          settings = Path("android/settings.gradle.kts")
+          settings_text = settings.read_text(encoding="utf-8")
+          marker = "    repositories {" + newline
+          if settings_text.count(marker) != 1:
+              raise SystemExit("Unexpected Android settings.gradle.kts repository layout")
+          settings_text = settings_text.replace(marker, marker + mirror, 1)
+          settings.write_text(settings_text, encoding="utf-8")
+
+          build = Path("android/build.gradle.kts")
+          build_text = build.read_text(encoding="utf-8")
+          if build_text.count(marker) != 1:
+              raise SystemExit("Unexpected Android build.gradle.kts repository layout")
+          build_text = build_text.replace(marker, marker + mirror, 1)
+          build.write_text(build_text, encoding="utf-8")
+          print("Google-hosted Maven Central mirror added before Maven Central in plugin and dependency repositories.")
+          PY
       - name: Resolve packages
         run: flutter pub get
       - name: Build debug APK with Maven Central retry
@@ -127,7 +166,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: if-cmms-android-debug
+          name: daberia-android-debug
           path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -152,6 +191,27 @@ jobs:
           cache: true
       - name: Generate Windows runner
         run: flutter create --platforms=windows --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Set DABERIA Windows application identity
+        shell: pwsh
+        run: |
+          $mainPath = "windows/runner/main.cpp"
+          $mainSource = Get-Content -Raw $mainPath
+          $titlePattern = [regex]::new('window\.Create\(L"[^"]+"')
+          $mainUpdated = $titlePattern.Replace($mainSource, 'window.Create(L"DABERIA"', 1)
+          if ($mainUpdated -eq $mainSource) {
+            throw "Could not locate the Windows runner window title."
+          }
+          Set-Content -Path $mainPath -Value $mainUpdated -Encoding utf8
+
+          $resourcePath = "windows/runner/Runner.rc"
+          if (Test-Path $resourcePath) {
+            $resourceSource = Get-Content -Raw $resourcePath
+            $fileDescriptionPattern = [regex]::new('(VALUE "FileDescription",\s*)"[^"]+"')
+            $productNamePattern = [regex]::new('(VALUE "ProductName",\s*)"[^"]+"')
+            $resourceSource = $fileDescriptionPattern.Replace($resourceSource, '$1"DABERIA"', 1)
+            $resourceSource = $productNamePattern.Replace($resourceSource, '$1"DABERIA"', 1)
+            Set-Content -Path $resourcePath -Value $resourceSource -Encoding utf8
+          }
       - name: Resolve packages
         run: flutter pub get
       - name: Build Windows desktop
@@ -249,7 +309,7 @@ jobs:
       - name: Upload Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: if-cmms-windows-x64-poc
+          name: daberia-windows-x64
           path: apps/client/build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 14

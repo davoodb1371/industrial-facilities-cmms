@@ -85,6 +85,14 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssets() =>
       _getList('/api/v1/preventive-maintenance/assets');
 
+  Future<Map<String, dynamic>> installStandardMaintenanceForAsset(
+    String assetId,
+  ) async => _asMap(await _request(
+        'POST',
+        '/api/v1/reference-plant/assets/' + assetId + '/install-maintenance',
+        body: const {},
+      ));
+
   Future<List<Map<String, dynamic>>> listSites() =>
       _getList('/api/v1/sites');
 
@@ -127,11 +135,69 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetRegistry() =>
       _getList('/api/v1/assets');
 
-  Future<List<Map<String, dynamic>>> listWorkOrders({String? assetId}) =>
-      _getList(
-        '/api/v1/work-orders' +
-            (assetId == null ? '' : '?assetId=' + Uri.encodeQueryComponent(assetId)),
-      );
+  Future<List<Map<String, dynamic>>> listWorkOrders({
+    String? assetId,
+    bool assignedToMe = false,
+    bool includeClosed = false,
+  }) {
+    final query = <String, String>{
+      if (assetId != null) 'assetId': assetId,
+      if (assignedToMe) 'assignedToMe': 'true',
+      if (includeClosed) 'includeClosed': 'true',
+    };
+    final suffix = query.isEmpty ? '' : '?' + Uri(queryParameters: query).query;
+    return _getList('/api/v1/work-orders' + suffix);
+  }
+
+  Future<List<Map<String, dynamic>>> listWorkOrderAssignees() =>
+      _getList('/api/v1/work-orders/assignees');
+
+  Future<Map<String, dynamic>> issuePreventivePlanWorkOrder(
+    String planId, {
+    required int expectedVersion,
+  }) async => _asMap(await _request(
+        'POST',
+        '/api/v1/preventive-maintenance/plans/' + planId + '/issue',
+        body: {'expectedVersion': expectedVersion},
+      ));
+
+  Future<Map<String, dynamic>> revisePreventivePlanChecklist(
+    String planId, {
+    required int expectedVersion,
+    required List<Map<String, dynamic>> fields,
+  }) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/preventive-maintenance/plans/' + planId + '/checklist',
+        body: {
+          'expectedVersion': expectedVersion,
+          'schema': {'fields': fields},
+        },
+      ));
+
+  Future<List<Map<String, dynamic>>> listTenantMembers() =>
+      _getList('/api/v1/access/members');
+
+  Future<Map<String, dynamic>> saveTenantMember(
+    String userId, {
+    required String displayName,
+    String? email,
+    required List<String> roleCodes,
+  }) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/access/members/' + userId,
+        body: {
+          'displayName': displayName,
+          'email': email,
+          'roleCodes': roleCodes,
+        },
+      ));
+
+  Future<void> revokeTenantMember(String userId) async {
+    await _request('DELETE', '/api/v1/access/members/' + userId);
+  }
+
+  Future<List<Map<String, dynamic>>> listWorkOrderHistory(String workOrderId) =>
+      _getList('/api/v1/work-orders/' + workOrderId + '/history');
 
   Future<List<Map<String, dynamic>>> listFormTemplates({
     bool includeInactive = false,
@@ -253,6 +319,38 @@ class PreventiveMaintenanceApiClient {
           body: {
             'expectedVersion': expectedVersion,
             'comment': 'Started from demo client',
+          },
+        ),
+      );
+
+  Future<Map<String, dynamic>> holdWorkOrder(
+    String id, {
+    required int expectedVersion,
+    required String reason,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/hold',
+          body: {
+            'expectedVersion': expectedVersion,
+            'comment': reason,
+          },
+        ),
+      );
+
+  Future<Map<String, dynamic>> resumeWorkOrder(
+    String id, {
+    required int expectedVersion,
+    required String comment,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/resume',
+          body: {
+            'expectedVersion': expectedVersion,
+            'comment': comment,
           },
         ),
       );

@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Domain.Entities;
+using Microsoft.Extensions.DependencyInjection;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
 using Xunit;
@@ -75,6 +78,8 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
         using var otherTenantClient = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
         using var response = await otherTenantClient.GetAsync($"/api/v1/work-orders/{created.Id}");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var historyResponse = await otherTenantClient.GetAsync($"/api/v1/work-orders/{created.Id}/history");
+        Assert.Equal(HttpStatusCode.NotFound, historyResponse.StatusCode);
     }
 
     [Fact]
@@ -115,6 +120,73 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.Equal(WorkOrderStatus.Completed, result.Status);
         Assert.Equal(75, result.ActualDurationMinutes);
         Assert.Equal(4, result.Version);
+    }
+
+    [Fact]
+    public async Task Work_order_can_be_put_on_hold_resumed_and_its_history_is_readable()
+    {
+        var created = await CreateOrderAsync();
+
+        using (var assign = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/assign",
+            new { assignedToUserId = ApiFactory.TestUser, expectedVersion = created.Version, comment = "Assigned for hold test" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+        }
+
+        await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.Technician);
+        using (var start = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/start",
+            new { expectedVersion = 2, comment = "Started for hold test" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        }
+
+        using (var invalidHold = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/hold",
+            new { expectedVersion = 3, comment = " " }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, invalidHold.StatusCode);
+        }
+
+        using (var hold = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/hold",
+            new { expectedVersion = 3, comment = "Waiting for isolation permit" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, hold.StatusCode);
+            var held = await hold.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+            Assert.NotNull(held);
+            Assert.Equal(WorkOrderStatus.OnHold, held.Status);
+            Assert.Equal(4, held.Version);
+        }
+
+        using (var blockedCompletion = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/complete",
+            new { expectedVersion = 4, workPerformed = "Attempt while paused", actualDurationMinutes = 20, comment = "Must stay on hold" }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, blockedCompletion.StatusCode);
+        }
+
+        using (var resume = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{created.Id}/resume",
+            new { expectedVersion = 4, comment = "Permit received; work resumed" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resume.StatusCode);
+            var resumed = await resume.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+            Assert.NotNull(resumed);
+            Assert.Equal(WorkOrderStatus.InProgress, resumed.Status);
+            Assert.Equal(5, resumed.Version);
+        }
+
+        using var historyResponse = await _client.GetAsync($"/api/v1/work-orders/{created.Id}/history");
+        Assert.Equal(HttpStatusCode.OK, historyResponse.StatusCode);
+        var history = await historyResponse.Content.ReadFromJsonAsync<List<WorkOrderStatusHistoryResponse>>(JsonOptions);
+        Assert.NotNull(history);
+        Assert.Equal(
+            new[] { WorkOrderStatus.Open, WorkOrderStatus.Assigned, WorkOrderStatus.InProgress, WorkOrderStatus.OnHold, WorkOrderStatus.InProgress },
+            history.Select(item => item.ToStatus).ToArray());
+        Assert.Contains(history, item => item.Comment == "Waiting for isolation permit");
+        Assert.Contains(history, item => item.Comment == "Permit received; work resumed");
     }
 
     [Fact]
@@ -300,4 +372,57 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.NotNull(result);
         return result;
     }
+    [Fact]
+    public async Task Technician_can_only_read_work_orders_assigned_to_their_own_user_id()
+    {
+        var assignedOrder = await CreateOrderAsync();
+        using (var assign = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{assignedOrder.Id}/assign",
+            new
+            {
+                assignedToUserId = ApiFactory.TestUser,
+                expectedVersion = assignedOrder.Version,
+                comment = "Assign to the first technician"
+            }))
+        {
+            Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+        }
+
+        var otherUserId = Guid.Parse("88888888-8888-4888-8888-888888888888");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+            var membershipId = Guid.NewGuid();
+            db.TenantMemberships.Add(new TenantMembership
+            {
+                Id = membershipId,
+                TenantId = ApiFactory.TenantA,
+                UserId = otherUserId,
+                DisplayName = "Technician Two",
+                IsActive = true,
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            });
+            db.TenantMembershipRoles.Add(new TenantMembershipRole
+            {
+                MembershipId = membershipId,
+                RoleCode = TenantRoleCodes.Technician,
+                AssignedAtUtc = DateTimeOffset.UtcNow,
+                AssignedByUserId = ApiFactory.TestUser
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var otherTechnician = _factory.CreateAuthenticatedClient(ApiFactory.TenantA, otherUserId);
+        using var hiddenDetails = await otherTechnician.GetAsync($"/api/v1/work-orders/{assignedOrder.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenDetails.StatusCode);
+        using var hiddenHistory = await otherTechnician.GetAsync($"/api/v1/work-orders/{assignedOrder.Id}/history");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenHistory.StatusCode);
+        using var hiddenList = await otherTechnician.GetAsync("/api/v1/work-orders");
+        Assert.Equal(HttpStatusCode.OK, hiddenList.StatusCode);
+        var visible = await hiddenList.Content.ReadFromJsonAsync<List<WorkOrderResponse>>(JsonOptions);
+        Assert.NotNull(visible);
+        Assert.DoesNotContain(visible, item => item.Id == assignedOrder.Id);
+    }
+
+
 }

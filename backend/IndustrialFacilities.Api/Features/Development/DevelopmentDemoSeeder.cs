@@ -114,10 +114,15 @@ public sealed class DevelopmentDemoSeeder(FacilitiesDbContext db)
                  'بررسی نشتی، صدا، لرزش، وضعیت کوپلینگ و گریس‌کاری طبق دستورالعمل تأییدشده کارخانه.',
                  'Days', 30, EXTRACT(DAY FROM CURRENT_DATE)::integer,
                  CURRENT_DATE = (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month - 1 day')::date,
-                 CURRENT_DATE, 30, TRUE, TRUE, NULL, NOW(),
+                 CURRENT_DATE, 30, FALSE, TRUE, NULL, NOW(),
                  '99999999-9999-4999-8999-999999999999', NOW(),
                  '99999999-9999-4999-8999-999999999999', 1)
             ON CONFLICT ("Id") DO NOTHING;
+
+            UPDATE "TenantMemberships"
+            SET "DisplayName" = COALESCE("DisplayName", 'مدیر نمونه')
+            WHERE "TenantId" = '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001'
+              AND "UserId" = '99999999-9999-4999-8999-999999999999';
             """,
             cancellationToken);
 }

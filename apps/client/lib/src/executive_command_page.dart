@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'access_management_page.dart';
 import 'asset_registry_page.dart';
 import 'asset_workbench_page.dart';
 import 'forms_documents_page.dart';
@@ -31,6 +32,19 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   bool _connected = false;
   bool _hasSession = false;
   DateTime? _lastUpdated;
+
+  static const int _dashboardSection = 0;
+  static const int _assetsSection = 1;
+  static const int _pmSection = 2;
+  static const int _ordersSection = 3;
+  static const int _reportsSection = 4;
+  static const int _referenceSection = 5;
+  static const int _formsSection = 6;
+  static const int _assistantSection = 7;
+  static const int _accessSection = 8;
+
+  int _activeSection = _dashboardSection;
+  final Set<int> _visitedSections = {_dashboardSection};
 
   MaintenanceInsightSnapshot get _insights => MaintenanceInsightSnapshot.build(
         assets: _assets,
@@ -96,66 +110,77 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     }
   }
 
-  Future<void> _open(Widget page) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => page),
-    );
-    if (mounted) await _loadDashboard();
+  void _selectSection(int section) {
+    if (section < _dashboardSection || section > _accessSection || !mounted) return;
+    setState(() {
+      _activeSection = section;
+      _visitedSections.add(section);
+    });
   }
 
-  Future<void> _openCopilot() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => MaintenanceCopilotPage(
+  Future<void> _open(Widget page) async {
+    if (page is AssetRegistryPage) {
+      _selectSection(_assetsSection);
+    } else if (page is PreventiveMaintenancePage) {
+      _selectSection(_pmSection);
+    } else if (page is WorkOrdersPage) {
+      _selectSection(_ordersSection);
+    } else if (page is ReportsPage) {
+      _selectSection(_reportsSection);
+    } else if (page is ReferencePlantPage) {
+      _selectSection(_referenceSection);
+    } else if (page is FormsDocumentsPage) {
+      _selectSection(_formsSection);
+    } else {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => page),
+      );
+      if (mounted) await _loadDashboard();
+    }
+  }
+
+  void _openCopilot() => _selectSection(_assistantSection);
+
+  Widget _sectionContent(int section, {required bool wide}) {
+    switch (section) {
+      case _dashboardSection:
+        return Column(
+          children: [
+            _topBar(wide: wide),
+            Expanded(
+              child: _hasSession
+                  ? RefreshIndicator(
+                      onRefresh: _loadDashboard,
+                      color: const Color(0xFF0D8580),
+                      child: _dashboardBody(MediaQuery.of(context).size.width),
+                    )
+                  : _connectionRequired(),
+            ),
+          ],
+        );
+      case _assetsSection:
+        return const AssetRegistryPage();
+      case _pmSection:
+        return const PreventiveMaintenancePage();
+      case _ordersSection:
+        return const WorkOrdersPage();
+      case _reportsSection:
+        return const ReportsPage();
+      case _referenceSection:
+        return const ReferencePlantPage();
+      case _formsSection:
+        return const FormsDocumentsPage();
+      case _accessSection:
+        return const AccessManagementPage();
+      case _assistantSection:
+        return MaintenanceCopilotPage(
           assets: _assets,
           orders: _orders,
           duePlans: _duePlans,
           onDataChanged: _loadDashboard,
-        ),
-      ),
-    );
-    if (mounted) await _loadDashboard();
-  }
-
-  Future<void> _generateDueOrders() async {
-    if (!_connected || _insights.autoGenerationEligibleCount == 0) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تولید دستورکارهای سررسیدشده'),
-          content: const Text(
-            'فقط برای برنامه‌های فعال که گزینه «تولید خودکار دستورکار» برای آن‌ها روشن است و موعدشان رسیده، دستورکار ایجاد می‌شود. رکوردهای قبلی حذف یا تکرار نمی‌شوند. ادامه می‌دهی؟',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('بازگشت'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('تولید دستورکار'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _loading = true);
-    try {
-      final result = await DemoApiSession.client.generateDue();
-      final count = (result['generatedCount'] as num?)?.toInt() ?? 0;
-      await _loadDashboard();
-      if (!mounted) return;
-      _notify(count == 0
-          ? 'دستورکار جدیدی تولید نشد؛ ممکن است موعدی نرسیده باشد یا قبلاً تولید شده باشد.'
-          : count.toString() + ' دستورکار از برنامه‌های سررسیدشده ایجاد شد.');
-    } catch (error) {
-      _notify('تولید دستورکار ناموفق بود: ' + error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+        );
+      default:
+        return const SizedBox.shrink();
     }
   }
 
@@ -180,19 +205,14 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   children: [
                     if (wide) _sidebar(),
                     Expanded(
-                      child: Column(
-                        children: [
-                          _topBar(wide: wide),
-                          Expanded(
-                            child: _hasSession
-                                ? RefreshIndicator(
-                                    onRefresh: _loadDashboard,
-                                    color: const Color(0xFF0D8580),
-                                    child: _dashboardBody(constraints.maxWidth),
-                                  )
-                                : _connectionRequired(),
-                          ),
-                        ],
+                      child: IndexedStack(
+                        index: _activeSection,
+                        children: List<Widget>.generate(
+                          _accessSection + 1,
+                          (section) => _visitedSections.contains(section)
+                              ? _sectionContent(section, wide: wide)
+                              : const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ],
@@ -223,7 +243,12 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   color: const Color(0xFF123C49),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.factory_rounded, color: Colors.white, size: 22),
+                child: const Center(
+                  child: Text(
+                    'D',
+                    style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -1),
+                  ),
+                ),
               ),
               const SizedBox(width: 11),
             ],
@@ -232,25 +257,46 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'مرکز فرمان نگهداری و دارایی‌ها',
+                  Text(
+                    wide ? 'مرکز فرمان نگهداری و دارایی‌ها' : 'DABERIA | دابریا',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: _ink,
                       fontWeight: FontWeight.w900,
-                      fontSize: 15,
+                      fontSize: 14,
+                      letterSpacing: .25,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     _lastUpdated == null
-                        ? 'نمای یکپارچه وضعیت تجهیزات و عملیات'
+                        ? (wide ? 'نمای یکپارچه وضعیت تجهیزات و عملیات' : 'مرکز کنترل مهندسی نگهداری')
                         : 'آخرین دریافت اطلاعات: ' + _clock(_lastUpdated!),
-                    style: const TextStyle(color: _muted, fontSize: 10.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _muted, fontSize: 10),
                   ),
                 ],
               ),
             ),
             _connectionPill(),
+            if (wide) ...[
+              const SizedBox(width: 10),
+              FilledButton.tonalIcon(
+                onPressed: () => _open(const WorkOrdersPage()),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFE6F1F1),
+                  foregroundColor: const Color(0xFF176B70),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                ),
+                icon: const Icon(Icons.add_task_rounded, size: 17),
+                label: const Text(
+                  'ورود به صف دستورکار',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
             const SizedBox(width: 10),
             IconButton.filledTonal(
               onPressed: _loading ? null : _loadDashboard,
@@ -300,7 +346,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   Widget _sidebar() => Container(
-        width: 242,
+        width: 252,
         decoration: const BoxDecoration(
           color: Color(0xFF102D39),
           border: Border(left: BorderSide(color: Color(0xFF23434F))),
@@ -309,18 +355,14 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(19, 24, 19, 28),
+              padding: const EdgeInsets.fromLTRB(19, 24, 19, 25),
               child: Row(
                 children: [
                   Container(
                     width: 43,
                     height: 43,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1BA89B), Color(0xFF0C737B)],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      ),
+                      gradient: const LinearGradient(colors: [Color(0xFF1BA89B), Color(0xFF0C737B)], begin: Alignment.topRight, end: Alignment.bottomLeft),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(Icons.factory_rounded, color: Colors.white, size: 23),
@@ -330,67 +372,61 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('IFCMMS', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                        Text('DABERIA', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         SizedBox(height: 3),
-                        Text(
-                          'INDUSTRIAL INTELLIGENCE',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7),
-                        ),
+                        Text('دابریا | مهندسی نگهداری و دارایی', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+            _menuGroupLabel('کار روزانه'),
+            _navItem(Icons.grid_view_rounded, 'مرکز فرمان', selected: _activeSection == _dashboardSection, onTap: () => _selectSection(_dashboardSection)),
+            _navItem(Icons.precision_manufacturing_rounded, 'بانک تجهیزات', selected: _activeSection == _assetsSection, onTap: () => _selectSection(_assetsSection)),
+            _navItem(Icons.event_repeat_rounded, 'برنامه PM و بازرسی', selected: _activeSection == _pmSection, onTap: () => _selectSection(_pmSection)),
+            _navItem(Icons.assignment_rounded, 'صف دستورکارها', selected: _activeSection == _ordersSection, onTap: () => _selectSection(_ordersSection)),
             const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Text('فضای کاری', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 9),
+              child: Text('کنترل و مستندات', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
             ),
-            _navItem(Icons.grid_view_rounded, 'مرکز فرمان', selected: true, onTap: () {}),
-            _navItem(Icons.precision_manufacturing_rounded, 'بانک تجهیزات', onTap: () => _open(const AssetRegistryPage())),
-            _navItem(Icons.assignment_rounded, 'دستورکارها', onTap: () => _open(const WorkOrdersPage())),
-            _navItem(Icons.event_repeat_rounded, 'برنامه PM و بازرسی', onTap: () => _open(const PreventiveMaintenancePage())),
-            _navItem(Icons.analytics_rounded, 'تحلیل و گزارش‌ها', onTap: () => _open(const ReportsPage())),
-            _navItem(Icons.description_rounded, 'فرم‌ها و مدارک', onTap: () => _open(const FormsDocumentsPage())),
+            _navItem(Icons.analytics_rounded, 'گزارش عملیات', selected: _activeSection == _reportsSection, onTap: () => _selectSection(_reportsSection)),
+            _navItem(Icons.factory_rounded, 'پیکربندی کارخانه و مرجع فنی', selected: _activeSection == _referenceSection, onTap: () => _selectSection(_referenceSection)),
+            _navItem(Icons.description_rounded, 'فرم‌ها و مدارک', selected: _activeSection == _formsSection, onTap: () => _selectSection(_formsSection)),
+            _navItem(Icons.admin_panel_settings_outlined, 'مدیریت کاربران و دسترسی', selected: _activeSection == _accessSection, onTap: () => _selectSection(_accessSection)),
             const Padding(
-              padding: EdgeInsets.fromLTRB(20, 19, 20, 10),
-              child: Text('ابزارهای هوشمند', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 9),
+              child: Text('پشتیبانی تصمیم', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
             ),
-            _navItem(Icons.auto_awesome_rounded, 'دستیار نگهداری', accent: true, onTap: _openCopilot),
+            _navItem(Icons.auto_awesome_rounded, 'دستیار نگهداری', selected: _activeSection == _assistantSection, accent: true, onTap: _openCopilot),
             const Spacer(),
             Container(
               margin: const EdgeInsets.all(14),
               padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A3D49),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: const Color(0xFF2C515B)),
-              ),
+              decoration: BoxDecoration(color: const Color(0xFF1A3D49), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF2C515B))),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.verified_user_outlined, color: Color(0xFF71CFC0), size: 16),
+                      Icon(Icons.account_tree_outlined, color: Color(0xFF71CFC0), size: 16),
                       SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          'کنترل‌شده و قابل ردیابی',
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                        ),
-                      ),
+                      Expanded(child: Text('ترتیب اجرای کار', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
                     ],
                   ),
                   SizedBox(height: 7),
-                  Text('پیشنهاد هوشمند با تأیید مسئول مجاز اجرا می‌شود.', style: TextStyle(color: Color(0xFF9BB2B9), fontSize: 9, height: 1.7)),
+                  Text('تجهیز ← برنامه ← دستورکار ← ثبت اجرا و گزارش', style: TextStyle(color: Color(0xFF9BB2B9), fontSize: 9, height: 1.7)),
                 ],
               ),
             ),
           ],
         ),
+      );
+
+  Widget _menuGroupLabel(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 9),
+        child: Text(title, style: const TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
       );
 
   Widget _navItem(IconData icon, String title, {required VoidCallback onTap, bool selected = false, bool accent = false}) {
@@ -435,29 +471,64 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   Widget _bottomNavigation() => NavigationBar(
-        height: 66,
+        height: 68,
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFE3F2EF),
-        selectedIndex: 0,
+        selectedIndex: _activeSection <= _ordersSection ? _activeSection : 4,
         onDestinationSelected: (index) {
-          switch (index) {
-            case 1:
-              _open(const AssetRegistryPage());
-              break;
-            case 2:
-              _open(const WorkOrdersPage());
-              break;
-            case 3:
-              _openCopilot();
-              break;
+          if (index == 4) {
+            _showMoreMenu();
+          } else {
+            _selectSection(index);
           }
         },
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'داشبورد'),
+          NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'خانه'),
           NavigationDestination(icon: Icon(Icons.precision_manufacturing_outlined), selectedIcon: Icon(Icons.precision_manufacturing_rounded), label: 'تجهیزات'),
+          NavigationDestination(icon: Icon(Icons.event_repeat_outlined), selectedIcon: Icon(Icons.event_repeat_rounded), label: 'برنامه PM'),
           NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'دستورکار'),
-          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome_rounded), label: 'دستیار'),
+          NavigationDestination(icon: Icon(Icons.more_horiz_rounded), selectedIcon: Icon(Icons.more_horiz_rounded), label: 'بیشتر'),
         ],
+      );
+
+  Future<void> _showMoreMenu() async {
+    final section = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 2, 20, 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('بخش‌های تکمیلی', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _ink)),
+                ),
+              ),
+              _moreMenuItem(sheetContext, Icons.analytics_outlined, 'گزارش عملیات', 'آمار اجرا و سوابق نگهداری', _reportsSection),
+              _moreMenuItem(sheetContext, Icons.factory_outlined, 'پیکربندی کارخانه و مرجع فنی', 'تعریف ساختار پایه و داده‌های مرجع', _referenceSection),
+              _moreMenuItem(sheetContext, Icons.description_outlined, 'فرم‌ها و مدارک', 'چک‌لیست‌ها، فرم‌های اجرا و مستندات', _formsSection),
+              _moreMenuItem(sheetContext, Icons.admin_panel_settings_outlined, 'مدیریت کاربران و دسترسی', 'اعضا، نقش‌ها و لغو دسترسی', _accessSection),
+              _moreMenuItem(sheetContext, Icons.auto_awesome_outlined, 'دستیار نگهداری', 'تحلیل و پیشنهاد با تأیید کاربر', _assistantSection),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (section != null) _selectSection(section);
+  }
+
+  Widget _moreMenuItem(BuildContext sheetContext, IconData icon, String title, String subtitle, int section) =>
+      ListTile(
+        leading: Icon(icon, color: const Color(0xFF176B70)),
+        title: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: 10)),
+        onTap: () => Navigator.pop(sheetContext, section),
       );
 
   Widget _dashboardBody(double screenWidth) {
@@ -492,9 +563,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 rightFlex: 5,
               ),
               const SizedBox(height: 18),
+              _engineeringWorkQueue(),
+              const SizedBox(height: 18),
               _assistantBanner(insights),
               const SizedBox(height: 19),
-              _moduleShortcuts(),
+              _workflowGuide(),
               const SizedBox(height: 19),
               _engineeringNote(),
             ],
@@ -532,7 +605,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       children: [
                         Expanded(flex: 7, child: _introText(insights)),
                         const SizedBox(width: 22),
-                        Expanded(flex: 4, child: _readinessGauge(insights)),
+                        Expanded(flex: 4, child: _shiftSnapshot(insights)),
                       ],
                     )
                   : Column(
@@ -540,7 +613,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       children: [
                         _introText(insights),
                         const SizedBox(height: 16),
-                        _readinessGauge(insights),
+                        _shiftSnapshot(insights),
                       ],
                     ),
             ),
@@ -561,17 +634,17 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               children: [
                 Icon(Icons.radar_rounded, color: Color(0xFF8DE5D2), size: 15),
                 SizedBox(width: 7),
-                Text('دید عملیاتی و تصمیم‌یار نگهداری', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                Text('DABERIA  •  دابریا', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          const Text('کارخانه را با داده اداره کن،\nنه با حدس و پیگیری دستی.', style: TextStyle(color: Colors.white, fontSize: 25, height: 1.35, fontWeight: FontWeight.w900)),
+          const Text('مرکز کنترل مهندسی دارایی\nو اجرای نگهداری کارخانه', style: TextStyle(color: Colors.white, fontSize: 25, height: 1.35, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           Text(
             insights.totalAssets == 0
-                ? 'پس از ثبت دارایی‌ها، این صفحه ریسک تجهیزات، اولویت کارها و موعدهای نگهداری را از روی داده واقعی سایت جمع‌بندی می‌کند.'
-                : 'از میان ' + insights.totalAssets.toString() + ' تجهیز فعال، موارد پرریسک و کارهای نیازمند تصمیم را جدا کرده‌ام.',
+                ? 'پرونده تجهیز، برنامه PM، دستورکار، بازرسی و شواهد اجرایی را در یک گردش‌کار مهندسی به هم متصل کن.'
+                : 'اطلاعات ' + insights.totalAssets.toString() + ' تجهیز با صف دستورکارها، برنامه‌های سررسید و کنترل‌های اجرایی یکپارچه شده است.',
             style: const TextStyle(color: Color(0xFFD4E5E5), fontSize: 11.5, height: 1.8),
           ),
           const SizedBox(height: 15),
@@ -599,61 +672,51 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       );
 
-  Widget _readinessGauge(MaintenanceInsightSnapshot insights) {
-    final base = insights.totalAssets == 0
-        ? 0
-        : ((insights.totalAssets - insights.highRiskCount) / insights.totalAssets * 100).round().clamp(0, 100);
-    final value = insights.totalAssets == 0 ? 0 : base;
+  Widget _shiftSnapshot(MaintenanceInsightSnapshot insights) {
+    final controls = [
+      ('دستورکار بحرانی / اضطراری', insights.criticalOpenOrders.length, Icons.priority_high_rounded),
+      ('PM عقب‌افتاده', insights.overduePlans.length, Icons.event_busy_rounded),
+      ('دستورکار بدون مسئول', insights.unassignedOrders.length, Icons.person_off_outlined),
+      ('شناسنامه ناقص تجهیز', insights.incompleteAssets.length, Icons.assignment_late_outlined),
+    ];
     return Container(
       padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(17), border: Border.all(color: Colors.white.withValues(alpha: .14))),
-      child: Row(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.white.withValues(alpha: .14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 83,
-            height: 83,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  height: 80,
-                  width: 80,
-                  child: CircularProgressIndicator(
-                    value: value / 100,
-                    strokeWidth: 7,
-                    backgroundColor: Colors.white.withValues(alpha: .15),
-                    valueColor: const AlwaysStoppedAnimation(Color(0xFF7EE0C9)),
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
+          Row(
+            children: [
+              const Expanded(
+                child: Text('کنترل شروع شیفت', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(color: const Color(0xFF7EE0C9).withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
+                child: const Text('داده عملیاتی', style: TextStyle(color: Color(0xFFBDEBE0), fontSize: 8, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          ...controls.map((item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
                   children: [
-                    Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900, height: 1)),
-                    const Text('از ۱۰۰', style: TextStyle(color: Color(0xFFC0D9D9), fontSize: 8)),
+                    Icon(item.$3, size: 16, color: const Color(0xFF9EDFD2)),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(item.$1, style: const TextStyle(color: Color(0xFFE0EEEE), fontSize: 9.5, fontWeight: FontWeight.w600))),
+                    Text(item.$2.toString(), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('سهم تجهیزات خارج از ریسک بالا', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                const SizedBox(height: 5),
-                Text(
-                  insights.totalAssets == 0
-                      ? 'داده کافی نیست'
-                      : insights.highRiskCount == 0
-                          ? 'ریسک بالا شناسایی نشد'
-                          : insights.highRiskCount.toString() + ' تجهیز نیازمند بازبینی',
-                  style: const TextStyle(color: Color(0xFFD5E9E8), fontSize: 10, height: 1.6),
-                ),
-                const SizedBox(height: 7),
-                const Text('محاسبه غربالگری از بحرانیّت، دستورکار و PM', style: TextStyle(color: Color(0xFFB1CECE), fontSize: 8.5, height: 1.5)),
-              ],
-            ),
+              )),
+          const SizedBox(height: 7),
+          const Text(
+            'مقادیر از دستورکارها، برنامه‌های PM و شناسنامه‌های دریافت‌شده استخراج شده‌اند.',
+            style: TextStyle(color: Color(0xFFB1CECE), fontSize: 8.5, height: 1.6),
           ),
         ],
       ),
@@ -663,7 +726,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _metricCards(MaintenanceInsightSnapshot insights, double width) {
     final metrics = [
       _Metric('تجهیزات فعال', insights.totalAssets.toString(), 'در بانک دارایی', Icons.precision_manufacturing_rounded, const Color(0xFF16877F), () => _open(const AssetRegistryPage())),
-      _Metric('ریسک بالا / بحرانی', insights.highRiskCount.toString(), 'نیازمند بازبینی مهندسی', Icons.warning_amber_rounded, const Color(0xFFCC754D), () => _open(const AssetRegistryPage())),
+      _Metric('تجهیزات اولویت‌دار', insights.highRiskCount.toString(), 'نیازمند بازبینی فنی', Icons.warning_amber_rounded, const Color(0xFFCC754D), () => _open(const AssetRegistryPage())),
       _Metric('دستورکارهای باز', insights.totalOpenOrders.toString(), insights.unassignedOrders.length.toString() + ' مورد بدون مسئول', Icons.assignment_late_rounded, const Color(0xFF4F7DB7), () => _open(const WorkOrdersPage())),
       _Metric('برنامه‌های سررسید', insights.duePlanCount.toString(), insights.overduePlans.length.toString() + ' مورد عقب‌افتاده', Icons.event_repeat_rounded, const Color(0xFF8B70B8), () => _open(const PreventiveMaintenancePage())),
     ];
@@ -793,6 +856,13 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               insights.duePlanCount == 0 ? 0 : insights.overduePlans.length / insights.duePlanCount,
               const Color(0xFF9D78B8),
             ),
+            const SizedBox(height: 12),
+            _decisionBar(
+              'شناسنامه ناقص',
+              insights.incompleteAssets.length.toString(),
+              insights.totalAssets == 0 ? 0 : insights.incompleteAssets.length / insights.totalAssets,
+              const Color(0xFFB88A49),
+            ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -804,9 +874,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      insights.generatedInsightCount == 0
+                      insights.generatedInsightCount == 0 && insights.incompleteAssets.isEmpty
                           ? 'در داده‌های فعلی هشدار عملیاتی برجسته‌ای دیده نشد. این به معنی سلامت قطعی تجهیزات نیست؛ برای ارزیابی وضعیت، داده‌های بازرسی و اندازه‌گیری نیز لازم‌اند.'
-                          : 'موتور تصمیم‌یار ' + insights.generatedInsightCount.toString() + ' نشانه عملیاتی را برای بررسی اولویت‌بندی کرده است. روی هر مورد پرریسک برو تا علت امتیازدهی را ببینی.',
+                          : 'موتور تصمیم‌یار ' + insights.generatedInsightCount.toString() + ' نشانه عملیاتی را برای بررسی اولویت‌بندی کرده است. ' +
+                              insights.incompleteAssets.length.toString() +
+                              ' شناسنامه نیز به تکمیل اطلاعات هویتی نیاز دارد؛ روی موارد پرریسک بزن تا دلایل امتیازدهی را ببینی.',
                       style: const TextStyle(color: Color(0xFF60747E), fontSize: 10, height: 1.8),
                     ),
                   ),
@@ -861,12 +933,12 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     }
     if (insights.overduePlans.isNotEmpty || insights.duePlanCount > 0) {
       actions.add(_ActionItem(
-        'دستورکارهای PM سررسیدشده را تولید کن',
-        insights.overduePlans.length.toString() + ' برنامه عقب‌افتاده؛ ' + insights.autoGenerationEligibleCount.toString() + ' برنامه واجد تولید خودکار.',
-        insights.autoGenerationEligibleCount > 0 ? 'تولید با تأیید' : 'مرور PM',
-        Icons.auto_mode_rounded,
+        'برنامه‌های PM و بازرسی سررسیدشده را بازبینی کن',
+        insights.overduePlans.length.toString() + ' برنامه عقب‌افتاده؛ هر برنامه باید جداگانه بررسی و صادر شود.',
+        'بازبینی برنامه‌ها',
+        Icons.event_repeat_rounded,
         const Color(0xFF8E6CB1),
-        _connected && insights.autoGenerationEligibleCount > 0 ? _generateDueOrders : () => _open(const PreventiveMaintenancePage()),
+        () => _open(const PreventiveMaintenancePage()),
       ));
     }
     if (insights.unassignedOrders.isNotEmpty) {
@@ -954,8 +1026,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
       );
 
   Widget _riskPanel(MaintenanceInsightSnapshot insights) => _panel(
-        title: 'پرونده ریسک تجهیزات',
-        subtitle: 'رتبه‌بندی غربالگری؛ انتخاب هر تجهیز برای بررسی پرونده',
+        title: 'فهرست تجهیزات نیازمند بازبینی',
+        subtitle: 'اولویت بررسی بر پایه بحرانیّت ثبت‌شده، دستورکار و PM',
         trailing: TextButton(
           onPressed: () => _open(const AssetRegistryPage()),
           child: const Text('همه تجهیزات', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
@@ -981,16 +1053,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             padding: const EdgeInsets.all(11),
             child: Row(
               children: [
-                SizedBox(
+                Container(
                   width: 42,
                   height: 42,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CircularProgressIndicator(value: risk.score / 100, strokeWidth: 4, backgroundColor: const Color(0xFFE8EDF0), valueColor: AlwaysStoppedAnimation(color)),
-                      Text(risk.score.toString(), style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
-                    ],
-                  ),
+                  decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.precision_manufacturing_rounded, color: color, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1034,13 +1101,13 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 Row(
                   children: [
                     Expanded(child: Text(risk.assetName, style: const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900))),
-                    _smallTag('ریسک ' + risk.level + ' • ' + risk.score.toString() + '/۱۰۰', _riskColor(risk.level)),
+                    _smallTag('اولویت ' + risk.level, _riskColor(risk.level)),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text('شناسه تجهیز: ' + risk.assetCode, style: const TextStyle(color: _muted, fontSize: 10)),
                 const SizedBox(height: 17),
-                const Text('علت‌های محاسبه‌شده', style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w900)),
+                const Text('شواهد ثبت‌شده برای بازبینی', style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 9),
                 ...factors.map((factor) => Padding(
                       padding: const EdgeInsets.only(bottom: 7),
@@ -1150,6 +1217,145 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     );
   }
 
+  Widget _engineeringWorkQueue() {
+    final now = DateTime.now();
+    final queue = _orders.where((order) {
+      final status = (order['status'] ?? '').toString();
+      if (status == 'completed' || status == 'cancelled') return false;
+      final priority = (order['priority'] ?? '').toString();
+      final type = (order['workOrderType'] ?? '').toString();
+      final due = DateTime.tryParse((order['dueAtUtc'] ?? '').toString())?.toLocal();
+      final overdue = due != null && due.isBefore(now);
+      return priority == 'critical' || priority == 'high' || type == 'emergency' || overdue;
+    }).toList()
+      ..sort((a, b) {
+        int rank(Map<String, dynamic> order) {
+          if (order['priority'] == 'critical' || order['workOrderType'] == 'emergency') return 0;
+          if (order['priority'] == 'high') return 1;
+          final due = DateTime.tryParse((order['dueAtUtc'] ?? '').toString());
+          if (due != null && due.isBefore(DateTime.now().toUtc())) return 2;
+          return 3;
+        }
+        final priorityCompare = rank(a).compareTo(rank(b));
+        if (priorityCompare != 0) return priorityCompare;
+        final aDue = DateTime.tryParse((a['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        final bDue = DateTime.tryParse((b['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        return aDue.compareTo(bDue);
+      });
+
+    return _panel(
+      title: 'صف اقدام مهندسی',
+      subtitle: 'دستورکارهای بحرانی، اضطراری، اولویت بالا و سررسیدگذشته از داده واقعی سامانه',
+      trailing: TextButton.icon(
+        onPressed: () => _open(const WorkOrdersPage()),
+        icon: const Icon(Icons.open_in_new_rounded, size: 15),
+        label: const Text('همه دستورکارها', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
+      ),
+      child: queue.isEmpty
+          ? _emptyMessage('در داده‌های دریافتی دستورکار اولویت‌دار برای نمایش وجود ندارد.', Icons.assignment_turned_in_outlined)
+          : Column(children: queue.take(7).map((order) => _workOrderQueueTile(order)).toList(growable: false)),
+    );
+  }
+
+  Widget _workOrderQueueTile(Map<String, dynamic> order) {
+    final priority = (order['priority'] ?? '').toString();
+    final status = (order['status'] ?? '').toString();
+    final type = (order['workOrderType'] ?? '').toString();
+    final due = DateTime.tryParse((order['dueAtUtc'] ?? '').toString())?.toLocal();
+    final overdue = due != null && due.isBefore(DateTime.now());
+    final color = overdue || priority == 'critical' || type == 'emergency'
+        ? const Color(0xFFB95C52)
+        : priority == 'high'
+            ? const Color(0xFFD18B32)
+            : const Color(0xFF4779B9);
+    final assetId = (order['assetId'] ?? '').toString();
+    final dueLabel = due == null
+        ? 'بدون موعد ثبت‌شده'
+        : 'موعد ' + due.year.toString() + '/' + due.month.toString().padLeft(2, '0') + '/' + due.day.toString().padLeft(2, '0');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: const Color(0xFFFAFBFC),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: () => _open(const WorkOrdersPage()),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(width: 4, height: 48, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((order['title'] ?? 'بدون عنوان').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 10.5, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(
+                        (order['workOrderNumber'] ?? 'بدون شماره').toString() +
+                            '  •  ' + _workOrderTypeLabel(type) +
+                            (assetId.isEmpty ? '' : '  •  تجهیز ' + assetId.substring(0, assetId.length > 8 ? 8 : assetId.length)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _muted, fontSize: 8.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(dueLabel, style: TextStyle(color: overdue ? color : _muted, fontSize: 8.5, fontWeight: overdue ? FontWeight.w800 : FontWeight.w500)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _smallTag(_workOrderPriorityLabel(priority), color),
+                    const SizedBox(height: 5),
+                    _smallTag(_workOrderStatusLabel(status), const Color(0xFF587B89)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _workOrderTypeLabel(String type) {
+    switch (type) {
+      case 'corrective': return 'اصلاحی';
+      case 'preventive': return 'پیشگیرانه';
+      case 'inspection': return 'بازرسی';
+      case 'emergency': return 'اضطراری';
+      case 'overhaul': return 'اورهال';
+      default: return type.isEmpty ? 'نامشخص' : type;
+    }
+  }
+
+  String _workOrderPriorityLabel(String priority) {
+    switch (priority) {
+      case 'critical': return 'بحرانی';
+      case 'high': return 'بالا';
+      case 'medium': return 'متوسط';
+      case 'low': return 'پایین';
+      default: return priority.isEmpty ? 'نامشخص' : priority;
+    }
+  }
+
+  String _workOrderStatusLabel(String status) {
+    switch (status) {
+      case 'open': return 'باز';
+      case 'assigned': return 'ارجاع‌شده';
+      case 'inProgress': return 'در حال اجرا';
+      case 'onHold': return 'متوقف';
+      case 'completed': return 'تکمیل';
+      case 'cancelled': return 'لغو';
+      default: return status.isEmpty ? 'نامشخص' : status;
+    }
+  }
+
   Widget _assistantBanner(MaintenanceInsightSnapshot insights) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -1194,38 +1400,102 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       );
 
-  Widget _moduleShortcuts() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('ماژول‌های مهندسی و اجرایی', style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 5),
-          const Text('از یک محیط واحد به فعالیت اصلی برو؛ داده و سوابق در پرونده تجهیز متصل می‌مانند.', style: TextStyle(color: _muted, fontSize: 9.5)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 9,
-            runSpacing: 9,
-            children: [
-              _shortcut('دارایی‌ها و تجهیزات', Icons.precision_manufacturing_rounded, () => _open(const AssetRegistryPage())),
-              _shortcut('دستورکار و تعمیرات', Icons.assignment_rounded, () => _open(const WorkOrdersPage())),
-              _shortcut('PM و بازرسی', Icons.event_repeat_rounded, () => _open(const PreventiveMaintenancePage())),
-              _shortcut('فرم‌ها و سوابق', Icons.description_rounded, () => _open(const FormsDocumentsPage())),
-              _shortcut('گزارش مدیریتی', Icons.insights_rounded, () => _open(const ReportsPage())),
-              _shortcut('راه‌اندازی کارخانه مرجع', Icons.factory_rounded, () => _open(const ReferencePlantPage())),
-            ],
-          ),
-        ],
+  Widget _workflowGuide() => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'مسیر استاندارد کار در DABERIA',
+              style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'هر فعالیت نگهداری از شناسایی تجهیز شروع می‌شود و با ثبت نتیجه قابل پیگیری خاتمه می‌یابد.',
+              style: TextStyle(color: _muted, fontSize: 9.5, height: 1.7),
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 640;
+                final steps = [
+                  _workflowStep('۰۱', 'شناسنامه تجهیز', 'شناسه، موقعیت و مشخصات فنی', Icons.precision_manufacturing_outlined, () => _selectSection(_assetsSection)),
+                  _workflowStep('۰۲', 'برنامه نگهداری', 'تناوب، فعالیت و موعد اجرا', Icons.event_repeat_outlined, () => _selectSection(_pmSection)),
+                  _workflowStep('۰۳', 'دستورکار', 'ارجاع، اولویت و زمان‌بندی', Icons.assignment_outlined, () => _selectSection(_ordersSection)),
+                  _workflowStep('۰۴', 'ثبت اجرا و گزارش', 'نتیجه، فرم و سابقه کار', Icons.fact_check_outlined, () => _selectSection(_reportsSection)),
+                ];
+                return compact
+                    ? Column(
+                        children: [
+                          for (var index = 0; index < steps.length; index++) ...[
+                            steps[index],
+                            if (index < steps.length - 1)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 3),
+                                child: Icon(Icons.south_rounded, color: Color(0xFF9BAEB5), size: 17),
+                              ),
+                          ],
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          for (var index = 0; index < steps.length; index++) ...[
+                            Expanded(child: steps[index]),
+                            if (index < steps.length - 1)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 5),
+                                child: Icon(Icons.chevron_left_rounded, color: Color(0xFF9BAEB5)),
+                              ),
+                          ],
+                        ],
+                      );
+              },
+            ),
+          ],
+        ),
       );
 
-  Widget _shortcut(String title, IconData icon, VoidCallback action) => OutlinedButton.icon(
-        onPressed: action,
-        icon: Icon(icon, size: 16),
-        label: Text(title, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF335A67),
-          side: const BorderSide(color: _line),
-          backgroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget _workflowStep(String number, String title, String detail, IconData icon, VoidCallback action) =>
+      Material(
+        color: const Color(0xFFF7F9FA),
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: action,
+          borderRadius: BorderRadius.circular(13),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE4F1EF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: const Color(0xFF176F70)),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(number + '  ' + title, style: const TextStyle(color: _ink, fontSize: 10.5, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(detail, style: const TextStyle(color: _muted, fontSize: 8.5, height: 1.5)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF82969D)),
+              ],
+            ),
+          ),
         ),
       );
 
@@ -1239,7 +1509,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             SizedBox(width: 9),
             Expanded(
               child: Text(
-                'مبنای امتیاز ریسک در این نسخه: بحرانیّت ثبت‌شده تجهیز + دستورکارهای باز/اضطراری + PMهای سررسیدشده. این غربالگری قابل‌توضیح است، نه پیش‌بینی خرابی مبتنی بر سنسور؛ برای تحلیل قابلیت اطمینان واقعی، سوابق خرابی، زمان کارکرد و داده‌های وضعیت باید کامل شوند.',
+                'مبنای اولویت بازبینی: بحرانیّت ثبت‌شده تجهیز، دستورکارهای باز یا اضطراری و PMهای عقب‌افتاده است. این فهرست جایگزین بازرسی، اندازه‌گیری یا تشخیص مسئول فنی نیست؛ قرائت سنسوری یا نتیجه فنیِ ثبت‌نشده در آن ساخته نمی‌شود.',
                 style: TextStyle(color: Color(0xFF607780), fontSize: 9, height: 1.7),
               ),
             ),

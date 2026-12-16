@@ -1,10 +1,8 @@
-# Industrial Facilities CMMS
+# DABERIA | دابریا
 
-**Independent computerized maintenance management system for industrial facilities — Android + Windows.**
+**Engineering-focused maintenance and industrial asset management — Android + Windows.**
 
-This repository is the source of truth for a new, standalone product focused on industrial utility and facility asset maintenance, inspection, repair, overhaul, reliability, and management reporting.
-
-> **Project independence:** This product is unrelated to DABERIA and to the repository `DABERIA-Mobile-Connect`. No code, backend, database, branding, or configuration from that product is part of this project.
+This repository is the source of truth for **DABERIA (دابریا)**, a CMMS/EAM product focused on engineering control of industrial assets, preventive maintenance, inspections, work execution, technical records, and auditable maintenance workflows.
 
 ## Four non-negotiable product laws
 
@@ -22,7 +20,7 @@ This repository is the source of truth for a new, standalone product focused on 
 - Shutdown planning, overhaul projects, commissioning, and return-to-service records.
 - Spare parts, stock, procurement integration, costs, and warranties.
 - Version-controlled print forms, configurable company letterheads, PDF/Excel exports.
-- Management dashboards, reliability metrics, maintenance compliance, and audit evidence.
+- Engineering operations dashboards, maintenance work queues, PM schedule control, maintenance compliance, and audit evidence.
 - Android and Windows clients, offline-first field execution, and controlled synchronization.
 - On-premise and hosted deployment options, with tenant/data separation where multi-tenancy is enabled.
 

@@ -62,8 +62,21 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
 
-    expect(find.text('گزارش‌های مدیریتی و شاخص‌ها'), findsOneWidget);
-    expect(find.text('ورود دمو و محاسبه شاخص‌ها'), findsOneWidget);
+    expect(find.text('گزارش عملیات نگهداری'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت گزارش‌ها'), findsOneWidget);
+  });
+
+  testWidgets('opens user access management from the dashboard', (tester) async {
+    await tester.pumpWidget(const MaterialAppForTest());
+
+    final card = find.text('مدیریت کاربران و دسترسی');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.text('مدیریت کاربران و سطح دسترسی'), findsOneWidget);
+    expect(find.text('افزودن عضو سازمان'), findsOneWidget);
   });
 
   testWidgets('opens controlled forms and documents workspace', (tester) async {

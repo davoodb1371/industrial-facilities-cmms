@@ -9,6 +9,25 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
 
+Future<void> showWorkOrderPrintPreview(
+  BuildContext context, {
+  required Map<String, dynamic> asset,
+  required Map<String, dynamic> order,
+  Map<String, dynamic>? template,
+  Map<String, dynamic>? submission,
+}) async {
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => _WorkOrderPrintPreview(
+        asset: asset,
+        order: order,
+        template: template,
+        submission: submission,
+      ),
+    ),
+  );
+}
+
 class AssetWorkbenchPage extends StatefulWidget {
   const AssetWorkbenchPage({super.key, required this.asset});
 
@@ -24,6 +43,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _templates = [];
   List<Map<String, dynamic>> _submissions = [];
+  List<Map<String, dynamic>> _sites = [];
   bool _loading = false;
   String? _error;
 
@@ -60,6 +80,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         api.listWorkOrders(assetId: _assetId),
         api.listFormTemplates(),
         api.listFormSubmissions(assetId: _assetId),
+        api.listSites(),
       ]);
       if (!mounted) return;
       final assetPlans = results[0]
@@ -71,6 +92,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         _orders = results[1];
         _templates = results[2];
         _submissions = results[3];
+        _sites = results[4];
       });
     } catch (error) {
       if (mounted) setState(() => _error = _errorText(error));
@@ -936,15 +958,24 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     Map<String, dynamic>? template, {
     Map<String, dynamic>? submission,
   }) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => _WorkOrderPrintPreview(
-          asset: widget.asset,
-          order: order,
-          template: template,
-          submission: submission,
-        ),
-      ),
+    final siteId = widget.asset['siteId']?.toString();
+    Map<String, dynamic>? site;
+    for (final item in _sites) {
+      if (item['id'].toString() == siteId) {
+        site = item;
+        break;
+      }
+    }
+    await showWorkOrderPrintPreview(
+      context,
+      asset: {
+        ...widget.asset,
+        'siteName': site?['name'],
+        'siteCode': site?['code'],
+      },
+      order: order,
+      template: template,
+      submission: submission,
     );
   }
 
@@ -1911,13 +1942,18 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('نام شرکت / کارخانه', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.black)),
-                    SizedBox(height: 4),
-                    Text('سیستم مدیریت نگهداری و تعمیرات تأسیسات', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                    const Text('DABERIA | دابریا', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.black)),
+                    const SizedBox(height: 4),
+                    const Text('برگه اجرایی دستورکار و چک‌لیست نگهداری', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                    const SizedBox(height: 3),
+                    Text(
+                      'سایت: ' + _lookup(asset['siteName']) + (asset['siteCode'] == null ? '' : '  •  کد سایت: ' + _lookup(asset['siteCode'])),
+                      style: const TextStyle(fontSize: 9, color: Colors.black54),
+                    ),
                   ],
                 ),
               ),
@@ -1971,6 +2007,13 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
                     Expanded(child: Text('موعد: ' + _displayDate(order['dueAtUtc']), style: const TextStyle(fontSize: 9))),
                   ],
                 ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Expanded(child: Text('نیروی مسئول: ' + _lookup(order['assignedToDisplayName']), style: const TextStyle(fontSize: 9))),
+                    Expanded(child: Text('تاریخ صدور: ' + _displayDate(order['requestedAtUtc']), style: const TextStyle(fontSize: 9))),
+                  ],
+                ),
               ],
             ),
           ),
@@ -2022,7 +2065,7 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
           const Spacer(),
           const Divider(color: Colors.black54),
           Text(
-            'نسخه اجرایی IFCMMS  •  شناسه تجهیز: ' + asset['id'].toString() +
+            'نسخه اجرایی DABERIA  •  شناسه تجهیز: ' + asset['id'].toString() +
                 (widget.submission == null ? '  •  نسخه خالی برای اجرا' : '  •  فرم ثبت‌شده'),
             style: const TextStyle(fontSize: 8, color: Colors.black54),
           ),
@@ -2056,7 +2099,7 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
           ),
         );
       }
-      final name = 'IFCMMS-' + _lookup(widget.order['workOrderNumber']) + '.pdf';
+      final name = 'DABERIA-' + _lookup(widget.order['workOrderNumber']) + '.pdf';
       await Printing.layoutPdf(
         name: name,
         format: PdfPageFormat.a4,

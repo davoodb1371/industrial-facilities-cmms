@@ -27,7 +27,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'IFCMMS | مدیریت نگهداری تأسیسات',
+      title: 'DABERIA | دابریا — مهندسی نگهداری و دارایی',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fa'),
       supportedLocales: const [Locale('fa'), Locale('en')],

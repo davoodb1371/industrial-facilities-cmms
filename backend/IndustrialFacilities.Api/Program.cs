@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Features.Access;
 using IndustrialFacilities.Api.Features.Development;
 using IndustrialFacilities.Api.Features.Forms;
 using IndustrialFacilities.Api.Features.Intelligence;
@@ -21,6 +22,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
 builder.Services.AddScoped<DevelopmentDemoSeeder>();
+builder.Services.AddScoped<PreventiveMaintenanceDueOrderService>();
+builder.Services.AddHostedService<PreventiveMaintenanceScheduler>();
 builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -112,7 +115,9 @@ builder.Services.AddAuthorization(options =>
             .AddRequirements(new TenantMembershipRequirement(
                 TenantRoleCodes.TenantAdmin,
                 TenantRoleCodes.AssetManager,
-                TenantRoleCodes.AssetViewer)));
+                TenantRoleCodes.AssetViewer,
+                TenantRoleCodes.MaintenancePlanner,
+                TenantRoleCodes.Technician)));
 
     options.AddPolicy(AuthenticationPolicies.AssetWrite, policy =>
         policy.RequireAuthenticatedUser()
@@ -167,6 +172,10 @@ builder.Services.AddAuthorization(options =>
                 TenantRoleCodes.AssetManager,
                 TenantRoleCodes.MaintenancePlanner,
                 TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.TenantAdminOnly, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(TenantRoleCodes.TenantAdmin)));
 });
 
 var app = builder.Build();
@@ -196,13 +205,14 @@ app.MapGet("/health/ready", async (FacilitiesDbContext db, CancellationToken can
 app.MapGet("/api/v1/info", () =>
     Results.Ok(new
     {
-        product = "Industrial Facilities CMMS",
+        product = "DABERIA | دابریا",
         apiVersion = "0.3.0",
         status = "tenant-membership-authorization"
     }))
     .WithName("ProductInfo");
 
 app.MapAssetRegistryEndpoints();
+app.MapAccessManagementEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapFormManagementEndpoints();
 app.MapMaintenanceIntelligenceEndpoints();

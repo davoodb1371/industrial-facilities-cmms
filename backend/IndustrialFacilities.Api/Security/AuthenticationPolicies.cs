@@ -10,4 +10,5 @@ public static class AuthenticationPolicies
     public const string FormRead = "FormRead";
     public const string FormManage = "FormManage";
     public const string FormSubmit = "FormSubmit";
+    public const string TenantAdminOnly = "TenantAdminOnly";
 }

@@ -84,12 +84,14 @@ ROPC/Password Grant و Implicit Flow برای اپ جدید انتخاب نمی�
 
 یک کاربر می‌تواند در Tenant A مدیر نگهداری و در Tenant B فقط مشاهده‌گر باشد.
 
-نقش‌های MVP:
+نقش‌های عملیاتی فعلی:
 - TenantAdmin
 - AssetManager
 - AssetViewer
+- MaintenancePlanner
+- Technician
 
-این فهرست در نسخه بعدی به permissionهای ماژولار تبدیل می‌شود تا نقش‌های برنامه‌ریز، سرپرست مکانیک، تکنسین، انباردار، HSE، QA و مدیر کارخانه از هم تفکیک شوند.
+دسترسی خواندن بانک تجهیزات و سایت برای برنامه‌ریز نگهداری و تکنسین نیز مجاز است؛ این دو نقش برای بررسی زمینه دارایی و اجرای دستورکار به اطلاعات تجهیز نیاز دارند. این دسترسی فقط خواندنی است و مجوز ایجاد/ویرایش/بازنشسته‌کردن دارایی ایجاد نمی‌کند. MaintenancePlanner مجاز به ایجاد و مدیریت دستورکار است؛ Technician فقط عملیات اجرایی مجاز روی دستورکار تخصیص‌یافته را انجام می‌دهد.
 
 ## ۵. مرجع نهایی مجوز
 
@@ -103,6 +105,12 @@ API باید در هر درخواست:
 5. برای عضویت غیرفعال/لغوشده یا نبود نقش مجاز، درخواست را رد کند.
 
 این سیاست باعث می‌شود لغو عضویت یا نقش، بدون انتظار برای پایان عمر access token نیز در درخواست‌های بعدی اعمال شود. نقش claim شده در token صرفاً اطلاعات هویتی کمکی است و مجوز write ایجاد نمی‌کند.
+
+تفکیک مجوزهای عملیاتی:
+- AssetRead: TenantAdmin، AssetManager، AssetViewer، MaintenancePlanner و Technician.
+- AssetWrite: فقط TenantAdmin و AssetManager.
+- WorkOrderWrite: TenantAdmin، AssetManager و MaintenancePlanner.
+- WorkOrderExecute: TenantAdmin، AssetManager، MaintenancePlanner و Technician.
 
 ## ۶. انتخاب tenant
 

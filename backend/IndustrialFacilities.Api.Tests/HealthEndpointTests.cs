@@ -31,7 +31,7 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Industrial Facilities CMMS", body, StringComparison.Ordinal);
+        Assert.Contains("DABERIA | دابریا", body, StringComparison.Ordinal);
         Assert.Contains("tenant-membership-authorization", body, StringComparison.Ordinal);
     }
 }

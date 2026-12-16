@@ -38,6 +38,9 @@ class MaintenanceInsightSnapshot {
     required this.mediumRiskAssets,
     required this.lowRiskAssets,
     required this.incompleteAssets,
+    required this.completedBreakdownOrders,
+    required this.completedBreakdownOrdersWithDuration,
+    required this.completedBreakdownOrdersWithoutDuration,
   });
 
   final DateTime generatedAt;
@@ -53,6 +56,9 @@ class MaintenanceInsightSnapshot {
   final List<AssetRiskAssessment> mediumRiskAssets;
   final List<AssetRiskAssessment> lowRiskAssets;
   final List<AssetRiskAssessment> incompleteAssets;
+  final List<Map<String, dynamic>> completedBreakdownOrders;
+  final List<Map<String, dynamic>> completedBreakdownOrdersWithDuration;
+  final int completedBreakdownOrdersWithoutDuration;
 
   int get totalAssets => activeAssets.length;
   int get totalOpenOrders => openOrders.length;
@@ -60,6 +66,13 @@ class MaintenanceInsightSnapshot {
   int get highRiskCount => highRiskAssets.length + criticalRiskCount;
   int get duePlanCount => duePlans.length;
   int get autoGenerationEligibleCount => autoGenerationEligiblePlans.length;
+  double? get averageRecordedRepairMinutes =>
+      completedBreakdownOrdersWithDuration.isEmpty
+          ? null
+          : completedBreakdownOrdersWithDuration
+                  .map((order) => (order['actualDurationMinutes'] as num).toDouble())
+                  .reduce((a, b) => a + b) /
+              completedBreakdownOrdersWithDuration.length;
   int get generatedInsightCount => math.min(
         99,
         criticalOpenOrders.length +
@@ -96,6 +109,15 @@ class MaintenanceInsightSnapshot {
       final due = _date(plan['nextDueOn']);
       return due != null && DateTime(due.year, due.month, due.day).isBefore(today);
     }).toList(growable: false);
+    final completedBreakdownOrders = orders.where((order) =>
+        _value(order['status']) == 'completed' &&
+        {'corrective', 'emergency'}.contains(_value(order['workOrderType']))).toList(growable: false);
+    final completedBreakdownOrdersWithDuration = completedBreakdownOrders.where((order) {
+      final duration = order['actualDurationMinutes'];
+      return duration is num && duration > 0;
+    }).toList(growable: false);
+    final completedBreakdownOrdersWithoutDuration =
+        completedBreakdownOrders.length - completedBreakdownOrdersWithDuration.length;
 
     final assessments = <AssetRiskAssessment>[];
     for (final asset in activeAssets) {
@@ -206,12 +228,39 @@ class MaintenanceInsightSnapshot {
       mediumRiskAssets: assessments.where((item) => item.level == 'متوسط').toList(growable: false),
       lowRiskAssets: assessments.where((item) => item.level == 'پایین').toList(growable: false),
       incompleteAssets: assessments.where((item) => item.missingIdentityFields > 0).toList(growable: false),
+      completedBreakdownOrders: completedBreakdownOrders,
+      completedBreakdownOrdersWithDuration: completedBreakdownOrdersWithDuration,
+      completedBreakdownOrdersWithoutDuration: completedBreakdownOrdersWithoutDuration,
     );
   }
 
   String answerLocally(String question) {
     final q = question.toLowerCase();
     final top = risks.take(3).toList(growable: false);
+    if (q.contains('mttr') ||
+        q.contains('mtbf') ||
+        q.contains('availability') ||
+        q.contains('دسترس‌پذیری') ||
+        q.contains('میانگین زمان تعمیر') ||
+        q.contains('زمان تعمیر') ||
+        q.contains('قابلیت اطمینان')) {
+      final average = averageRecordedRepairMinutes;
+      final durationSummary = average == null
+          ? 'میانگین مدت واقعی تعمیر قابل محاسبه نیست؛ در داده‌های فعلی دستورکار اصلاحی/اضطراری خاتمه‌یافته با مدت واقعی مثبت وجود ندارد.'
+          : 'میانگین مدت واقعی ثبت‌شده در ' +
+              completedBreakdownOrdersWithDuration.length.toString() +
+              ' دستورکار اصلاحی/اضطراری تکمیل‌شده: ' +
+              (average / 60).toStringAsFixed(1) +
+              ' ساعت (' +
+              average.toStringAsFixed(0) +
+              ' دقیقه).';
+      return durationSummary +
+          '\n• ' +
+          completedBreakdownOrdersWithoutDuration.toString() +
+          ' دستورکار تکمیل‌شده فاقد مدت واقعی معتبر است.' +
+          '\n• این مقدار فقط در صورت انطباق ActualDurationMinutes با تعریف مصوب زمان تعمیر فعال، می‌تواند MTTR تلقی شود.' +
+          '\n• MTBF و Availability فعلاً قابل محاسبه معتبر نیستند؛ ساعت کارکرد تجمعی، تعریف خرابی و زمان‌های توقف/انتظار در داده موجود نیست.';
+    }
     if (q.contains('ریسک') || q.contains('خطر') || q.contains('بحرانی') || q.contains('سلامت')) {
       if (top.isEmpty) return 'هنوز دارایی فعالی در بانک تجهیزات ثبت نشده است؛ بعد از ورود تجهیزات می‌توانم ریسک آن‌ها را با توجه به داده‌های موجود ارزیابی کنم.';
       final lines = top.map((item) =>
