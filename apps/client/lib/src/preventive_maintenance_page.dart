@@ -29,6 +29,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
   }
 
@@ -37,11 +38,32 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     _baseUrlController.text = DemoApiSession.baseUrl;
     _tokenController.text = DemoApiSession.bearerToken;
-    await _initializeConnection(DemoApiSession.bearerToken);
+    try {
+      await _initializeConnection(DemoApiSession.bearerToken);
+    } catch (error) {
+      if (!mounted) return;
+      if (error is ApiException && error.statusCode == 401) {
+        _tokenController.clear();
+      }
+      _showMessage(_friendlyError(error));
+    }
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _plans = [];
+      _duePlans = [];
+      _assets = [];
+      _templates = [];
+      _tokenController.clear();
+    });
   }
 
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _baseUrlController.dispose();
     _tokenController.dispose();
     _usernameController.dispose();
@@ -484,9 +506,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
 
   String _friendlyError(Object error) {
     if (error is ApiException && error.statusCode == 401) {
+      if (error.message.contains('نشست')) return error.message;
       return error.message.contains('نام کاربری')
           ? error.message
-          : 'توکن معتبر نیست یا منقضی شده است (401).';
+          : 'توکن معتبر نیست یا منقضی شده است (401). دوباره وارد شوید.';
     }
     if (error is ApiException && error.statusCode == 403) {
       return 'کاربر برای این عملیات در مستأجر جاری مجوز ندارد (403).';
