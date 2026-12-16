@@ -124,7 +124,7 @@ public static class PreventiveMaintenanceEndpoints
             AnchorDayOfMonth = request.FirstDueOn.Day,
             AnchorIsMonthEnd = request.FirstDueOn.Day == DateTime.DaysInMonth(request.FirstDueOn.Year, request.FirstDueOn.Month),
             NextDueOn = request.FirstDueOn, LeadTimeDays = request.LeadTimeDays,
-            AutoGenerateWorkOrder = request.AutoGenerateWorkOrder, IsActive = true,
+            AutoGenerateWorkOrder = false, IsActive = true,
             CreatedAtUtc = now, CreatedByUserId = actor.UserId, UpdatedAtUtc = now,
             UpdatedByUserId = actor.UserId, Version = 1
         };
@@ -167,7 +167,7 @@ public static class PreventiveMaintenanceEndpoints
         plan.AnchorIsMonthEnd = request.NextDueOn.Day == DateTime.DaysInMonth(request.NextDueOn.Year, request.NextDueOn.Month);
         plan.NextDueOn = request.NextDueOn;
         plan.LeadTimeDays = request.LeadTimeDays;
-        plan.AutoGenerateWorkOrder = request.AutoGenerateWorkOrder;
+        plan.AutoGenerateWorkOrder = false;
         plan.IsActive = request.IsActive;
         plan.UpdatedAtUtc = DateTimeOffset.UtcNow;
         plan.UpdatedByUserId = actor.UserId;
