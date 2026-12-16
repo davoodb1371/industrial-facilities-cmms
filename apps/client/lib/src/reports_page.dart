@@ -107,56 +107,6 @@ class _ReportsPageState extends State<ReportsPage> {
         return type == 'corrective' || type == 'emergency';
       }).length;
 
-  int get _assetsWithMultipleBreakdownOrders {
-    final counts = <String, int>{};
-    for (final order in _orders) {
-      final type = order['workOrderType'];
-      final id = order['assetId']?.toString();
-      if ((type != 'corrective' && type != 'emergency') ||
-          id == null ||
-          id.isEmpty ||
-          order['status'] == 'cancelled') {
-        continue;
-      }
-      counts.update(id, (value) => value + 1, ifAbsent: () => 1);
-    }
-    return counts.values.where((value) => value >= 2).length;
-  }
-
-  List<Map<String, dynamic>> get _completedBreakdownOrders =>
-      _orders.where((order) =>
-          order['status'] == 'completed' &&
-          (order['workOrderType'] == 'corrective' ||
-              order['workOrderType'] == 'emergency')).toList();
-
-  List<Map<String, dynamic>> get _completedBreakdownOrdersWithDuration =>
-      _completedBreakdownOrders.where((order) {
-        final duration = order['actualDurationMinutes'];
-        return duration is num && duration > 0;
-      }).toList();
-
-  int get _completedBreakdownOrdersWithoutDuration =>
-      _completedBreakdownOrders.length -
-      _completedBreakdownOrdersWithDuration.length;
-
-  double? get _meanRepairMinutes {
-    final samples = _completedBreakdownOrdersWithDuration
-        .map((order) => (order['actualDurationMinutes'] as num).toDouble())
-        .toList();
-    if (samples.isEmpty) return null;
-    return samples.reduce((a, b) => a + b) / samples.length;
-  }
-
-  String get _mttrLabel {
-    final value = _meanRepairMinutes;
-    if (value == null) return 'بدون داده';
-    final minutes = value.round();
-    final hours = minutes ~/ 60;
-    final remainder = minutes % 60;
-    if (hours == 0) return remainder.toString() + ' دقیقه';
-    return hours.toString() + ' ساعت و ' + remainder.toString() + ' دقیقه';
-  }
-
   double? get _pmCompletionRate {
     final pmOrders = _orders.where((order) =>
         order['workOrderType'] == 'preventive' &&
@@ -217,7 +167,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 FilledButton.icon(
                   onPressed: _loading ? null : _connect,
                   icon: const Icon(Icons.login_rounded),
-                  label: const Text('ورود دمو و محاسبه شاخص‌ها'),
+                  label: const Text('ورود دمو و دریافت گزارش‌ها'),
                 ),
               ],
             ),
@@ -231,7 +181,7 @@ class _ReportsPageState extends State<ReportsPage> {
         child: Scaffold(
           backgroundColor: const Color(0xFFF3F6F8),
           appBar: AppBar(
-            title: const Text('گزارش‌های مدیریتی و شاخص‌ها'),
+            title: const Text('گزارش عملیات نگهداری'),
             actions: [
               IconButton(
                 tooltip: 'به‌روزرسانی گزارش',
@@ -272,7 +222,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                       child: ListTile(
                                         dense: true,
                                         leading: Icon(Icons.cloud_off_outlined),
-                                        title: Text('حالت آفلاین — شاخص‌ها از آخرین داده‌های ذخیره‌شده‌اند.'),
+                                        title: Text('حالت آفلاین — گزارش‌ها از آخرین داده‌های ذخیره‌شده‌اند.'),
                                         subtitle: Text('برای به‌روزرسانی و ثبت عملیات به سرویس متصل شوید.'),
                                       ),
                                     ),
@@ -338,69 +288,6 @@ class _ReportsPageState extends State<ReportsPage> {
                                     const SizedBox(height: 14),
                                     _typePanel(),
                                   ],
-                                  const SizedBox(height: 25),
-                                  const DashboardSectionTitle(
-                                    title: 'قابلیت اطمینان و نگهداری',
-                                    subtitle: 'شاخص‌های محاسبه‌پذیر با داده‌های موجود',
-                                  ),
-                                  GridView.count(
-                                    crossAxisCount: isWide ? 3 : 1,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
-                                    childAspectRatio: isWide ? 2.45 : (isTablet ? 4.2 : 3.2),
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    children: [
-                                      DashboardMetricCard(
-                                        title: 'میانگین مدت واقعی تعمیر ثبت‌شده',
-                                        value: _mttrLabel,
-                                        icon: Icons.timer_rounded,
-                                        accent: const Color(0xFF7864A8),
-                                        caption: 'از ' + _completedBreakdownOrdersWithDuration.length.toString() + ' دستورکار اصلاحی/اضطراری خاتمه‌یافته با مدت معتبر',
-                                      ),
-                                      DashboardMetricCard(
-                                        title: 'برنامه‌های PM نزدیک موعد',
-                                        value: _duePlans.length.toString(),
-                                        icon: Icons.calendar_month_rounded,
-                                        accent: const Color(0xFF4779B9),
-                                        caption: 'نیازمند کنترل و برنامه‌ریزی',
-                                      ),
-                                      DashboardMetricCard(
-                                        title: 'تجهیزات با چند سابقه اصلاحی',
-                                        value: _assetsWithMultipleBreakdownOrders.toString(),
-                                        icon: Icons.repeat_rounded,
-                                        accent: const Color(0xFFB95C52),
-                                        caption: 'بیش از یک دستورکار اصلاحی/اضطراری در نمونه',
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Container(
-                                    padding: const EdgeInsets.all(17),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEAF0F3),
-                                      borderRadius: BorderRadius.circular(17),
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Icon(Icons.info_outline_rounded, color: Color(0xFF47717E)),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            'میانگین مدت واقعی فقط از دستورکارهای اصلاحی/اضطراری خاتمه‌یافته با مدت مثبت محاسبه شده است. ' +
-                                                _completedBreakdownOrdersWithoutDuration.toString() +
-                                                ' دستورکار خرابی تکمیل‌شده فاقد مدت معتبر است. این مقدار فقط با تعریف مصوب زمان تعمیر فعال می‌تواند MTTR تلقی شود؛ MTBF به ساعت کارکرد تجمعی نیاز دارد و Availability به داده توقف/انتظار. بیش از یک دستورکار برای یک تجهیز، به‌تنهایی اثبات خرابی تکراری نیست و باید Failure Mode/علت مقایسه شود. شاخص PM در این صفحه نسبت دستورکارهای پیشگیرانه تکمیل‌شده به کل دستورکارهای PM ثبت‌شده در نمونه است، نه PM Compliance.',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              height: 1.8,
-                                              color: Color(0xFF536F7B),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                   const SizedBox(height: 18),
                                   Text(
                                     'داده‌های تحلیل‌شده: ' +
@@ -445,7 +332,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'PERFORMANCE & RELIABILITY',
+                    'DABERIA  |  ENGINEERING OPERATIONS',
                     style: TextStyle(
                       color: Color(0xFFC9D2F1),
                       letterSpacing: 1.1,
@@ -455,7 +342,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   const SizedBox(height: 13),
                   Text(
-                    'مرکز تحلیل عملکرد\nتجهیزات و تعمیرات',
+                    'گزارش مهندسی عملیات\nتجهیزات و دستورکارها',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
@@ -465,7 +352,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'شاخص‌های مدیریتی مبتنی بر داده‌های واقعی عملیات',
+                    'نمای وضعیت اجرا، حجم کار و برنامه‌های نگهداری ثبت‌شده',
                     style: TextStyle(color: Color(0xFFD7DDEB), fontSize: 11),
                   ),
                 ],
