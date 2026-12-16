@@ -127,11 +127,45 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetRegistry() =>
       _getList('/api/v1/assets');
 
-  Future<List<Map<String, dynamic>>> listWorkOrders({String? assetId}) =>
-      _getList(
-        '/api/v1/work-orders' +
-            (assetId == null ? '' : '?assetId=' + Uri.encodeQueryComponent(assetId)),
-      );
+  Future<List<Map<String, dynamic>>> listWorkOrders({
+    String? assetId,
+    bool assignedToMe = false,
+  }) {
+    final query = <String, String>{
+      if (assetId != null) 'assetId': assetId,
+      if (assignedToMe) 'assignedToMe': 'true',
+    };
+    final suffix = query.isEmpty ? '' : '?' + Uri(queryParameters: query).query;
+    return _getList('/api/v1/work-orders' + suffix);
+  }
+
+  Future<List<Map<String, dynamic>>> listWorkOrderAssignees() =>
+      _getList('/api/v1/work-orders/assignees');
+
+  Future<Map<String, dynamic>> issuePreventivePlanWorkOrder(
+    String planId, {
+    required int expectedVersion,
+  }) async => _asMap(await _request(
+        'POST',
+        '/api/v1/preventive-maintenance/plans/' + planId + '/issue',
+        body: {'expectedVersion': expectedVersion},
+      ));
+
+  Future<List<Map<String, dynamic>>> listTenantMembers() =>
+      _getList('/api/v1/access/members');
+
+  Future<Map<String, dynamic>> saveTenantMember(
+    String userId,
+    List<String> roleCodes,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/access/members/' + userId,
+        body: {'roleCodes': roleCodes},
+      ));
+
+  Future<void> revokeTenantMember(String userId) async {
+    await _request('DELETE', '/api/v1/access/members/' + userId);
+  }
 
   Future<List<Map<String, dynamic>>> listWorkOrderHistory(String workOrderId) =>
       _getList('/api/v1/work-orders/' + workOrderId + '/history');
