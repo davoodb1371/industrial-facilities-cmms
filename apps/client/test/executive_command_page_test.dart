@@ -15,6 +15,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('DABERIA'), findsOneWidget);
     expect(find.text('مرکز فرمان نگهداری و دارایی‌ها'), findsOneWidget);
     expect(find.text('اتصال به محیط کاری برقرار نیست'), findsOneWidget);
     expect(find.text('ورود دمو / اتصال به سرور'), findsOneWidget);
