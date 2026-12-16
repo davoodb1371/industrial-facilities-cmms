@@ -132,7 +132,7 @@ class PreventiveMaintenanceApiClient {
   }) : baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
 
   final String baseUrl;
-  final String bearerToken;
+  String bearerToken;
 
   Future<List<Map<String, dynamic>>> listPlans() =>
       _getList('/api/v1/preventive-maintenance/plans');
@@ -548,7 +548,8 @@ class PreventiveMaintenanceApiClient {
           DemoApiSession.canRefreshLocalDemo) {
         final renewed = await DemoApiSession.refreshLocalDemoSession();
         if (renewed) {
-          return await DemoApiSession.client._request(
+          bearerToken = DemoApiSession.bearerToken;
+          return await _request(
             method,
             path,
             body: body,
