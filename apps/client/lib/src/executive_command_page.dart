@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'access_management_page.dart';
 import 'asset_registry_page.dart';
 import 'asset_workbench_page.dart';
 import 'forms_documents_page.dart';
@@ -40,6 +41,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   static const int _referenceSection = 5;
   static const int _formsSection = 6;
   static const int _assistantSection = 7;
+  static const int _accessSection = 8;
 
   int _activeSection = _dashboardSection;
   final Set<int> _visitedSections = {_dashboardSection};
@@ -109,7 +111,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   void _selectSection(int section) {
-    if (section < _dashboardSection || section > _assistantSection || !mounted) return;
+    if (section < _dashboardSection || section > _accessSection || !mounted) return;
     setState(() {
       _activeSection = section;
       _visitedSections.add(section);
@@ -168,6 +170,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         return const ReferencePlantPage();
       case _formsSection:
         return const FormsDocumentsPage();
+      case _accessSection:
+        return const AccessManagementPage();
       case _assistantSection:
         return MaintenanceCopilotPage(
           assets: _assets,
@@ -431,6 +435,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             _navItem(Icons.analytics_rounded, 'گزارش عملیات', selected: _activeSection == _reportsSection, onTap: () => _selectSection(_reportsSection)),
             _navItem(Icons.factory_rounded, 'پیکربندی کارخانه و مرجع فنی', selected: _activeSection == _referenceSection, onTap: () => _selectSection(_referenceSection)),
             _navItem(Icons.description_rounded, 'فرم‌ها و مدارک', selected: _activeSection == _formsSection, onTap: () => _selectSection(_formsSection)),
+            _navItem(Icons.admin_panel_settings_outlined, 'مدیریت کاربران و دسترسی', selected: _activeSection == _accessSection, onTap: () => _selectSection(_accessSection)),
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 18, 20, 9),
               child: Text('پشتیبانی تصمیم', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
@@ -549,6 +554,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               _moreMenuItem(sheetContext, Icons.analytics_outlined, 'گزارش عملیات', 'آمار اجرا و سوابق نگهداری', _reportsSection),
               _moreMenuItem(sheetContext, Icons.factory_outlined, 'پیکربندی کارخانه و مرجع فنی', 'تعریف ساختار پایه و داده‌های مرجع', _referenceSection),
               _moreMenuItem(sheetContext, Icons.description_outlined, 'فرم‌ها و مدارک', 'چک‌لیست‌ها، فرم‌های اجرا و مستندات', _formsSection),
+              _moreMenuItem(sheetContext, Icons.admin_panel_settings_outlined, 'مدیریت کاربران و دسترسی', 'اعضا، نقش‌ها و لغو دسترسی', _accessSection),
               _moreMenuItem(sheetContext, Icons.auto_awesome_outlined, 'دستیار نگهداری', 'تحلیل و پیشنهاد با تأیید کاربر', _assistantSection),
               const SizedBox(height: 10),
             ],
