@@ -1927,13 +1927,18 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('نام شرکت / کارخانه', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.black)),
-                    SizedBox(height: 4),
-                    Text('سیستم مدیریت نگهداری و تعمیرات تأسیسات', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                    const Text('DABERIA | دابریا', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.black)),
+                    const SizedBox(height: 4),
+                    const Text('برگه اجرایی دستورکار و چک‌لیست نگهداری', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                    const SizedBox(height: 3),
+                    Text(
+                      'سایت: ' + _lookup(asset['siteName']) + (asset['siteCode'] == null ? '' : '  •  کد سایت: ' + _lookup(asset['siteCode'])),
+                      style: const TextStyle(fontSize: 9, color: Colors.black54),
+                    ),
                   ],
                 ),
               ),
@@ -1985,6 +1990,13 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
                     Expanded(child: Text('نوع کار: ' + _lookup(order['workOrderType']), style: const TextStyle(fontSize: 9))),
                     Expanded(child: Text('اولویت: ' + _lookup(order['priority']), style: const TextStyle(fontSize: 9))),
                     Expanded(child: Text('موعد: ' + _displayDate(order['dueAtUtc']), style: const TextStyle(fontSize: 9))),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Expanded(child: Text('نیروی مسئول: ' + _lookup(order['assignedToDisplayName']), style: const TextStyle(fontSize: 9))),
+                    Expanded(child: Text('تاریخ صدور: ' + _displayDate(order['createdAtUtc']), style: const TextStyle(fontSize: 9))),
                   ],
                 ),
               ],
