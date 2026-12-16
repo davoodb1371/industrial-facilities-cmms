@@ -233,6 +233,24 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     }
   }
 
+  Future<void> _generateDue() async {
+    final client = _api;
+    if (client == null || DemoApiSession.offlineReadOnlyMode) return;
+    setState(() => _loading = true);
+    try {
+      final result = await client.generateDue();
+      await _loadData(client);
+      final count = (result['generatedCount'] as num?)?.toInt() ?? 0;
+      _showMessage(count == 0
+          ? 'برنامه‌ای برای تولید خودکار در موعد امروز وجود نداشت؛ برنامه‌های دستی همچنان با دکمه «صدور دستورکار» صادر می‌شوند.'
+          : '$count دستورکار بر اساس تاریخ سررسید و تنظیم تولید خودکار ایجاد شد.');
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _issuePlan(Map<String, dynamic> plan) async {
     final client = _api;
     if (client == null || DemoApiSession.offlineReadOnlyMode) return;
@@ -335,6 +353,48 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
       await _loadData(client);
       final revisedTemplate = result['template'] as Map? ?? const {};
       _showMessage('چک‌لیست با نسخه جدید ${revisedTemplate['version'] ?? ''} ذخیره شد؛ نسخه دستورکارهای قبلی حفظ می‌شود.');
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _togglePlanActive(Map<String, dynamic> plan) async {
+    final client = _api;
+    if (client == null || DemoApiSession.offlineReadOnlyMode) return;
+    final nextActive = plan['isActive'] != true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(nextActive ? 'فعال‌سازی برنامه نگهداری' : 'غیرفعال‌سازی برنامه نگهداری'),
+        content: Text(nextActive
+            ? 'برنامه «\${plan['title']}» دوباره وارد چرخه زمان‌بندی می‌شود.'
+            : 'برنامه «\${plan['title']}» از چرخه برنامه‌ریزی و تولید خودکار خارج می‌شود. سوابق و دستورکارهای قبلی حذف نخواهند شد.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بازگشت')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(nextActive ? 'فعال‌سازی' : 'غیرفعال‌سازی')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await client.updatePlan(plan['id'].toString(), {
+        'code': plan['code'],
+        'title': plan['title'],
+        'description': plan['description'],
+        'frequency': plan['frequency'],
+        'intervalValue': plan['intervalValue'],
+        'nextDueOn': plan['nextDueOn'],
+        'leadTimeDays': plan['leadTimeDays'],
+        'autoGenerateWorkOrder': plan['autoGenerateWorkOrder'] == true,
+        'isActive': nextActive,
+        'expectedVersion': plan['version'],
+        'formTemplateId': plan['formTemplateId'],
+      });
+      await _loadData(client);
+      _showMessage(nextActive ? 'برنامه فعال شد.' : 'برنامه غیرفعال شد؛ سوابق حفظ شدند.');
     } catch (error) {
       _showMessage(_friendlyError(error));
     } finally {
@@ -447,12 +507,18 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
       appBar: AppBar(
         title: const Text('نگهداری پیشگیرانه'),
         actions: [
-          if (_api != null)
+          if (_api != null) ...[
+            IconButton(
+              tooltip: 'اجرای بررسی موعد و تولید خودکار دستورکارهای فعال‌شده',
+              onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _generateDue,
+              icon: const Icon(Icons.event_available_outlined),
+            ),
             IconButton(
               tooltip: 'بازخوانی برنامه‌ها و سررسیدها',
               onPressed: _loading ? null : _reload,
               icon: const Icon(Icons.refresh),
             ),
+          ],
         ],
       ),
       body: SafeArea(
@@ -682,6 +748,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 ' | چک‌لیست: ' + _checklistCount(plan).toString() + ' فعالیت' +
                 '\nفرم اجرایی: ' +
                 _formTemplateLabel(plan['formTemplateId']?.toString()) +
+                '\nتولید خودکار دستورکار: ' + (plan['autoGenerateWorkOrder'] == true ? 'فعال' : 'خاموش') +
                 (plan['isActive'] == true ? '' : ' | غیرفعال');
             final accent = isDue
                 ? const Color(0xFFD18B32)
@@ -754,9 +821,19 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                             icon: const Icon(Icons.history_rounded),
                           ),
                           IconButton(
-                            tooltip: 'ویرایش تاریخ و تناوب',
+                            tooltip: 'ویرایش تاریخ، تناوب و تولید خودکار',
                             onPressed: _loading ? null : () => _openEditor(plan: plan),
                             icon: const Icon(Icons.edit_outlined),
+                          ),
+                          IconButton(
+                            tooltip: plan['isActive'] == true ? 'غیرفعال‌سازی برنامه' : 'فعال‌سازی برنامه',
+                            onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                                ? null
+                                : () => _togglePlanActive(plan),
+                            icon: Icon(
+                              plan['isActive'] == true ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded,
+                              color: plan['isActive'] == true ? const Color(0xFFB36B36) : const Color(0xFF16836D),
+                            ),
                           ),
                         ],
                       ),
@@ -964,6 +1041,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   String? _assetId;
   String? _formTemplateId;
   bool _isActive = true;
+  bool _autoGenerateWorkOrder = false;
 
   bool get _isEditing => widget.plan != null;
 
@@ -998,6 +1076,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
       _assetId = widget.assets.first['id'].toString();
     }
     _isActive = plan?['isActive'] as bool? ?? true;
+    _autoGenerateWorkOrder = plan?['autoGenerateWorkOrder'] as bool? ?? false;
   }
 
   @override
@@ -1013,6 +1092,16 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    if (_autoGenerateWorkOrder) {
+      final selected = widget.templates.where((item) => item['id'].toString() == _formTemplateId && item['isActive'] == true);
+      if (selected.isEmpty ||
+          (((selected.first['schema'] as Map?)?['fields'] as List?) ?? const []).isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('برای تولید خودکار، یک چک‌لیست فعال و دارای حداقل یک آیتم انتخاب کنید.')),
+        );
+        return;
+      }
+    }
     final date = DateTime.tryParse(_dueDateController.text.trim());
     if (date == null) return;
     final dueDate = date.toIso8601String().substring(0, 10);
@@ -1025,7 +1114,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
       'frequency': _frequency,
       'intervalValue': int.parse(_intervalController.text),
       'leadTimeDays': int.parse(_leadTimeController.text),
-      'autoGenerateWorkOrder': false,
+      'autoGenerateWorkOrder': _autoGenerateWorkOrder,
       'formTemplateId': _formTemplateId,
       if (_isEditing) 'isActive': _isActive,
       if (_isEditing) 'expectedVersion': widget.plan!['version'],
@@ -1177,11 +1266,15 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                         : null;
                   },
                 ),
-                const ListTile(
+                CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.fact_check_outlined),
-                  title: Text('صدور دستورکار پس از بازبینی مسئول برنامه‌ریزی'),
-                  subtitle: Text('هیچ دستورکاری صرفاً با نزدیک‌شدن تاریخ به‌صورت دسته‌جمعی صادر نمی‌شود.'),
+                  value: _autoGenerateWorkOrder,
+                  onChanged: (value) => setState(() => _autoGenerateWorkOrder = value ?? false),
+                  title: const Text('تولید خودکار دستورکار در تاریخ سررسید'),
+                  subtitle: const Text(
+                    'پس از روشن‌کردن این گزینه، سامانه در تاریخ محلی سایت یک دستورکار با همین چک‌لیست می‌سازد. برنامه‌های موجود به‌صورت پیش‌فرض خاموش می‌مانند.',
+                    style: TextStyle(fontSize: 10, height: 1.5),
+                  ),
                 ),
                 if (_isEditing)
                   CheckboxListTile(
