@@ -128,8 +128,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
       ..showSnackBar(SnackBar(content: Text(value)));
   }
 
-  @override
-    Widget _sessionRequiredCard(BuildContext context) => Card(
+  Widget _sessionRequiredCard(BuildContext context) => Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
