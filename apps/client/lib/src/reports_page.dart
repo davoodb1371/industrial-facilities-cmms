@@ -385,13 +385,13 @@ class _ReportsPageState extends State<ReportsPage> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         const Icon(Icons.info_outline_rounded, color: Color(0xFF47717E)),
-                                        SizedBox(width: 10),
+                                        const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
                                             'میانگین مدت واقعی فقط از دستورکارهای اصلاحی/اضطراری خاتمه‌یافته با مدت مثبت محاسبه شده است. ' +
                                                 _completedBreakdownOrdersWithoutDuration.toString() +
                                                 ' دستورکار خرابی تکمیل‌شده فاقد مدت معتبر است. این مقدار فقط با تعریف مصوب زمان تعمیر فعال می‌تواند MTTR تلقی شود؛ MTBF به ساعت کارکرد تجمعی نیاز دارد و Availability به داده توقف/انتظار. بیش از یک دستورکار برای یک تجهیز، به‌تنهایی اثبات خرابی تکراری نیست و باید Failure Mode/علت مقایسه شود. شاخص PM در این صفحه نسبت دستورکارهای پیشگیرانه تکمیل‌شده به کل دستورکارهای PM ثبت‌شده در نمونه است، نه PM Compliance.',
-                                            style: TextStyle(
+                                            style: const TextStyle(
                                               fontSize: 11,
                                               height: 1.8,
                                               color: Color(0xFF536F7B),
