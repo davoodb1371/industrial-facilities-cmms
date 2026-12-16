@@ -316,6 +316,9 @@ class PreventiveMaintenanceApiClient {
   Future<Map<String, dynamic>> createAsset(Map<String, dynamic> body) async =>
       _asMap(await _request('POST', '/api/v1/assets', body: body));
 
+  Future<Map<String, dynamic>> getReferenceEquipmentCatalog() async =>
+      _asMap(await _request('GET', '/api/v1/reference-plant/catalog'));
+
   Future<Map<String, dynamic>> installReferencePlant({
     required String siteId,
     required List<String> familyCodes,
