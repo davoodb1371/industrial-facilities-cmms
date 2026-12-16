@@ -561,6 +561,98 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     );
   }
 
+  Map<String, dynamic>? _templateFor(Map<String, dynamic> order) {
+    final id = order['formTemplateId']?.toString();
+    if (id == null) return null;
+    for (final template in _templates) {
+      if (template['id'].toString() == id) return template;
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _assetFor(Map<String, dynamic> order) {
+    final id = order['assetId']?.toString();
+    if (id == null) return null;
+    for (final asset in _assets) {
+      if (asset['id'].toString() == id) return asset;
+    }
+    return null;
+  }
+
+  String _assetLabel(Map<String, dynamic> order) {
+    final asset = _assetFor(order);
+    if (asset == null) return 'تجهیز مرتبط ثبت نشده';
+    return (asset['code'] ?? '').toString() + ' — ' + (asset['name'] ?? '').toString();
+  }
+
+  Future<void> _printOrder(Map<String, dynamic> order) async {
+    final asset = _assetFor(order);
+    if (asset == null) {
+      _message('برای چاپ برگه کار، شناسنامه تجهیز این دستورکار در دسترس نیست.');
+      return;
+    }
+    await showWorkOrderPrintPreview(
+      context,
+      asset: asset,
+      order: order,
+      template: _templateFor(order),
+    );
+  }
+
+  Future<void> _fillLinkedForm(Map<String, dynamic> order) async {
+    final api = _api;
+    final template = _templateFor(order);
+    if (api == null || template == null) {
+      _message('برای این دستورکار فرم اجرایی فعال متصل نشده است.');
+      return;
+    }
+    final values = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _WorkOrderExecutionFormDialog(template: template),
+    );
+    if (values == null || !mounted) return;
+    await _runAction(
+      () => api.createFormSubmission({
+        'templateId': template['id'],
+        'siteId': order['siteId'],
+        'assetId': order['assetId'],
+        'workOrderId': order['id'],
+        'values': values,
+      }),
+      'فرم برگشتی تکنسین به همین دستورکار متصل و در سوابق ثبت شد.',
+    );
+  }
+
+  Future<void> _printReturnedForm(Map<String, dynamic> order) async {
+    final api = _api;
+    final asset = _assetFor(order);
+    if (api == null || asset == null) return;
+    try {
+      final submissions = await api.listFormSubmissions(workOrderId: order['id'].toString());
+      if (submissions.isEmpty) {
+        _message('هنوز فرم تکمیل‌شده‌ای برای این دستورکار ثبت نشده است.');
+        return;
+      }
+      await showWorkOrderPrintPreview(
+        context,
+        asset: asset,
+        order: order,
+        template: _templateFor(order),
+        submission: submissions.first,
+      );
+    } catch (error) {
+      _message(_errorText(error));
+    }
+  }
+
+  Future<void> _toggleAssignedToMe(bool value) async {
+    setState(() {
+      _assignedToMe = value;
+      _loading = true;
+    });
+    await _load();
+  }
+
   Future<void> _runAction(
     Future<Map<String, dynamic>> Function() action,
     String successMessage,
@@ -701,12 +793,25 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleOrders = widget.typeFilter == null
-        ? _orders
-        : _orders
-            .where((item) =>
-                item['workOrderType'].toString() == widget.typeFilter)
-            .toList();
+    final visibleOrders = _orders.where((item) {
+      if (widget.typeFilter != null && item['workOrderType'].toString() != widget.typeFilter) return false;
+      final status = item['status'].toString();
+      switch (_statusFilter) {
+        case 'active':
+          return status == 'open' || status == 'assigned' || status == 'inProgress' || status == 'onHold';
+        case 'closed':
+          return status == 'completed' || status == 'cancelled';
+        case 'all':
+          return true;
+        default:
+          return status == _statusFilter;
+      }
+    }).toList()
+      ..sort((a, b) {
+        final da = DateTime.tryParse((a['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        final db = DateTime.tryParse((b['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        return da.compareTo(db);
+      });
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -748,6 +853,44 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         ),
                       ),
                       Text('سایت‌ها: ' + _sites.length.toString()),
+                    ],
+                  ),
+                ),
+              if (_api != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _statusChip('active', 'کارهای باز'),
+                          _statusChip('open', 'صادرشده'),
+                          _statusChip('assigned', 'ارجاع‌شده'),
+                          _statusChip('inProgress', 'در حال اجرا'),
+                          _statusChip('onHold', 'متوقف'),
+                          _statusChip('closed', 'بسته‌شده'),
+                          _statusChip('all', 'همه'),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: [
+                          FilterChip(
+                            selected: _assignedToMe,
+                            avatar: const Icon(Icons.person_pin_circle_outlined, size: 17),
+                            label: const Text('فقط کارهای ارجاع‌شده به من'),
+                            onSelected: _loading ? null : _toggleAssignedToMe,
+                          ),
+                          const Spacer(),
+                          Text(
+                            visibleOrders.length.toString() + ' دستورکار',
+                            style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -842,10 +985,19 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                       'اولویت ' + _priorityLabel(order['priority']),
                                                       priorityColor,
                                                     ),
-                                                    if (order['assetId'] != null)
+                                                    _workOrderPill(
+                                                      _assetLabel(order),
+                                                      const Color(0xFF607D8B),
+                                                    ),
+                                                    if (order['assignedToUserId'] != null)
                                                       _workOrderPill(
-                                                        'تجهیز ' + order['assetId'].toString().substring(0, 8),
-                                                        const Color(0xFF607D8B),
+                                                        'مسئول: ' + _userLabel(order['assignedToUserId'].toString()),
+                                                        const Color(0xFF557E70),
+                                                      ),
+                                                    if (order['dueAtUtc'] != null)
+                                                      _workOrderPill(
+                                                        'موعد: ' + order['dueAtUtc'].toString().substring(0, 10),
+                                                        const Color(0xFF71858E),
                                                       ),
                                                   ],
                                                 ),
@@ -854,6 +1006,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                   spacing: 8,
                                                   runSpacing: 6,
                                                   children: [
+                                                    OutlinedButton.icon(
+                                                      onPressed: _loading ? null : () => _printOrder(order),
+                                                      icon: const Icon(Icons.print_outlined, size: 17),
+                                                      label: const Text('چاپ برگه کار'),
+                                                    ),
+                                                    if (status == 'inProgress' && _templateFor(order) != null)
+                                                      FilledButton.tonalIcon(
+                                                        onPressed: _loading ? null : () => _fillLinkedForm(order),
+                                                        icon: const Icon(Icons.fact_check_outlined, size: 17),
+                                                        label: const Text('ثبت فرم برگشتی'),
+                                                      ),
+                                                    if (status == 'completed' && _templateFor(order) != null)
+                                                      TextButton.icon(
+                                                        onPressed: _loading ? null : () => _printReturnedForm(order),
+                                                        icon: const Icon(Icons.receipt_long_outlined, size: 17),
+                                                        label: const Text('چاپ گزارش اجرا'),
+                                                      ),
                                                     if (status == 'open')
                                                       OutlinedButton.icon(
                                                         onPressed: _loading ? null : () => _assign(order),
@@ -909,6 +1078,15 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       ),
     );
   }
+
+  Widget _statusChip(String value, String label) => ChoiceChip(
+        label: Text(label, style: const TextStyle(fontSize: 10)),
+        selected: _statusFilter == value,
+        onSelected: (selected) {
+          if (selected) setState(() => _statusFilter = value);
+        },
+        visualDensity: VisualDensity.compact,
+      );
 
   Widget _offlineCacheBanner() => const Card(
         color: Color(0xFFFFF3CD),
