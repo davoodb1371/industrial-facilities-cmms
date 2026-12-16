@@ -3,5 +3,5 @@ ALTER TABLE "TenantMemberships"
     ADD COLUMN "Email" varchar(254);
 
 CREATE UNIQUE INDEX "IX_TenantMemberships_TenantId_Email_Active"
-    ON "TenantMemberships" ("TenantId", LOWER("Email"))
+    ON "TenantMemberships" ("TenantId", "Email")
     WHERE "Email" IS NOT NULL AND "IsActive" = TRUE;
