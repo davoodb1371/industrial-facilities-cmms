@@ -18,6 +18,9 @@ public static class PreventiveMaintenanceEndpoints
         group.MapGet("/plans/{planId:guid}/history", GetPlanHistory).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
         group.MapPost("/plans", CreatePlan).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
         group.MapPut("/plans/{planId:guid}", UpdatePlan).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
+        group.MapPost("/plans/{planId:guid}/issue", IssuePlanWorkOrder)
+            .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
+            .WithName("IssuePreventivePlanWorkOrder");
         group.MapPost("/generate-due", GenerateDueWorkOrders).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
         return endpoints;
     }
@@ -165,6 +168,74 @@ public static class PreventiveMaintenanceEndpoints
         return Results.Ok(ToResponse(plan));
     }
 
+    private static async Task<IResult> IssuePlanWorkOrder(
+        Guid planId,
+        IssuePreventivePlanRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var plan = await db.PreventiveMaintenancePlans.SingleOrDefaultAsync(
+            x => x.Id == planId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (plan is null) return Results.NotFound();
+        if (!plan.IsActive) return Results.Conflict(new { error = "برنامه غیرفعال است و دستورکار نمی‌گیرد." });
+        if (plan.Version != request.ExpectedVersion)
+            return Results.Conflict(new { error = "برنامه توسط کاربر دیگری تغییر کرده است؛ فهرست را تازه‌سازی کنید." });
+
+        var dueOn = request.DueOn ?? plan.NextDueOn;
+        if (dueOn != plan.NextDueOn)
+            return Results.Conflict(new { error = "تاریخ صدور باید با سررسید بعدی برنامه یکسان باشد؛ ابتدا تاریخ برنامه را ویرایش و ذخیره کنید." });
+
+        var alreadyIssued = await db.PreventiveMaintenanceOccurrences.AnyAsync(
+            x => x.TenantId == actor.TenantId && x.PlanId == plan.Id && x.DueOn == dueOn,
+            cancellationToken);
+        if (alreadyIssued)
+            return Results.Conflict(new { error = "برای این سررسید قبلاً دستورکار صادر شده است." });
+
+        var now = DateTimeOffset.UtcNow;
+        var generated = PreventiveWorkOrderFactory.Create(plan, actor.UserId, dueOn, now);
+        db.WorkOrders.Add(generated.WorkOrder);
+        db.WorkOrderStatusHistories.Add(generated.StatusHistory);
+        db.AuditEvents.Add(generated.AuditEvent);
+        db.PreventiveMaintenanceOccurrences.Add(new PreventiveMaintenanceOccurrence
+        {
+            Id = Guid.NewGuid(),
+            TenantId = plan.TenantId,
+            PlanId = plan.Id,
+            AssetId = plan.AssetId,
+            WorkOrderId = generated.WorkOrder.Id,
+            DueOn = dueOn,
+            GeneratedAtUtc = now,
+            GeneratedByUserId = actor.UserId
+        });
+
+        plan.LastGeneratedAtUtc = now;
+        plan.NextDueOn = MaintenanceScheduleCalculator.NextDueDate(
+            dueOn, plan.Frequency, plan.IntervalValue, plan.AnchorDayOfMonth, plan.AnchorIsMonthEnd);
+        plan.Version++;
+        plan.UpdatedAtUtc = now;
+        plan.UpdatedByUserId = actor.UserId;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Results.Conflict(new { error = "برای این موعد دستورکار دیگری ثبت شده یا هم‌زمان برنامه تغییر کرده است؛ فهرست را تازه‌سازی کنید." });
+        }
+
+        return Results.Created(
+            $"/api/v1/work-orders/{generated.WorkOrder.Id}",
+            new
+            {
+                workOrder = generated.WorkOrder,
+                previousDueOn = dueOn,
+                nextDueOn = plan.NextDueOn
+            });
+    }
+
     private static async Task<IResult> GenerateDueWorkOrders(
         FacilitiesDbContext db,
         RequestActor actor,
@@ -174,7 +245,7 @@ public static class PreventiveMaintenanceEndpoints
         var candidates = await db.PreventiveMaintenancePlans
             .Where(x => x.TenantId == actor.TenantId && x.IsActive && x.AutoGenerateWorkOrder)
             .OrderBy(x => x.NextDueOn).ToListAsync(cancellationToken);
-        var plans = candidates.Where(x => x.NextDueOn <= today.AddDays(x.LeadTimeDays)).ToList();
+        var plans = candidates.Where(x => x.NextDueOn <= today).ToList();
         var generated = new List<GeneratedWorkOrderResponse>();
         var now = DateTimeOffset.UtcNow;
 
@@ -183,14 +254,7 @@ public static class PreventiveMaintenanceEndpoints
             var dueOn = plan.NextDueOn;
             var alreadyGenerated = await db.PreventiveMaintenanceOccurrences.AnyAsync(
                 x => x.PlanId == plan.Id && x.DueOn == dueOn, cancellationToken);
-            if (alreadyGenerated)
-            {
-                plan.NextDueOn = MaintenanceScheduleCalculator.NextDueDate(plan.NextDueOn, plan.Frequency, plan.IntervalValue, plan.AnchorDayOfMonth, plan.AnchorIsMonthEnd);
-                plan.Version++;
-                plan.UpdatedAtUtc = now;
-                plan.UpdatedByUserId = actor.UserId;
-                continue;
-            }
+            if (alreadyGenerated) continue;
 
             var generatedWorkOrder = PreventiveWorkOrderFactory.Create(plan, actor.UserId, dueOn, now);
             db.WorkOrders.Add(generatedWorkOrder.WorkOrder);
@@ -244,6 +308,8 @@ public sealed record CreatePreventiveMaintenancePlanRequest(
     string Code, string Title, Guid AssetId, MaintenanceFrequency Frequency,
     int IntervalValue, DateOnly FirstDueOn, int LeadTimeDays = 0,
     bool AutoGenerateWorkOrder = true, string? Description = null, Guid? FormTemplateId = null);
+
+public sealed record IssuePreventivePlanRequest(int ExpectedVersion, DateOnly? DueOn = null);
 
 public sealed record UpdatePreventiveMaintenancePlanRequest(
     string Code, string Title, string? Description, MaintenanceFrequency Frequency,
