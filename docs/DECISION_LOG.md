@@ -180,3 +180,23 @@ This file is the durable record of decisions that affect product scope, architec
 - **Decision:** The product brand is **DABERIA | دابریا**. Keep the technical repository, package identifier, and existing QR payload prefix stable for compatibility. Remove MTTR/MTBF/Availability and other reliability-index panels from the current dashboard and report screen. Present operational facts instead: overdue PM, critical/emergency orders, unassigned work, incomplete asset identity, and a traceable engineering work queue with work-order number, equipment reference, priority, status, and due date. Do not present an arbitrary 0–100 score as a measured engineering result.
 - **Consequences:** Android launcher and Windows title use DABERIA; PDF outputs and API product information use the same brand. Reliability formulas remain in the reporting specification for future approval but are not exposed as dashboard KPI cards in this product iteration.
 - **Review:** After engineering work-planning, measurement records, failure coding, operating hours, and downtime definitions are mature enough to support formally approved reliability reporting.
+
+
+## D-019 — Stable local-demo signing key and explicit 401 recovery
+
+- **Date:** 2026-12-16
+- **Status:** Accepted for the Windows local demo only
+- **Context:** The Windows launcher generated a new JWT signing key on every start, while the Flutter client persisted its bearer token in Windows secure storage. After an API restart, the old token was signed with a different key and protected API requests returned 401.
+- **Decision:** Generate a 256-bit key once under the current user's `%LOCALAPPDATA%\\IFCMMS` directory and reuse it across demo restarts. Before launching Flutter, the Windows launcher must obtain a demo token and call one protected endpoint. The loopback-only demo access token is valid for one 8-hour shift; the client clears a rejected/expired bearer token and directs the user to sign in again. Production identity remains OIDC/PKCE with rotating refresh tokens, not a long-lived demo token.
+- **Security boundary:** The local-demo key remains outside Git and logs; the demo login remains Development-only and loopback-only. This is not a production identity system and does not replace OIDC/PKCE, refresh-token rotation, or key management for a hosted deployment.
+- **Acceptance:** Restarting the local API must not invalidate an unexpired saved demo token; an expired/rejected token must not be retried on every launch; the launcher must fail visibly before opening the client if the login or protected API smoke test fails.
+
+## D-020 — Refresh CMMS/EAM benchmark and prioritize field execution
+
+- **Date:** 2026-12-16
+- **Status:** Accepted as the next product-planning baseline
+- **Context:** Current CMMS/EAM products emphasize offline field execution, QR/barcode access, dispatch and technician workload, checklists with evidence, labor/parts capture, inventory, condition/meter triggers, reliability analytics, and increasingly data-grounded AI support.
+- **Decision:** Use `docs/COMPETITIVE_BENCHMARK_REFRESH_FA.md` as the current comparison and prioritize product work in this order: (1) authentication/session reliability and diagnostics, (2) technician work queue, QR and request/approval flow, (3) offline write queue and conflict-safe synchronization, (4) meter/condition triggers and failure coding, (5) parts/inventory/cost, (6) permit-to-work/LOTO, and (7) explainable AI grounded in approved maintenance records.
+- **Consequences:** Each feature must have an end-to-end acceptance scenario covering API, permissions, persistence, audit, mobile/desktop behavior, and field usability. Marketing claims must distinguish implemented, tested, and planned capabilities.
+- **Evidence:** Official sources listed in `docs/COMPETITIVE_BENCHMARK_REFRESH_FA.md`.
+- **Review:** After the next field-work pilot and offline synchronization proof of concept.
