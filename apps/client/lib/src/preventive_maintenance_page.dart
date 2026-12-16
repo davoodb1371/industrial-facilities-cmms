@@ -145,6 +145,64 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     });
   }
 
+  Future<void> _installStandardLibraryForSelectedAsset() async {
+    final client = _api;
+    final assetId = _assetFilterId;
+    if (client == null || assetId == null || DemoApiSession.offlineReadOnlyMode) {
+      _showMessage('ابتدا یک تجهیز واقعی را انتخاب کنید و اتصال عملیاتی را برقرار نگه دارید.');
+      return;
+    }
+    Map<String, dynamic>? selectedAsset;
+    for (final asset in _assets) {
+      if (asset['id'].toString() == assetId) {
+        selectedAsset = asset;
+        break;
+      }
+    }
+    if (selectedAsset == null) {
+      _showMessage('تجهیز انتخاب‌شده دیگر در فهرست نیست؛ فهرست را تازه‌سازی کنید.');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('افزودن کتابخانه استاندارد برای همین تجهیز'),
+        content: Text(
+          'تجهیز «${selectedAsset!['code']} — ${selectedAsset['name']}» انتخاب شده است.\n\n'
+          'سیستم خانواده و نوع فنی تجهیز را تشخیص می‌دهد و برنامه‌های دوره‌ای، فرم‌ها و چک‌لیست‌های همان نوع را به همین شناسنامه متصل می‌کند.\n\n'
+          'تجهیز نمونه جدید ساخته نمی‌شود؛ برنامه‌های موجود نیز تکرار نخواهند شد. تناوب‌ها پیشنهادی‌اند و باید با OEM و مقررات سایت بازبینی شوند. ادامه می‌دهید؟',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بازگشت')),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.library_add_check_outlined),
+            label: const Text('افزودن برنامه‌های استاندارد'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      final result = await client.installStandardMaintenanceForAsset(assetId);
+      await _loadData(client);
+      if (!mounted) return;
+      final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
+      final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _showMessage(
+        '$plansCreated برنامه و $formsCreated فرم استاندارد به این تجهیز اضافه شد؛ $skipped مورد تکراری از نو ساخته نشد.',
+      );
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _openEditor({Map<String, dynamic>? plan}) async {
     final client = _api;
     if (client == null) return;
@@ -563,6 +621,25 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
               ),
             ),
           ),
+          if (_assetFilterId != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: OutlinedButton.icon(
+                onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                    ? null
+                    : _installStandardLibraryForSelectedAsset,
+                icon: const Icon(Icons.library_add_check_outlined),
+                label: const Text('افزودن برنامه‌ها و چک‌لیست‌های استاندارد برای همین تجهیز'),
+              ),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'برای نصب برنامه‌های آماده، یک تجهیز مشخص را از فهرست بالا انتخاب کنید.',
+                style: TextStyle(fontSize: 10, color: Color(0xFF738A94)),
+              ),
+            ),
           const SizedBox(height: 12),
           Row(
             children: [
