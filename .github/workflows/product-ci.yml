@@ -109,6 +109,20 @@ jobs:
           cache: true
       - name: Generate Android runner
         run: flutter create --platforms=android --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Set DABERIA Android launcher name
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text(encoding="utf-8")
+          updated, count = re.subn(r'android:label="[^"]+"', 'android:label="DABERIA - دابریا"', source, count=1)
+          if count != 1:
+              raise SystemExit("Android manifest application label was not found exactly once.")
+          path.write_text(updated, encoding="utf-8")
+          PY
       - name: Prefer Google-hosted Maven Central mirror
         shell: bash
         run: |
@@ -177,6 +191,24 @@ jobs:
           cache: true
       - name: Generate Windows runner
         run: flutter create --platforms=windows --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Set DABERIA Windows application identity
+        shell: pwsh
+        run: |
+          $mainPath = "windows/runner/main.cpp"
+          $mainSource = Get-Content -Raw $mainPath
+          $mainUpdated = [regex]::Replace($mainSource, 'window\.Create\(L"[^"]+"', 'window.Create(L"DABERIA"', 1)
+          if ($mainUpdated -eq $mainSource) {
+            throw "Could not locate the Windows runner window title."
+          }
+          Set-Content -Path $mainPath -Value $mainUpdated -Encoding utf8
+
+          $resourcePath = "windows/runner/Runner.rc"
+          if (Test-Path $resourcePath) {
+            $resourceSource = Get-Content -Raw $resourcePath
+            $resourceSource = [regex]::Replace($resourceSource, '(VALUE "FileDescription",\s*)"[^"]+"', '$1"DABERIA"', 1)
+            $resourceSource = [regex]::Replace($resourceSource, '(VALUE "ProductName",\s*)"[^"]+"', '$1"DABERIA"', 1)
+            Set-Content -Path $resourcePath -Value $resourceSource -Encoding utf8
+          }
       - name: Resolve packages
         run: flutter pub get
       - name: Build Windows desktop
