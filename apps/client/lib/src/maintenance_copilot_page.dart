@@ -77,13 +77,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
       _duePlans = [];
       _sending = false;
       _modelConfigured = false;
-      _messages.add(_CopilotMessage(
-        isUser: false,
-        text: 'نشست ورود معتبر نیست یا منقضی شده است. داده‌های عملیاتی از این گفتگو پاک شدند؛ برای ادامه ابتدا دوباره وارد محیط کاری شوید.',
-        source: 'وضعیت نشست',
-      ));
     });
-    _scrollToEnd();
   }
 
   Future<void> _send([String? suggestion]) async {
