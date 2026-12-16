@@ -115,10 +115,11 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\\n'
+          newline = chr(10)
+          mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }' + newline
           settings = Path("android/settings.gradle.kts")
           settings_text = settings.read_text(encoding="utf-8")
-          marker = "    repositories {\\n"
+          marker = "    repositories {" + newline
           if settings_text.count(marker) != 1:
               raise SystemExit("Unexpected Android settings.gradle.kts repository layout")
           settings_text = settings_text.replace(marker, marker + mirror, 1)
