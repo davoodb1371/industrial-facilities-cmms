@@ -37,7 +37,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     _baseUrlController.text = DemoApiSession.baseUrl;
     _tokenController.text = DemoApiSession.bearerToken;
-    await _initializeConnection(DemoApiSession.bearerToken);
+    await _initializeConnection(
+      DemoApiSession.bearerToken,
+      localDemo: DemoApiSession.localDemoMode,
+    );
   }
 
   @override
@@ -65,7 +68,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
         username: username,
         password: password,
       );
-      await _initializeConnection(token);
+      await _initializeConnection(token, localDemo: true);
       _tokenController.text = token;
       _showMessage('ورود موفق بود؛ اطلاعات نمونه دریافت شد.');
     } catch (error) {
@@ -94,19 +97,26 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     }
   }
 
-  Future<void> _initializeConnection(String token) async {
-    await DemoApiSession.configure(
-      url: _baseUrlController.text.trim(),
-      token: token,
-    );
+  Future<void> _initializeConnection(
+    String token, {
+    bool localDemo = false,
+  }) async {
+    final baseUrl = _baseUrlController.text.trim();
     final client = PreventiveMaintenanceApiClient(
-      baseUrl: _baseUrlController.text.trim(),
+      baseUrl: baseUrl,
       bearerToken: token,
     );
+    // Validate the candidate token and API permissions before persisting the
+    // session. A rejected token must never become the next startup session.
     final plans = await client.listPlans();
     final duePlans = await client.listDuePlans();
     final assets = await client.listAssets();
     final templates = await client.listFormTemplates(includeInactive: true);
+    await DemoApiSession.configure(
+      url: baseUrl,
+      token: token,
+      localDemo: localDemo,
+    );
     if (!mounted) return;
     setState(() {
       _api = client;
