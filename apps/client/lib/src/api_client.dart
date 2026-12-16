@@ -130,10 +130,12 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listWorkOrders({
     String? assetId,
     bool assignedToMe = false,
+    bool includeClosed = false,
   }) {
     final query = <String, String>{
       if (assetId != null) 'assetId': assetId,
       if (assignedToMe) 'assignedToMe': 'true',
+      if (includeClosed) 'includeClosed': 'true',
     };
     final suffix = query.isEmpty ? '' : '?' + Uri(queryParameters: query).query;
     return _getList('/api/v1/work-orders' + suffix);
