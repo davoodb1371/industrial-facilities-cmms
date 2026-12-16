@@ -65,7 +65,7 @@ class DemoApiSession {
           savedToken != null &&
           _isBundledWindowsApi(baseUrl) &&
           _looksLikeLegacyDemoToken(savedToken);
-      if (localDemoMode) return refreshLocalDemoSession();
+      if (localDemoMode) return await refreshLocalDemoSession();
       if (savedToken == null || savedToken.trim().isEmpty) return false;
       bearerToken = savedToken;
       return true;
