@@ -293,7 +293,16 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 final roles = (member['roleCodes'] as List? ?? const []).map((x) => _roleLabel(x.toString())).join('، ');
                 return DropdownMenuItem(
                   value: id,
-                  child: Text(_userLabel(id) + ' — ' + roles, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    ((member['displayName'] ?? '').toString().trim().isEmpty
+                            ? _userLabel(id)
+                            : member['displayName'].toString()) +
+                        (member['email'] == null || member['email'].toString().isEmpty
+                            ? ''
+                            : ' • ' + member['email'].toString()) +
+                        ' — ' + roles,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 );
               }).toList(),
               onChanged: (value) => setDialogState(() => selectedUserId = value),
@@ -321,9 +330,16 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     );
   }
 
-  String _userLabel(String id) => id.length > 12
-      ? 'کاربر ' + id.substring(0, 8) + '…' + id.substring(id.length - 4)
-      : id;
+  String _userLabel(String id) {
+    for (final member in _assignees) {
+      if (member['userId'].toString() != id) continue;
+      final name = (member['displayName'] ?? '').toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    return id.length > 12
+        ? 'کاربر ' + id.substring(0, 8) + '…' + id.substring(id.length - 4)
+        : id;
+  }
 
   String _roleLabel(String role) {
     switch (role) {
