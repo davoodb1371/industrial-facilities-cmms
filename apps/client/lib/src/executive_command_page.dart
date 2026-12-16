@@ -32,6 +32,18 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   bool _hasSession = false;
   DateTime? _lastUpdated;
 
+  static const int _dashboardSection = 0;
+  static const int _assetsSection = 1;
+  static const int _pmSection = 2;
+  static const int _ordersSection = 3;
+  static const int _reportsSection = 4;
+  static const int _referenceSection = 5;
+  static const int _formsSection = 6;
+  static const int _assistantSection = 7;
+
+  int _activeSection = _dashboardSection;
+  final Set<int> _visitedSections = {_dashboardSection};
+
   MaintenanceInsightSnapshot get _insights => MaintenanceInsightSnapshot.build(
         assets: _assets,
         orders: _orders,
@@ -96,25 +108,71 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     }
   }
 
-  Future<void> _open(Widget page) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => page),
-    );
-    if (mounted) await _loadDashboard();
+  void _selectSection(int section) {
+    if (section < _dashboardSection || section > _assistantSection || !mounted) return;
+    setState(() {
+      _activeSection = section;
+      _visitedSections.add(section);
+    });
   }
 
-  Future<void> _openCopilot() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => MaintenanceCopilotPage(
+  Future<void> _open(Widget page) async {
+    if (page is AssetRegistryPage) {
+      _selectSection(_assetsSection);
+    } else if (page is PreventiveMaintenancePage) {
+      _selectSection(_pmSection);
+    } else if (page is WorkOrdersPage) {
+      _selectSection(_ordersSection);
+    } else if (page is ReportsPage) {
+      _selectSection(_reportsSection);
+    } else if (page is ReferencePlantPage) {
+      _selectSection(_referenceSection);
+    } else if (page is FormsDocumentsPage) {
+      _selectSection(_formsSection);
+    }
+  }
+
+  void _openCopilot() => _selectSection(_assistantSection);
+
+  Widget _sectionContent(int section, {required bool wide}) {
+    switch (section) {
+      case _dashboardSection:
+        return Column(
+          children: [
+            _topBar(wide: wide),
+            Expanded(
+              child: _hasSession
+                  ? RefreshIndicator(
+                      onRefresh: _loadDashboard,
+                      color: const Color(0xFF0D8580),
+                      child: _dashboardBody(MediaQuery.of(context).size.width),
+                    )
+                  : _connectionRequired(),
+            ),
+          ],
+        );
+      case _assetsSection:
+        return const AssetRegistryPage();
+      case _pmSection:
+        return const PreventiveMaintenancePage();
+      case _ordersSection:
+        return const WorkOrdersPage();
+      case _reportsSection:
+        return const ReportsPage();
+      case _referenceSection:
+        return const ReferencePlantPage();
+      case _formsSection:
+        return const FormsDocumentsPage();
+      case _assistantSection:
+        return MaintenanceCopilotPage(
           assets: _assets,
           orders: _orders,
           duePlans: _duePlans,
           onDataChanged: _loadDashboard,
-        ),
-      ),
-    );
-    if (mounted) await _loadDashboard();
+        );
+      default:
+        return const SizedBox.shrink();
+    }
   }
 
   Future<void> _generateDueOrders() async {
@@ -180,19 +238,14 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   children: [
                     if (wide) _sidebar(),
                     Expanded(
-                      child: Column(
-                        children: [
-                          _topBar(wide: wide),
-                          Expanded(
-                            child: _hasSession
-                                ? RefreshIndicator(
-                                    onRefresh: _loadDashboard,
-                                    color: const Color(0xFF0D8580),
-                                    child: _dashboardBody(constraints.maxWidth),
-                                  )
-                                : _connectionRequired(),
-                          ),
-                        ],
+                      child: IndexedStack(
+                        index: _activeSection,
+                        children: List<Widget>.generate(
+                          _assistantSection + 1,
+                          (section) => _visitedSections.contains(section)
+                              ? _sectionContent(section, wide: wide)
+                              : const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ],
@@ -322,7 +375,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   Widget _sidebar() => Container(
-        width: 242,
+        width: 252,
         decoration: const BoxDecoration(
           color: Color(0xFF102D39),
           border: Border(left: BorderSide(color: Color(0xFF23434F))),
@@ -331,18 +384,14 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(19, 24, 19, 28),
+              padding: const EdgeInsets.fromLTRB(19, 24, 19, 25),
               child: Row(
                 children: [
                   Container(
                     width: 43,
                     height: 43,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1BA89B), Color(0xFF0C737B)],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      ),
+                      gradient: const LinearGradient(colors: [Color(0xFF1BA89B), Color(0xFF0C737B)], begin: Alignment.topRight, end: Alignment.bottomLeft),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(Icons.factory_rounded, color: Colors.white, size: 23),
@@ -354,61 +403,48 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       children: [
                         Text('DABERIA', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         SizedBox(height: 3),
-                        Text(
-                          'دابریا | مهندسی نگهداری و دارایی',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7),
-                        ),
+                        Text('دابریا | مهندسی نگهداری و دارایی', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+            _menuGroupLabel('کار روزانه'),
+            _navItem(Icons.grid_view_rounded, 'مرکز فرمان', selected: _activeSection == _dashboardSection, onTap: () => _selectSection(_dashboardSection)),
+            _navItem(Icons.precision_manufacturing_rounded, 'بانک تجهیزات', selected: _activeSection == _assetsSection, onTap: () => _selectSection(_assetsSection)),
+            _navItem(Icons.event_repeat_rounded, 'برنامه PM و بازرسی', selected: _activeSection == _pmSection, onTap: () => _selectSection(_pmSection)),
+            _navItem(Icons.assignment_rounded, 'صف دستورکارها', selected: _activeSection == _ordersSection, onTap: () => _selectSection(_ordersSection)),
             const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Text('فضای کاری', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 9),
+              child: Text('کنترل و مستندات', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
             ),
-            _navItem(Icons.grid_view_rounded, 'مرکز فرمان', selected: true, onTap: () {}),
-            _navItem(Icons.precision_manufacturing_rounded, 'بانک تجهیزات', onTap: () => _open(const AssetRegistryPage())),
-            _navItem(Icons.factory_rounded, 'کارخانه مرجع و کتابخانه فنی', onTap: () => _open(const ReferencePlantPage())),
-            _navItem(Icons.assignment_rounded, 'دستورکارها', onTap: () => _open(const WorkOrdersPage())),
-            _navItem(Icons.event_repeat_rounded, 'برنامه PM و بازرسی', onTap: () => _open(const PreventiveMaintenancePage())),
-            _navItem(Icons.analytics_rounded, 'تحلیل و گزارش‌ها', onTap: () => _open(const ReportsPage())),
-            _navItem(Icons.description_rounded, 'فرم‌ها و مدارک', onTap: () => _open(const FormsDocumentsPage())),
+            _navItem(Icons.analytics_rounded, 'گزارش عملیات', selected: _activeSection == _reportsSection, onTap: () => _selectSection(_reportsSection)),
+            _navItem(Icons.factory_rounded, 'پیکربندی کارخانه و مرجع فنی', selected: _activeSection == _referenceSection, onTap: () => _selectSection(_referenceSection)),
+            _navItem(Icons.description_rounded, 'فرم‌ها و مدارک', selected: _activeSection == _formsSection, onTap: () => _selectSection(_formsSection)),
             const Padding(
-              padding: EdgeInsets.fromLTRB(20, 19, 20, 10),
-              child: Text('ابزارهای هوشمند', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 9),
+              child: Text('پشتیبانی تصمیم', style: TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
             ),
-            _navItem(Icons.auto_awesome_rounded, 'دستیار نگهداری', accent: true, onTap: _openCopilot),
+            _navItem(Icons.auto_awesome_rounded, 'دستیار نگهداری', selected: _activeSection == _assistantSection, accent: true, onTap: _openCopilot),
             const Spacer(),
             Container(
               margin: const EdgeInsets.all(14),
               padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A3D49),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: const Color(0xFF2C515B)),
-              ),
+              decoration: BoxDecoration(color: const Color(0xFF1A3D49), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF2C515B))),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.verified_user_outlined, color: Color(0xFF71CFC0), size: 16),
+                      Icon(Icons.account_tree_outlined, color: Color(0xFF71CFC0), size: 16),
                       SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          'کنترل‌شده و قابل ردیابی',
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                        ),
-                      ),
+                      Expanded(child: Text('ترتیب اجرای کار', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
                     ],
                   ),
                   SizedBox(height: 7),
-                  Text('پیشنهاد هوشمند با تأیید مسئول مجاز اجرا می‌شود.', style: TextStyle(color: Color(0xFF9BB2B9), fontSize: 9, height: 1.7)),
+                  Text('تجهیز ← برنامه ← دستورکار ← ثبت اجرا و گزارش', style: TextStyle(color: Color(0xFF9BB2B9), fontSize: 9, height: 1.7)),
                 ],
               ),
             ),
@@ -416,6 +452,12 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       );
 
+  Widget _menuGroupLabel(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 9),
+        child: Text(title, style: const TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
+      );
+
+  Widget _navItem(
   Widget _navItem(IconData icon, String title, {required VoidCallback onTap, bool selected = false, bool accent = false}) {
     final foreground = selected
         ? Colors.white
@@ -458,31 +500,66 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   Widget _bottomNavigation() => NavigationBar(
-        height: 66,
+        height: 68,
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFE3F2EF),
-        selectedIndex: 0,
+        selectedIndex: _activeSection <= _ordersSection ? _activeSection : 4,
         onDestinationSelected: (index) {
-          switch (index) {
-            case 1:
-              _open(const AssetRegistryPage());
-              break;
-            case 2:
-              _open(const WorkOrdersPage());
-              break;
-            case 3:
-              _openCopilot();
-              break;
+          if (index == 4) {
+            _showMoreMenu();
+          } else {
+            _selectSection(index);
           }
         },
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'داشبورد'),
+          NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'خانه'),
           NavigationDestination(icon: Icon(Icons.precision_manufacturing_outlined), selectedIcon: Icon(Icons.precision_manufacturing_rounded), label: 'تجهیزات'),
+          NavigationDestination(icon: Icon(Icons.event_repeat_outlined), selectedIcon: Icon(Icons.event_repeat_rounded), label: 'برنامه PM'),
           NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'دستورکار'),
-          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome_rounded), label: 'دستیار'),
+          NavigationDestination(icon: Icon(Icons.more_horiz_rounded), selectedIcon: Icon(Icons.more_horiz_rounded), label: 'بیشتر'),
         ],
       );
 
+  Future<void> _showMoreMenu() async {
+    final section = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 2, 20, 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('بخش‌های تکمیلی', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _ink)),
+                ),
+              ),
+              _moreMenuItem(sheetContext, Icons.analytics_outlined, 'گزارش عملیات', 'آمار اجرا و سوابق نگهداری', _reportsSection),
+              _moreMenuItem(sheetContext, Icons.factory_outlined, 'پیکربندی کارخانه و مرجع فنی', 'تعریف ساختار پایه و داده‌های مرجع', _referenceSection),
+              _moreMenuItem(sheetContext, Icons.description_outlined, 'فرم‌ها و مدارک', 'چک‌لیست‌ها، فرم‌های اجرا و مستندات', _formsSection),
+              _moreMenuItem(sheetContext, Icons.auto_awesome_outlined, 'دستیار نگهداری', 'تحلیل و پیشنهاد با تأیید کاربر', _assistantSection),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (section != null) _selectSection(section);
+  }
+
+  Widget _moreMenuItem(BuildContext sheetContext, IconData icon, String title, String subtitle, int section) =>
+      ListTile(
+        leading: Icon(icon, color: const Color(0xFF176B70)),
+        title: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: 10)),
+        onTap: () => Navigator.pop(sheetContext, section),
+      );
+
+  Widget _dashboardBody(
   Widget _dashboardBody(double screenWidth) {
     final insights = _insights;
     final horizontal = screenWidth >= 1400 ? 34.0 : screenWidth >= 800 ? 24.0 : 14.0;
