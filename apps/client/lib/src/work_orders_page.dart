@@ -1129,3 +1129,176 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         ),
       );
 }
+class _WorkOrderExecutionFormDialog extends StatefulWidget {
+  const _WorkOrderExecutionFormDialog({required this.template});
+
+  final Map<String, dynamic> template;
+
+  @override
+  State<_WorkOrderExecutionFormDialog> createState() => _WorkOrderExecutionFormDialogState();
+}
+
+class _WorkOrderExecutionFormDialogState extends State<_WorkOrderExecutionFormDialog> {
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, String?> _selections = {};
+  final Map<String, bool> _booleans = {};
+  final Set<String> _touchedBooleans = {};
+
+  List<Map<String, dynamic>> get _fields =>
+      ((widget.template['schema'] as Map?)?['fields'] as List? ?? const [])
+          .map((field) => Map<String, dynamic>.from(field as Map))
+          .toList();
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final values = <String, dynamic>{};
+    for (final field in _fields) {
+      final code = field['code'].toString();
+      final label = field['label'].toString();
+      final type = field['dataType'].toString();
+      final required = field['required'] == true;
+      if (type == 'boolean') {
+        if (required || _touchedBooleans.contains(code)) {
+          values[code] = _booleans[code] ?? false;
+        }
+        continue;
+      }
+      if (type == 'enum') {
+        final value = _selections[code];
+        if (required && (value == null || value.isEmpty)) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فیلد «' + label + '» را انتخاب کنید.')));
+          return;
+        }
+        if (value != null && value.isNotEmpty) values[code] = value;
+        continue;
+      }
+      final raw = _controllers.putIfAbsent(code, TextEditingController.new).text.trim();
+      if (raw.isEmpty) {
+        if (required) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فیلد الزامی «' + label + '» تکمیل نشده است.')));
+          return;
+        }
+        continue;
+      }
+      if (type == 'integer') {
+        final parsed = int.tryParse(raw);
+        if (parsed == null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مقدار «' + label + '» باید عدد صحیح باشد.')));
+          return;
+        }
+        values[code] = parsed;
+      } else if (type == 'decimal') {
+        final parsed = double.tryParse(raw.replaceAll(',', '.'));
+        if (parsed == null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مقدار «' + label + '» باید عددی باشد.')));
+          return;
+        }
+        values[code] = parsed;
+      } else if (type == 'date') {
+        final parsed = DateTime.tryParse(raw);
+        if (parsed == null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تاریخ «' + label + '» باید YYYY-MM-DD باشد.')));
+          return;
+        }
+        values[code] = parsed.toIso8601String().substring(0, 10);
+      } else {
+        values[code] = raw;
+      }
+    }
+    Navigator.of(context).pop(values);
+  }
+
+  Widget _field(Map<String, dynamic> field) {
+    final code = field['code'].toString();
+    final label = field['label'].toString() + (field['required'] == true ? ' *' : '');
+    final type = field['dataType'].toString();
+    if (type == 'boolean') {
+      return SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: _booleans[code] ?? false,
+        onChanged: (value) => setState(() {
+          _booleans[code] = value;
+          _touchedBooleans.add(code);
+        }),
+      );
+    }
+    if (type == 'enum') {
+      final options = (field['options'] as List? ?? const []).map((x) => x.toString()).toList();
+      final selected = _selections[code];
+      return DropdownButtonFormField<String?>(
+        initialValue: selected,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          if (field['required'] != true)
+            const DropdownMenuItem<String?>(value: null, child: Text('انتخاب نشده')),
+          ...options.map((value) => DropdownMenuItem<String?>(value: value, child: Text(value))),
+        ],
+        onChanged: (value) => setState(() => _selections[code] = value),
+      );
+    }
+    final controller = _controllers.putIfAbsent(code, TextEditingController.new);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: TextField(
+        controller: controller,
+        keyboardType: type == 'integer'
+            ? TextInputType.number
+            : type == 'decimal'
+                ? const TextInputType.numberWithOptions(decimal: true)
+                : TextInputType.text,
+        minLines: type == 'text' ? 2 : 1,
+        maxLines: type == 'text' ? 4 : 1,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: type == 'date' ? 'YYYY-MM-DD' : null,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('ثبت فرم برگشتی — ' + widget.template['title'].toString()),
+          content: SizedBox(
+            width: 620,
+            height: 560,
+            child: ListView(
+              children: [
+                Text(
+                  widget.template['code'].toString() + '  •  نسخه ' + widget.template['version'].toString(),
+                  style: const TextStyle(color: Color(0xFF71858E), fontSize: 11),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'اطلاعات را از برگه تکمیل‌شده تکنسین وارد کنید. مقادیر اندازه‌گیری‌شده باید همراه واحد، محل/شرایط اندازه‌گیری و مرجع پذیرش ثبت شوند.',
+                  style: TextStyle(fontSize: 11, height: 1.6),
+                ),
+                const Divider(height: 22),
+                for (final field in _fields) _field(field),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+            FilledButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('ثبت فرم و اتصال به دستورکار'),
+            ),
+          ],
+        ),
+      );
+}
+
