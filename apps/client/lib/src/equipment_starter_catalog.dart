@@ -1,6 +1,6 @@
 final industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
   {
-    'code': 'ROTATING',
+    'code': 'ROT',
     'name': 'تجهیزات دوار',
     'description': 'پمپ‌ها، کمپرسورها، موتورها، گیربکس‌ها و فن‌ها',
     'types': [
