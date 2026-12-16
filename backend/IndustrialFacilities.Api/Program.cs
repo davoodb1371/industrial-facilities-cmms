@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Features.Access;
 using IndustrialFacilities.Api.Features.Development;
 using IndustrialFacilities.Api.Features.Forms;
 using IndustrialFacilities.Api.Features.Intelligence;
@@ -169,6 +170,10 @@ builder.Services.AddAuthorization(options =>
                 TenantRoleCodes.AssetManager,
                 TenantRoleCodes.MaintenancePlanner,
                 TenantRoleCodes.Technician)));
+
+    options.AddPolicy(AuthenticationPolicies.TenantAdminOnly, policy =>
+        policy.RequireAuthenticatedUser()
+            .AddRequirements(new TenantMembershipRequirement(TenantRoleCodes.TenantAdmin)));
 });
 
 var app = builder.Build();
@@ -205,6 +210,7 @@ app.MapGet("/api/v1/info", () =>
     .WithName("ProductInfo");
 
 app.MapAssetRegistryEndpoints();
+app.MapAccessManagementEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapFormManagementEndpoints();
 app.MapMaintenanceIntelligenceEndpoints();
