@@ -107,11 +107,18 @@ public static class PreventiveMaintenanceEndpoints
         var asset = await db.Assets.AsNoTracking().SingleOrDefaultAsync(
             x => x.Id == request.AssetId && x.TenantId == actor.TenantId && x.Status != AssetStatus.Retired, cancellationToken);
         if (asset is null) return Results.NotFound(new { error = "The asset was not found in the current tenant." });
-        if (request.FormTemplateId.HasValue && !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
+        var selectedTemplate = request.FormTemplateId.HasValue
+            ? await db.ControlledFormTemplates.AsNoTracking().SingleOrDefaultAsync(
                 x => x.Id == request.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
-                cancellationToken))
+                cancellationToken)
+            : null;
+        if (request.FormTemplateId.HasValue && selectedTemplate is null)
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["formTemplateId"] = ["قالب فرم انتخاب‌شده فعال نیست یا به حساب جاری تعلق ندارد."]
+            });
+        if (request.AutoGenerateWorkOrder && (selectedTemplate is null || !HasChecklistFields(selectedTemplate.SchemaJson)))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["autoGenerateWorkOrder"] = ["برای تولید خودکار در موعد، اتصال یک فرم اجرایی فعال با حداقل یک آیتم الزامی است."]
             });
 
         var now = DateTimeOffset.UtcNow;
@@ -124,7 +131,7 @@ public static class PreventiveMaintenanceEndpoints
             AnchorDayOfMonth = request.FirstDueOn.Day,
             AnchorIsMonthEnd = request.FirstDueOn.Day == DateTime.DaysInMonth(request.FirstDueOn.Year, request.FirstDueOn.Month),
             NextDueOn = request.FirstDueOn, LeadTimeDays = request.LeadTimeDays,
-            AutoGenerateWorkOrder = false, IsActive = true,
+            AutoGenerateWorkOrder = request.AutoGenerateWorkOrder, IsActive = true,
             CreatedAtUtc = now, CreatedByUserId = actor.UserId, UpdatedAtUtc = now,
             UpdatedByUserId = actor.UserId, Version = 1
         };
@@ -146,12 +153,19 @@ public static class PreventiveMaintenanceEndpoints
             x => x.Id == planId && x.TenantId == actor.TenantId, cancellationToken);
         if (plan is null) return Results.NotFound();
         if (plan.Version != request.ExpectedVersion) return Results.Conflict(new { error = "The plan was changed by another user. Reload it and retry." });
-        if (request.FormTemplateId.HasValue && request.FormTemplateId != plan.FormTemplateId &&
-            !await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
-                x => x.Id == request.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
-                cancellationToken))
+        var effectiveTemplateId = request.FormTemplateId;
+        var selectedTemplate = effectiveTemplateId.HasValue
+            ? await db.ControlledFormTemplates.AsNoTracking().SingleOrDefaultAsync(
+                x => x.Id == effectiveTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
+                cancellationToken)
+            : null;
+        if (effectiveTemplateId.HasValue && selectedTemplate is null)
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["formTemplateId"] = ["قالب فرم انتخاب‌شده فعال نیست یا به حساب جاری تعلق ندارد."]
+            });
+        if (request.AutoGenerateWorkOrder && (selectedTemplate is null || !HasChecklistFields(selectedTemplate.SchemaJson)))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["autoGenerateWorkOrder"] = ["برای تولید خودکار در موعد، اتصال یک فرم اجرایی فعال با حداقل یک آیتم الزامی است."]
             });
         var code = request.Code.Trim();
         if (await db.PreventiveMaintenancePlans.AnyAsync(x => x.TenantId == actor.TenantId && x.Id != planId && x.Code == code, cancellationToken))
@@ -167,7 +181,7 @@ public static class PreventiveMaintenanceEndpoints
         plan.AnchorIsMonthEnd = request.NextDueOn.Day == DateTime.DaysInMonth(request.NextDueOn.Year, request.NextDueOn.Month);
         plan.NextDueOn = request.NextDueOn;
         plan.LeadTimeDays = request.LeadTimeDays;
-        plan.AutoGenerateWorkOrder = false;
+        plan.AutoGenerateWorkOrder = request.AutoGenerateWorkOrder;
         plan.IsActive = request.IsActive;
         plan.UpdatedAtUtc = DateTimeOffset.UtcNow;
         plan.UpdatedByUserId = actor.UserId;
@@ -370,54 +384,41 @@ public static class PreventiveMaintenanceEndpoints
     }
 
     private static async Task<IResult> GenerateDueWorkOrders(
-        FacilitiesDbContext db,
+        PreventiveMaintenanceDueOrderService generator,
         RequestActor actor,
         CancellationToken cancellationToken)
     {
-        var candidates = await db.PreventiveMaintenancePlans
-            .Where(x => x.TenantId == actor.TenantId && x.IsActive && x.AutoGenerateWorkOrder)
-            .OrderBy(x => x.NextDueOn).ToListAsync(cancellationToken);
-        var siteIds = candidates.Select(x => x.SiteId).Distinct().ToArray();
-        var siteTimeZones = await db.Sites.AsNoTracking()
-            .Where(x => x.TenantId == actor.TenantId && siteIds.Contains(x.Id))
-            .Select(x => new { x.Id, x.TimeZoneId })
-            .ToDictionaryAsync(x => x.Id, x => x.TimeZoneId, cancellationToken);
-        var plans = candidates
-            .Where(x => x.NextDueOn <= PlantToday(siteTimeZones.GetValueOrDefault(x.SiteId)))
-            .ToList();
-        var generated = new List<GeneratedWorkOrderResponse>();
-        var now = DateTimeOffset.UtcNow;
-
-        foreach (var plan in plans)
+        try
         {
-            var dueOn = plan.NextDueOn;
-            var alreadyGenerated = await db.PreventiveMaintenanceOccurrences.AnyAsync(
-                x => x.PlanId == plan.Id && x.DueOn == dueOn, cancellationToken);
-            if (alreadyGenerated) continue;
-
-            var generatedWorkOrder = PreventiveWorkOrderFactory.Create(plan, actor.UserId, dueOn, now);
-            db.WorkOrders.Add(generatedWorkOrder.WorkOrder);
-            db.WorkOrderStatusHistories.Add(generatedWorkOrder.StatusHistory);
-            db.AuditEvents.Add(generatedWorkOrder.AuditEvent);
-            var occurrence = new PreventiveMaintenanceOccurrence
-            {
-                Id = Guid.NewGuid(), TenantId = plan.TenantId, PlanId = plan.Id,
-                AssetId = plan.AssetId, WorkOrderId = generatedWorkOrder.WorkOrder.Id, DueOn = dueOn,
-                GeneratedAtUtc = now, GeneratedByUserId = actor.UserId
-            };
-            db.PreventiveMaintenanceOccurrences.Add(occurrence);
-            plan.LastGeneratedAtUtc = now;
-            plan.NextDueOn = MaintenanceScheduleCalculator.NextDueDate(dueOn, plan.Frequency, plan.IntervalValue, plan.AnchorDayOfMonth, plan.AnchorIsMonthEnd);
-            plan.Version++;
-            plan.UpdatedAtUtc = now;
-            plan.UpdatedByUserId = actor.UserId;
-            generated.Add(new GeneratedWorkOrderResponse(plan.Id, generatedWorkOrder.WorkOrder.Id, plan.AssetId, dueOn, plan.NextDueOn));
+            var result = await generator.GenerateDueAsync(
+                actor.TenantId,
+                actor.UserId,
+                cancellationToken);
+            return Results.Ok(result);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Conflict(new { error = "One or more plans were concurrently generated or edited. Refresh and retry." });
+        }
+        catch (DbUpdateException)
+        {
+            return Results.Conflict(new { error = "A duplicate or conflicting preventive-maintenance occurrence was detected. No partial batch was committed." });
+        }
+    }
 
-        try { await db.SaveChangesAsync(cancellationToken); }
-        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "One or more plans were concurrently generated or edited. Refresh and retry." }); }
-        catch (DbUpdateException) { return Results.Conflict(new { error = "A duplicate or conflicting preventive-maintenance occurrence was detected. No partial batch was committed." }); }
-        return Results.Ok(new GenerateDueResponse(generated.Count, generated));
+    private static bool HasChecklistFields(string schemaJson)
+    {
+        try
+        {
+            using var schema = JsonDocument.Parse(schemaJson);
+            return schema.RootElement.TryGetProperty("fields", out var fields) &&
+                   fields.ValueKind == JsonValueKind.Array &&
+                   fields.GetArrayLength() > 0;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static DateOnly PlantToday(string? timeZoneId)
