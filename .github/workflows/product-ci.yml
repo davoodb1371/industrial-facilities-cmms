@@ -151,7 +151,10 @@ jobs:
       - name: Configure Gradle plugin and dependency mirror
         shell: bash
         run: |
-          cat > "${RUNNER_TEMP}/daberia-gradle-mirror.init.gradle" <<'GROOVY'
+          gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          init_dir="$gradle_user_home/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/daberia-maven-mirror.gradle" <<'GROOVY'
           gradle.beforeSettings { settings ->
             settings.pluginManagement.repositories {
               maven {
@@ -175,7 +178,8 @@ jobs:
             }
           }
           GROOVY
-          echo "GRADLE_OPTS=${GRADLE_OPTS} -I${RUNNER_TEMP}/daberia-gradle-mirror.init.gradle" >> "${GITHUB_ENV}"
+          test -s "$init_dir/daberia-maven-mirror.gradle"
+          echo "Gradle init script installed at $init_dir/daberia-maven-mirror.gradle"
       - name: Resolve packages
         run: flutter pub get
       - name: Build debug APK with Maven Central retry
