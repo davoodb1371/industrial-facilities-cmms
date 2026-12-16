@@ -184,48 +184,6 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     }
   }
 
-  Future<void> _generateDueOrders() async {
-    if (!_connected || _insights.autoGenerationEligibleCount == 0) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تولید دستورکارهای سررسیدشده'),
-          content: const Text(
-            'فقط برای برنامه‌های فعال که گزینه «تولید خودکار دستورکار» برای آن‌ها روشن است و موعدشان رسیده، دستورکار ایجاد می‌شود. رکوردهای قبلی حذف یا تکرار نمی‌شوند. ادامه می‌دهی؟',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('بازگشت'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('تولید دستورکار'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _loading = true);
-    try {
-      final result = await DemoApiSession.client.generateDue();
-      final count = (result['generatedCount'] as num?)?.toInt() ?? 0;
-      await _loadDashboard();
-      if (!mounted) return;
-      _notify(count == 0
-          ? 'دستورکار جدیدی تولید نشد؛ ممکن است موعدی نرسیده باشد یا قبلاً تولید شده باشد.'
-          : count.toString() + ' دستورکار از برنامه‌های سررسیدشده ایجاد شد.');
-    } catch (error) {
-      _notify('تولید دستورکار ناموفق بود: ' + error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   void _notify(String value) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -250,7 +208,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       child: IndexedStack(
                         index: _activeSection,
                         children: List<Widget>.generate(
-                          _assistantSection + 1,
+                          _accessSection + 1,
                           (section) => _visitedSections.contains(section)
                               ? _sectionContent(section, wide: wide)
                               : const SizedBox.shrink(),
@@ -975,12 +933,12 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     }
     if (insights.overduePlans.isNotEmpty || insights.duePlanCount > 0) {
       actions.add(_ActionItem(
-        'دستورکارهای PM سررسیدشده را تولید کن',
-        insights.overduePlans.length.toString() + ' برنامه عقب‌افتاده؛ ' + insights.autoGenerationEligibleCount.toString() + ' برنامه واجد تولید خودکار.',
-        insights.autoGenerationEligibleCount > 0 ? 'تولید با تأیید' : 'مرور PM',
-        Icons.auto_mode_rounded,
+        'برنامه‌های PM و بازرسی سررسیدشده را بازبینی کن',
+        insights.overduePlans.length.toString() + ' برنامه عقب‌افتاده؛ هر برنامه باید جداگانه بررسی و صادر شود.',
+        'بازبینی برنامه‌ها',
+        Icons.event_repeat_rounded,
         const Color(0xFF8E6CB1),
-        _connected && insights.autoGenerationEligibleCount > 0 ? _generateDueOrders : () => _open(const PreventiveMaintenancePage()),
+        () => _open(const PreventiveMaintenancePage()),
       ));
     }
     if (insights.unassignedOrders.isNotEmpty) {
