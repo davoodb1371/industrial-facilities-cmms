@@ -78,12 +78,27 @@ public static class MaintenanceIntelligenceEndpoints
             .ToList();
         var repeatedBreakdownGroups = orders
             .Where(x => x.AssetId is not null &&
-                (x.WorkOrderType.ToString() == "Corrective" ||
-                 x.WorkOrderType.ToString() == "Emergency") &&
+                (x.WorkOrderType == WorkOrderType.Corrective ||
+                 x.WorkOrderType == WorkOrderType.Emergency) &&
                 x.Status != WorkOrderStatus.Cancelled)
             .GroupBy(x => x.AssetId)
             .Where(group => group.Count() >= 2)
             .ToList();
+
+        var completedBreakdownOrders = orders
+            .Where(x => x.Status == WorkOrderStatus.Completed &&
+                (x.WorkOrderType == WorkOrderType.Corrective ||
+                 x.WorkOrderType == WorkOrderType.Emergency))
+            .ToList();
+        var completedBreakdownOrdersWithDuration = completedBreakdownOrders
+            .Where(x => x.ActualDurationMinutes.HasValue &&
+                        x.ActualDurationMinutes.Value > 0)
+            .ToList();
+        var averageRecordedRepairMinutes = completedBreakdownOrdersWithDuration.Count == 0
+            ? (double?)null
+            : completedBreakdownOrdersWithDuration.Average(x => x.ActualDurationMinutes!.Value);
+        var completedBreakdownOrdersWithoutDuration = completedBreakdownOrders.Count -
+            completedBreakdownOrdersWithDuration.Count;
 
         var rules = new StringBuilder();
         rules.AppendLine("گزارش غربالگری مهندسی نگهداری — موتور قواعد شفاف IFCMMS");
@@ -100,7 +115,32 @@ public static class MaintenanceIntelligenceEndpoints
         rules.AppendLine();
 
         var question = request.Message.Trim();
-        if (question.Contains("خرابی تکراری", StringComparison.OrdinalIgnoreCase) ||
+        if (question.Contains("mtbf", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("mttr", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("availability", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("دسترس‌پذیری", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("میانگین زمان تعمیر", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("زمان تعمیر", StringComparison.OrdinalIgnoreCase) ||
+            question.Contains("قابلیت اطمینان", StringComparison.OrdinalIgnoreCase))
+        {
+            rules.AppendLine("شاخص‌های قابلیت اطمینان و کیفیت شواهد:");
+            if (averageRecordedRepairMinutes.HasValue)
+            {
+                var averageHours = averageRecordedRepairMinutes.Value / 60.0;
+                rules.AppendLine($"• میانگین مدت واقعی ثبت‌شده در {completedBreakdownOrdersWithDuration.Count} دستورکار اصلاحی/اضطراری تکمیل‌شده: {averageHours:F1} ساعت ({averageRecordedRepairMinutes.Value:F0} دقیقه).");
+                rules.AppendLine("• این عدد میانگین ActualDurationMinutes ثبت‌شده است؛ فقط در صورتی MTTR محسوب می‌شود که تعریف سازمان از زمان تعمیر فعال، ورود داده و مرز شروع/پایان با همین فیلد منطبق باشد.");
+            }
+            else
+            {
+                rules.AppendLine("• میانگین مدت تعمیر قابل محاسبه نیست؛ در نمونه اخیر دستورکار اصلاحی/اضطراری تکمیل‌شده با مدت واقعی مثبت ثبت نشده است.");
+            }
+
+            rules.AppendLine($"• دستورکار اصلاحی/اضطراری تکمیل‌شده در نمونه ۲۰۰ رکورد اخیر: {completedBreakdownOrders.Count}؛ دارای مدت واقعی معتبر: {completedBreakdownOrdersWithDuration.Count}؛ فاقد مدت واقعی معتبر: {completedBreakdownOrdersWithoutDuration}.");
+            rules.AppendLine("• MTBF معتبر قابل محاسبه نیست، چون ساعت کارکرد تجمعی/زمان در سرویس و تعریف دقیق رخداد خرابی در داده فعلی وجود ندارد.");
+            rules.AppendLine("• Availability نیز تا زمان ثبت زمان توقف برنامه‌ای و اضطراری، زمان انتظار و مرز عملیاتی دارایی محاسبه نمی‌شود.");
+            rules.AppendLine("برای انتشار KPI رسمی، پنجره زمانی، جامعه دارایی، تعریف خرابی و تفکیک زمان تعمیر فعال از انتظار قطعه/مجوز/پیمانکار باید تصویب و مستند شوند.");
+        }
+        else if (question.Contains("خرابی تکراری", StringComparison.OrdinalIgnoreCase) ||
             question.Contains("تکرار خرابی", StringComparison.OrdinalIgnoreCase) ||
             question.Contains("علت خرابی", StringComparison.OrdinalIgnoreCase) ||
             question.Contains("خرابی", StringComparison.OrdinalIgnoreCase))
@@ -270,7 +310,11 @@ public static class MaintenanceIntelligenceEndpoints
                 criticalOrEmergencyWorkOrders = criticalOrders.Count,
                 unassignedWorkOrders = openOrders.Count(x => x.AssignedToUserId is null),
                 plansInLeadTime = duePlans.Count,
-                overduePlans = duePlans.Count(x => x.NextDueOn < today)
+                overduePlans = duePlans.Count(x => x.NextDueOn < today),
+                completedBreakdownOrdersInSample = completedBreakdownOrders.Count,
+                completedBreakdownOrdersWithDuration = completedBreakdownOrdersWithDuration.Count,
+                completedBreakdownOrdersWithoutDuration,
+                averageRecordedRepairMinutes
             },
             assets = assets.Select(asset => new
             {
@@ -304,7 +348,18 @@ public static class MaintenanceIntelligenceEndpoints
                 assetId = plan.AssetId,
                 plan.NextDueOn,
                 plan.LeadTimeDays
-            })
+            }),
+            completedBreakdownOrders = completedBreakdownOrdersWithDuration
+                .OrderByDescending(order => order.CompletedAtUtc)
+                .Take(50)
+                .Select(order => new
+                {
+                    order.WorkOrderNumber,
+                    order.Title,
+                    order.ActualDurationMinutes,
+                    order.CompletedAtUtc,
+                    type = order.WorkOrderType.ToString()
+                })
         };
 
         var apiKey = configuration["AI:ApiKey"];
