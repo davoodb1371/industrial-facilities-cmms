@@ -1010,7 +1010,10 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         ],
                       ),
                       const SizedBox(height: 7),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           FilterChip(
                             selected: _overdueOnly,
@@ -1024,10 +1027,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                             label: const Text('فقط کارهای ارجاع‌شده به من'),
                             onSelected: _loading ? null : _toggleAssignedToMe,
                           ),
-                          const Spacer(),
-                          Text(
-                            visibleOrders.length.toString() + ' دستورکار',
-                            style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                            child: Text(
+                              visibleOrders.length.toString() + ' دستورکار',
+                              style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
+                            ),
                           ),
                         ],
                       ),
