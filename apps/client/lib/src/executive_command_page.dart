@@ -55,7 +55,20 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreAndLoad());
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _hasSession = false;
+      _connected = false;
+      _assets = [];
+      _orders = [];
+      _duePlans = [];
+      _lastUpdated = null;
+    });
   }
 
   Future<void> _restoreAndLoad() async {
@@ -1610,6 +1623,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     super.dispose();
   }
 }
