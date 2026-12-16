@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiException implements Exception {
@@ -22,6 +23,7 @@ class DemoApiSession {
   static bool offlineReadOnlyMode = false;
 
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static final ValueNotifier<int> sessionInvalidations = ValueNotifier<int>(0);
 
   static void beginReadCycle() => offlineReadOnlyMode = false;
 
@@ -30,6 +32,7 @@ class DemoApiSession {
   static Future<void> invalidateSession() async {
     bearerToken = '';
     offlineReadOnlyMode = false;
+    sessionInvalidations.value++;
     try {
       await _secureStorage.delete(key: 'ifcmms.session.bearerToken');
     } catch (_) {
