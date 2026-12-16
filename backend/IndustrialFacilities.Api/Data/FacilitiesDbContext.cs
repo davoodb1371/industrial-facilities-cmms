@@ -130,7 +130,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             entity.HasIndex(x => new { x.SiteId, x.TagNumber })
                 .IsUnique()
-                .HasFilter("\"TagNumber\" IS NOT NULL");
+                .HasFilter("\"Email\" IS NOT NULL AND \"IsActive\" = TRUE");
             entity.HasOne<Site>()
                 .WithMany()
                 .HasForeignKey(x => new { x.SiteId, x.TenantId })
