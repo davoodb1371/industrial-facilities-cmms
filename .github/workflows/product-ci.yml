@@ -161,6 +161,7 @@ jobs:
                 name = "GoogleHostedMavenCentralMirror"
                 url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
               }
+              gradlePluginPortal()
             }
             settings.dependencyResolutionManagement.repositories {
               maven {
