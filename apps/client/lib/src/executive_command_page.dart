@@ -509,6 +509,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 rightFlex: 5,
               ),
               const SizedBox(height: 18),
+              _reliabilityPanel(insights),
+              const SizedBox(height: 18),
               _assistantBanner(insights),
               const SizedBox(height: 19),
               _moduleShortcuts(),
@@ -991,6 +993,139 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             : Column(
                 children: insights.risks.take(5).map((risk) => _riskTile(risk)).toList(growable: false),
               ),
+      );
+
+  Widget _reliabilityPanel(MaintenanceInsightSnapshot insights) {
+    final average = insights.averageRecordedRepairMinutes;
+    final averageLabel = average == null
+        ? 'قابل محاسبه نیست'
+        : (average / 60).toStringAsFixed(1) + ' ساعت';
+    return _panel(
+      title: 'قابلیت اطمینان و کیفیت شاخص‌ها',
+      subtitle: 'محاسبه فقط از زمان‌های واقعی ثبت‌شده؛ بدون تخمین داده مفقود',
+      trailing: _smallTag(
+        average == null ? 'داده ناکافی' : 'نمونه محدود',
+        const Color(0xFF8A713D),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _reliabilityDatum(
+                title: 'میانگین مدت واقعی تعمیر',
+                value: averageLabel,
+                detail: average == null
+                    ? 'دستورکار اصلاحی/اضطراری خاتمه‌یافته با مدت معتبر موجود نیست.'
+                    : 'بر پایه ' +
+                        insights.completedBreakdownOrdersWithDuration.length.toString() +
+                        ' دستورکار خاتمه‌یافته در نمونه دریافت‌شده.',
+                accent: const Color(0xFF16877F),
+              ),
+              _reliabilityDatum(
+                title: 'MTBF',
+                value: 'قابل محاسبه نیست',
+                detail: 'ساعت کارکرد تجمعی یا زمان در سرویس تجهیز ثبت نشده است.',
+                accent: const Color(0xFF587FB2),
+              ),
+              _reliabilityDatum(
+                title: 'Availability',
+                value: 'قابل محاسبه نیست',
+                detail: 'زمان توقف برنامه‌ای، اضطراری و انتظارها تفکیک نشده‌اند.',
+                accent: const Color(0xFF9A7545),
+              ),
+              _reliabilityDatum(
+                title: 'مدت تعمیر ثبت‌نشده',
+                value: insights.completedBreakdownOrdersWithoutDuration.toString(),
+                detail: 'از ' +
+                    insights.completedBreakdownOrders.length.toString() +
+                    ' دستورکار اصلاحی/اضطراری خاتمه‌یافته در ۲۰۰ رکورد اخیر.',
+                accent: const Color(0xFFB36B55),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F6F7),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.science_outlined,
+                  color: Color(0xFF587782),
+                  size: 16,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'میانگین بالا فقط میانگین ActualDurationMinutes ثبت‌شده است؛ تا زمانی که مرز شروع/پایان تعمیر فعال و تفکیک زمان انتظار تصویب نشود، آن را MTTR رسمی تلقی نکن. MTBF و Availability تا تکمیل داده‌های کارکرد و توقف نمایش عددی ندارند.',
+                    style: TextStyle(
+                      color: Color(0xFF657A83),
+                      fontSize: 9,
+                      height: 1.75,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reliabilityDatum({
+    required String title,
+    required String value,
+    required String detail,
+    required Color accent,
+  }) =>
+      Container(
+        width: 205,
+        constraints: const BoxConstraints(minHeight: 116),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAFCFD),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: accent.withValues(alpha: .22)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: TextStyle(
+                color: accent,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              detail,
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 8.5,
+                height: 1.6,
+              ),
+            ),
+          ],
+        ),
       );
 
   Widget _riskTile(AssetRiskAssessment risk) {
