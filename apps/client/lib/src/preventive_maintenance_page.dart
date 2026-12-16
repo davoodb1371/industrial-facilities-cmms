@@ -29,6 +29,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
   }
 
@@ -48,8 +49,21 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     }
   }
 
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _plans = [];
+      _duePlans = [];
+      _assets = [];
+      _templates = [];
+      _tokenController.clear();
+    });
+  }
+
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _baseUrlController.dispose();
     _tokenController.dispose();
     _usernameController.dispose();
