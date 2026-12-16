@@ -23,6 +23,7 @@ class _ReportsPageState extends State<ReportsPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
   }
 
@@ -37,8 +38,21 @@ class _ReportsPageState extends State<ReportsPage> {
     await _load();
   }
 
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _assets = [];
+      _orders = [];
+      _duePlans = [];
+      _tokenController.clear();
+    });
+    _message('نشست ورود منقضی یا رد شد؛ لطفاً دوباره وارد شوید.');
+  }
+
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _baseUrlController.dispose();
     _tokenController.dispose();
     super.dispose();
