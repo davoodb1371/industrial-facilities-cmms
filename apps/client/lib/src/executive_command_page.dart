@@ -55,7 +55,21 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreAndLoad());
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _hasSession = false;
+      _connected = false;
+      _activeSection = _dashboardSection;
+      _assets = [];
+      _orders = [];
+      _duePlans = [];
+      _lastUpdated = null;
+    });
   }
 
   Future<void> _restoreAndLoad() async {
@@ -103,6 +117,19 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
       });
     } catch (error) {
       if (!mounted) return;
+      if (error is ApiException && error.statusCode == 401) {
+        await DemoApiSession.invalidateSession();
+        if (!mounted) return;
+        setState(() {
+          _hasSession = false;
+          _connected = false;
+          _assets = [];
+          _orders = [];
+          _duePlans = [];
+        });
+        _notify('نشست شما معتبر نیست یا منقضی شده است. برای ادامه، دوباره وارد محیط کاری شوید.');
+        return;
+      }
       setState(() => _connected = false);
       _notify('دریافت اطلاعات کامل نشد: ' + error.toString());
     } finally {
@@ -1296,7 +1323,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       Text(
                         (order['workOrderNumber'] ?? 'بدون شماره').toString() +
                             '  •  ' + _workOrderTypeLabel(type) +
-                            (assetId.isEmpty ? '' : '  •  تجهیز ' + assetId.substring(0, assetId.length > 8 ? 8 : assetId.length)),
+                            (assetId.isEmpty ? '' : '  •  تجهیز ' + _assetDisplayLabel(assetId)),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: _muted, fontSize: 8.5),
@@ -1321,6 +1348,20 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       ),
     );
+  }
+
+  String _assetDisplayLabel(String assetId) {
+    for (final asset in _assets) {
+      if ((asset['id'] ?? '').toString() != assetId) continue;
+      final code = (asset['code'] ?? asset['tagNumber'] ?? '').toString().trim();
+      final name = (asset['name'] ?? '').toString().trim();
+      if (code.isNotEmpty && name.isNotEmpty) return code + ' - ' + name;
+      if (code.isNotEmpty) return code;
+      if (name.isNotEmpty) return name;
+    }
+    // Use a shortened technical identifier only when the equipment is missing
+    // from the current asset snapshot; never label a GUID as an equipment tag.
+    return assetId.length > 8 ? assetId.substring(0, 8) : assetId;
   }
 
   String _workOrderTypeLabel(String type) {
@@ -1583,6 +1624,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     super.dispose();
   }
 }

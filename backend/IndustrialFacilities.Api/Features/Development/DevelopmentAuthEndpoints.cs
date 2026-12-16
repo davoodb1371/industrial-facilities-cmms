@@ -89,7 +89,10 @@ public static class DevelopmentAuthEndpoints
         var issuer = configuration["Authentication:DevelopmentIssuer"] ?? "ifcmms-local-demo";
         var audience = configuration["Authentication:DevelopmentAudience"] ?? "ifcmms-local-client";
         var now = DateTime.UtcNow;
-        var expiresAt = now.AddMinutes(30);
+        // The local loopback-only demo is used for a full maintenance shift.
+        // Keep its access token bounded to one shift; production authentication
+        // must use OIDC and rotating refresh tokens instead.
+        var expiresAt = now.AddHours(8);
         var signingKey = new SymmetricSecurityKey(keyBytes);
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
         var claims = new[]

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
+import 'preventive_maintenance_page.dart';
 
 class AccessManagementPage extends StatefulWidget {
   const AccessManagementPage({super.key});
@@ -22,7 +23,17 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _members = [];
+      _loading = false;
+    });
+    _message('نشست ورود منقضی یا رد شد؛ برای مدیریت کاربران دوباره وارد شوید.');
   }
 
   Future<void> _restore() async {
@@ -117,7 +128,51 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
       ..showSnackBar(SnackBar(content: Text(value)));
   }
 
+  Widget _sessionRequiredCard(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.lock_clock_outlined, size: 34, color: Color(0xFFB36B36)),
+              const SizedBox(height: 10),
+              const Text(
+                'برای مدیریت کاربران باید دوباره وارد شوید',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'نشست ورود معتبر نیست یا منقضی شده است. پس از ورود دوباره، اعضا و نقش‌ها را بازخوانی کنید.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF617780)),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () async {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PreventiveMaintenancePage(),
+                    ),
+                  );
+                  if (mounted && DemoApiSession.bearerToken.isNotEmpty) {
+                    await _load();
+                  }
+                },
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('ورود دوباره به محیط کاری'),
+              ),
+            ],
+          ),
+        ),
+      );
+
   @override
+  void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
+    super.dispose();
+  }
+
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
@@ -137,6 +192,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
               children: [
+                if (DemoApiSession.bearerToken.isEmpty) _sessionRequiredCard(context),
                 if (_loading) const LinearProgressIndicator(),
                 Card(
                   child: Padding(

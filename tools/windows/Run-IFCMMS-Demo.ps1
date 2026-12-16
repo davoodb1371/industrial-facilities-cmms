@@ -15,6 +15,9 @@ $logs = Join-Path $localData 'logs'
 $pidFile = Join-Path $localData 'api.pid'
 $demoPgData = Join-Path $localData 'postgres-data'
 $demoPgMarker = Join-Path $localData 'postgres-started-by-demo.txt'
+$demoSigningKeyPath = Join-Path $localData 'demo-signing-key.bin'
+$demoUsername = 'demo-admin'
+$demoPassword = 'Demo-Only-2026!'
 
 New-Item -ItemType Directory -Force -Path $localData, $logs | Out-Null
 
@@ -248,18 +251,35 @@ if ($existingApi) {
     throw "Port $apiPort is already serving an API. Stop the previous IFCMMS demo first with Stop-IFCMMS-Demo.cmd."
 }
 
-$randomBytes = New-Object byte[] 32
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-try { $rng.GetBytes($randomBytes) } finally { $rng.Dispose() }
+# Keep the signing key stable across API restarts. The client stores its JWT
+# in Windows secure storage; rotating this key at every launch invalidates the
+# saved token and causes a 401 on the next protected API request.
+$signingKeyBytes = $null
+if (Test-Path $demoSigningKeyPath) {
+    try { $signingKeyBytes = [System.IO.File]::ReadAllBytes($demoSigningKeyPath) }
+    catch { $signingKeyBytes = $null }
+}
+if ($null -eq $signingKeyBytes -or $signingKeyBytes.Length -ne 32) {
+    if (Test-Path $demoSigningKeyPath) {
+        $invalidKeyBackup = Join-Path $localData ("demo-signing-key-invalid-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bin')
+        Move-Item -LiteralPath $demoSigningKeyPath -Destination $invalidKeyBackup -Force
+        Write-LauncherStatus "The previous local signing key was invalid and has been preserved at $invalidKeyBackup. Existing demo sessions will need one fresh login."
+    }
+    $signingKeyBytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($signingKeyBytes) } finally { $rng.Dispose() }
+    [System.IO.File]::WriteAllBytes($demoSigningKeyPath, $signingKeyBytes)
+    Write-LauncherStatus 'Created a protected per-user signing key for the local demo. It will remain stable between launches.'
+}
 
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:ASPNETCORE_URLS = $apiUrl
 $env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=$dbPort;Database=$dbName;Username=$dbUser;Password=$dbPassword"
-$env:Authentication__DevelopmentSigningKey = [Convert]::ToBase64String($randomBytes)
+$env:Authentication__DevelopmentSigningKey = [Convert]::ToBase64String($signingKeyBytes)
 $env:Authentication__DevelopmentIssuer = 'ifcmms-local-demo'
 $env:Authentication__DevelopmentAudience = 'ifcmms-local-client'
-$env:DevelopmentAuth__Username = 'demo-admin'
-$env:DevelopmentAuth__Password = 'Demo-Only-2026!'
+$env:DevelopmentAuth__Username = $demoUsername
+$env:DevelopmentAuth__Password = $demoPassword
 $env:DevelopmentAuth__UserId = '99999999-9999-4999-8999-999999999999'
 $env:DevelopmentAuth__TenantId = '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001'
 $env:Demo__EnableLocalLogin = 'true'
@@ -290,12 +310,33 @@ if (-not $apiHealthy) {
     throw 'Could not start the IFCMMS API service.'
 }
 
+# A successful database health check does not prove that a saved desktop
+# session can authenticate. Verify the local login endpoint and one protected
+# maintenance endpoint before starting the Flutter client.
+try {
+    $loginBody = @{ username = $demoUsername; password = $demoPassword } | ConvertTo-Json -Compress
+    $loginResult = Invoke-RestMethod -Method Post -Uri "$apiUrl/api/v1/dev-auth/login" -ContentType 'application/json' -Body $loginBody -TimeoutSec 10
+    if ([string]::IsNullOrWhiteSpace([string]$loginResult.accessToken)) {
+        throw 'The demo login endpoint returned no access token.'
+    }
+    $authHeaders = @{ Authorization = "Bearer $($loginResult.accessToken)" }
+    $null = Invoke-RestMethod -Method Get -Uri "$apiUrl/api/v1/preventive-maintenance/plans" -Headers $authHeaders -TimeoutSec 10
+    Write-LauncherStatus 'Local demo login and protected API access were verified successfully.'
+}
+catch {
+    $authError = $_.Exception.Message
+    Write-LauncherStatus "ERROR: API health is ready, but the local demo authentication check failed: $authError"
+    if (Test-Path $stderr) { Get-Content $stderr -Tail 30 }
+    if (Test-Path $stdout) { Get-Content $stdout -Tail 30 }
+    throw "The API started but authentication failed before the client opened. Check the API logs in $logs. Last error: $authError"
+}
+
 Write-Host ''
 Write-LauncherStatus 'IFCMMS API is ready.'
 Write-Host "API URL: $apiUrl"
 Write-Host "Private demo database: 127.0.0.1:$dbPort/$dbName"
-Write-Host 'Demo username: demo-admin'
-Write-Host 'Demo password: Demo-Only-2026!'
+Write-Host "Demo username: $demoUsername"
+Write-Host "Demo password: $demoPassword"
 Write-Host 'The demo uses a separate PostgreSQL cluster; your existing databases on port 5432 are not changed.'
 Write-Host 'Local demo login is for this computer only. Do not expose it to a network.'
 Write-Host ''

@@ -44,6 +44,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     _assets = List<Map<String, dynamic>>.from(widget.assets);
     _orders = List<Map<String, dynamic>>.from(widget.orders);
     _duePlans = List<Map<String, dynamic>>.from(widget.duePlans);
@@ -62,9 +63,21 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
 
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _input.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _assets = [];
+      _orders = [];
+      _duePlans = [];
+      _sending = false;
+      _modelConfigured = false;
+    });
   }
 
   Future<void> _send([String? suggestion]) async {
@@ -92,6 +105,17 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
               ? 'موتور قواعد مهندسی سرور'
               : 'موتور تصمیم‌یار محلی';
       _modelConfigured = result['modelConfigured'] == true;
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        answer = 'نشست ورود معتبر نیست یا منقضی شده است. برای جلوگیری از نمایش پاسخ بر اساس اطلاعات قدیمی، دوباره وارد شوید.';
+        source = 'احراز هویت';
+      } else if (error.statusCode == 403) {
+        answer = 'حساب فعلی برای دسترسی به این داده یا قابلیت مجوز ندارد.';
+        source = 'سطح دسترسی';
+      } else {
+        answer = _snapshot.answerLocally(question);
+        source = 'تحلیل محلی بر پایه داده‌های بارگذاری‌شده';
+      }
     } catch (_) {
       answer = _snapshot.answerLocally(question);
       source = 'تحلیل محلی بر پایه داده‌های بارگذاری‌شده';

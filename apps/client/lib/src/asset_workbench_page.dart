@@ -52,7 +52,21 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _plans = [];
+      _orders = [];
+      _templates = [];
+      _submissions = [];
+      _loading = false;
+      _error = 'نشست ورود منقضی یا رد شد؛ برای مشاهده پرونده تجهیز دوباره وارد شوید.';
+    });
   }
 
   Future<void> _initialize() async {
@@ -1597,6 +1611,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           ),
         ),
       );
+  @override
+  void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
+    super.dispose();
+  }
+
 }
 
 class _StepChip extends StatelessWidget {

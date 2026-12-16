@@ -148,6 +148,39 @@ jobs:
           build.write_text(build_text, encoding="utf-8")
           print("Google-hosted Maven Central mirror added before Maven Central in plugin and dependency repositories.")
           PY
+      - name: Configure Gradle plugin and dependency mirror
+        shell: bash
+        run: |
+          gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          init_dir="$gradle_user_home/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/daberia-maven-mirror.gradle" <<'GROOVY'
+          gradle.beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven {
+                name = "GoogleHostedMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+              gradlePluginPortal()
+            }
+            settings.dependencyResolutionManagement.repositories {
+              maven {
+                name = "GoogleHostedMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+          }
+          gradle.beforeProject { project ->
+            project.buildscript.repositories {
+              maven {
+                name = "GoogleHostedMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+          }
+          GROOVY
+          test -s "$init_dir/daberia-maven-mirror.gradle"
+          echo "Gradle init script installed at $init_dir/daberia-maven-mirror.gradle"
       - name: Resolve packages
         run: flutter pub get
       - name: Build debug APK with Maven Central retry
@@ -293,6 +326,12 @@ jobs:
           }
           if ($runText -match 'Port=5432;Database=ifcmms_dev') {
             throw "Launcher must not connect the demo database to the existing port-5432 cluster."
+          }
+          if ($runText -notmatch 'demo-signing-key\.bin' -or $runText -notmatch 'WriteAllBytes' -or $runText -match 'ToBase64String\(\$randomBytes\)') {
+            throw "Launcher must persist a stable per-user demo JWT signing key instead of rotating it on every start."
+          }
+          if ($runText -notmatch '/api/v1/dev-auth/login' -or $runText -notmatch '/api/v1/preventive-maintenance/plans' -or $runText -notmatch 'Local demo login and protected API access') {
+            throw "Launcher must verify local demo authentication and a protected API endpoint before opening the client."
           }
           if ($runText -notmatch 'launcher-startup\.log' -or $runText -notmatch 'Step 1/5' -or $runText -notmatch 'Step 5/5') {
             throw "Windows launcher must provide visible startup stages and a persistent diagnostic log."
