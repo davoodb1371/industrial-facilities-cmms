@@ -9,6 +9,25 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
 
+Future<void> showWorkOrderPrintPreview(
+  BuildContext context, {
+  required Map<String, dynamic> asset,
+  required Map<String, dynamic> order,
+  Map<String, dynamic>? template,
+  Map<String, dynamic>? submission,
+}) async {
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => _WorkOrderPrintPreview(
+        asset: asset,
+        order: order,
+        template: template,
+        submission: submission,
+      ),
+    ),
+  );
+}
+
 class AssetWorkbenchPage extends StatefulWidget {
   const AssetWorkbenchPage({super.key, required this.asset});
 
@@ -936,15 +955,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     Map<String, dynamic>? template, {
     Map<String, dynamic>? submission,
   }) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => _WorkOrderPrintPreview(
-          asset: widget.asset,
-          order: order,
-          template: template,
-          submission: submission,
-        ),
-      ),
+    await showWorkOrderPrintPreview(
+      context,
+      asset: widget.asset,
+      order: order,
+      template: template,
+      submission: submission,
     );
   }
 
