@@ -47,11 +47,16 @@ void main() {
     test('manual invalidation clears the in-memory token', () async {
       DemoApiSession.bearerToken = 'expired-token';
       DemoApiSession.offlineReadOnlyMode = true;
+      final previousInvalidationCount = DemoApiSession.sessionInvalidations.value;
 
       await DemoApiSession.invalidateSession();
 
       expect(DemoApiSession.bearerToken, isEmpty);
       expect(DemoApiSession.offlineReadOnlyMode, isFalse);
+      expect(
+        DemoApiSession.sessionInvalidations.value,
+        previousInvalidationCount + 1,
+      );
     });
   });
 }
