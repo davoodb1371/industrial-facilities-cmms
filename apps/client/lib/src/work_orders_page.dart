@@ -274,6 +274,158 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     );
   }
 
+  Future<void> _hold(Map<String, dynamic> order) async {
+    final reason = TextEditingController();
+    var validationMessage = '';
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('توقف موقت دستورکار'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('علت توقف را ثبت کنید تا در سوابق دستورکار باقی بماند.'),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reason,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  labelText: 'علت توقف *',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (validationMessage.isNotEmpty)
+                Text(
+                  validationMessage,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = reason.text.trim();
+                if (value.length < 3) {
+                  setDialogState(() => validationMessage = 'علت توقف را کامل وارد کنید.');
+                  return;
+                }
+                Navigator.pop(dialogContext, value);
+              },
+              child: const Text('ثبت توقف'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reason.dispose();
+    if (comment == null || !mounted) return;
+    final api = _api;
+    if (api == null) return;
+    await _runAction(
+      () => api.holdWorkOrder(
+        order['id'].toString(),
+        expectedVersion: (order['version'] as num).toInt(),
+        reason: comment,
+      ),
+      'دستورکار متوقف شد و علت در سوابق ثبت شد.',
+    );
+  }
+
+  Future<void> _resume(Map<String, dynamic> order) async {
+    final api = _api;
+    if (api == null) return;
+    await _runAction(
+      () => api.resumeWorkOrder(
+        order['id'].toString(),
+        expectedVersion: (order['version'] as num).toInt(),
+        comment: 'رفع توقف و ادامه اجرای دستورکار از برنامه',
+      ),
+      'اجرای دستورکار از سر گرفته شد.',
+    );
+  }
+
+  Future<void> _showHistory(Map<String, dynamic> order) async {
+    final api = _api;
+    if (api == null) return;
+    try {
+      final history = await api.listWorkOrderHistory(order['id'].toString());
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('سوابق دستورکار ' + (order['workOrderNumber'] ?? '').toString()),
+          content: SizedBox(
+            width: 520,
+            height: 420,
+            child: history.isEmpty
+                ? const Center(child: Text('سابقه‌ای برای این دستورکار ثبت نشده است.'))
+                : ListView.separated(
+                    itemCount: history.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final item = history[index];
+                      final fromStatus = item['fromStatus'];
+                      final changedAt = DateTime.tryParse(
+                        (item['changedAtUtc'] ?? '').toString(),
+                      )?.toLocal();
+                      final timeLabel = changedAt == null
+                          ? 'زمان نامشخص'
+                          : changedAt.year.toString() +
+                              '/' +
+                              changedAt.month.toString().padLeft(2, '0') +
+                              '/' +
+                              changedAt.day.toString().padLeft(2, '0') +
+                              '  ' +
+                              changedAt.hour.toString().padLeft(2, '0') +
+                              ':' +
+                              changedAt.minute.toString().padLeft(2, '0');
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.swap_horiz_rounded, size: 18),
+                        ),
+                        title: Text(
+                          (fromStatus == null
+                                  ? 'ایجاد دستورکار'
+                                  : _statusLabel(fromStatus)) +
+                              '  ←  ' +
+                              _statusLabel(item['toStatus']),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          ((item['comment'] ?? '').toString().trim().isEmpty
+                                  ? 'بدون توضیح'
+                                  : item['comment'].toString()) +
+                              '\n' +
+                              timeLabel,
+                        ),
+                        isThreeLine: true,
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('بستن'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      _message(_errorText(error));
+    }
+  }
+
   Future<void> _complete(Map<String, dynamic> order) async {
     final api = _api;
     if (api == null) return;
@@ -413,6 +565,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         return const Color(0xFF4779B9);
       case 'inProgress':
         return const Color(0xFF15918B);
+      case 'onHold':
+        return const Color(0xFFD18B32);
       case 'completed':
         return const Color(0xFF528A69);
       case 'cancelled':
@@ -641,12 +795,29 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                         icon: const Icon(Icons.play_arrow_rounded, size: 17),
                                                         label: const Text('شروع کار'),
                                                       ),
-                                                    if (status == 'inProgress')
+                                                    if (status == 'inProgress') ...[
+                                                      OutlinedButton.icon(
+                                                        onPressed: _loading ? null : () => _hold(order),
+                                                        icon: const Icon(Icons.pause_circle_outline_rounded, size: 17),
+                                                        label: const Text('توقف موقت'),
+                                                      ),
                                                       FilledButton.tonalIcon(
                                                         onPressed: _loading ? null : () => _complete(order),
                                                         icon: const Icon(Icons.task_alt_rounded, size: 17),
                                                         label: const Text('ثبت اتمام'),
                                                       ),
+                                                    ],
+                                                    if (status == 'onHold')
+                                                      FilledButton.tonalIcon(
+                                                        onPressed: _loading ? null : () => _resume(order),
+                                                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                                                        label: const Text('ادامه کار'),
+                                                      ),
+                                                    TextButton.icon(
+                                                      onPressed: _loading ? null : () => _showHistory(order),
+                                                      icon: const Icon(Icons.history_rounded, size: 17),
+                                                      label: const Text('سوابق'),
+                                                    ),
                                                   ],
                                                 ),
                                               ],
