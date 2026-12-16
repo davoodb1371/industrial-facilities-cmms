@@ -120,6 +120,14 @@ public static partial class FormManagementEndpoints
         CancellationToken cancellationToken)
     {
         var query = db.FormSubmissions.AsNoTracking().Where(x => x.TenantId == actor.TenantId);
+        if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+        {
+            query = query.Where(x => x.WorkOrderId.HasValue &&
+                db.WorkOrders.Any(order =>
+                    order.Id == x.WorkOrderId.Value &&
+                    order.TenantId == actor.TenantId &&
+                    order.AssignedToUserId == actor.UserId));
+        }
         if (siteId.HasValue) query = query.Where(x => x.SiteId == siteId.Value);
         if (assetId.HasValue) query = query.Where(x => x.AssetId == assetId.Value);
         if (workOrderId.HasValue) query = query.Where(x => x.WorkOrderId == workOrderId.Value);
@@ -144,7 +152,23 @@ public static partial class FormManagementEndpoints
     {
         var submission = await db.FormSubmissions.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
-        return submission is null ? Results.NotFound() : Results.Ok(ToSubmissionResponse(submission));
+        if (submission is null) return Results.NotFound();
+        if (submission.WorkOrderId.HasValue)
+        {
+            var linkedOrder = await db.WorkOrders.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == submission.WorkOrderId.Value && x.TenantId == actor.TenantId,
+                    cancellationToken);
+            if (linkedOrder is null ||
+                (linkedOrder.AssignedToUserId != actor.UserId &&
+                 !await CanManageWorkOrdersAsync(db, actor, cancellationToken)))
+                return Results.NotFound();
+        }
+        else if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+        {
+            return Results.NotFound();
+        }
+        return Results.Ok(ToSubmissionResponse(submission));
     }
 
     private static async Task<IResult> CreateSubmission(
@@ -186,6 +210,16 @@ public static partial class FormManagementEndpoints
                 cancellationToken);
             if (linkedWorkOrder is null)
                 return Invalid("workOrderId", "The work order must belong to the selected site and tenant.");
+            if (linkedWorkOrder.AssignedToUserId != actor.UserId &&
+                !await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+                return Results.NotFound();
+        }
+        else if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["workOrderId"] = ["تکنسین باید فرم را به یک دستورکار ارجاع‌شده به خودش متصل کند."]
+            });
         }
 
         if (!template.IsActive && linkedWorkOrder?.FormTemplateId != template.Id)
@@ -231,6 +265,28 @@ public static partial class FormManagementEndpoints
         }
 
         return Results.Created($"/api/v1/forms/submissions/{submission.Id}", ToSubmissionResponse(submission));
+    }
+
+    private static Task<bool> CanManageWorkOrdersAsync(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var managerRoles = new[]
+        {
+            TenantRoleCodes.TenantAdmin,
+            TenantRoleCodes.AssetManager,
+            TenantRoleCodes.MaintenancePlanner
+        };
+        return (
+            from membership in db.TenantMemberships.AsNoTracking()
+            join role in db.TenantMembershipRoles.AsNoTracking() on membership.Id equals role.MembershipId
+            where membership.TenantId == actor.TenantId &&
+                  membership.UserId == actor.UserId &&
+                  membership.IsActive &&
+                  membership.RevokedAtUtc == null &&
+                  managerRoles.Contains(role.RoleCode)
+            select membership.Id).AnyAsync(cancellationToken);
     }
 
     private static IResult Invalid(string key, string message) =>
