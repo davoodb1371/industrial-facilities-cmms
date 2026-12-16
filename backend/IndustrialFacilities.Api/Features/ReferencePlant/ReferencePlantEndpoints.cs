@@ -34,7 +34,7 @@ public static class ReferencePlantEndpoints
         string typeCode) =>
         (familyCode.ToUpperInvariant(), typeCode.ToUpperInvariant()) switch
         {
-            ("AIR", "SCREW-COMPRESSOR") =>
+            ("AIR", "SCREW-COMPRESSOR" or "AIR", "RECIPROCATING-COMPRESSOR" or "AIR", "CENTRIFUGAL-COMPRESSOR") =>
             [
                 new("AIR", "AIR-DRYER", "درایر هوای فشرده", "در صورت نیاز به کنترل نقطه شبنم و کیفیت هوای خروجی؛ فناوری جذبی/تبریدی را از نیاز فرایند انتخاب کنید."),
                 new("AIR", "AIR-RECEIVER", "مخزن ذخیره هوای فشرده", "برای ذخیره و بالانس تقاضا؛ حجم و فشار طراحی باید محاسبه و با مشخصات مجاز تطبیق شود."),
@@ -784,7 +784,9 @@ public static class ReferencePlantEndpoints
         new("ROT", "GEARBOX", "گیربکس صنعتی", "گیربکس و کاهنده دور", [F("ratedPowerKw", "توان (kW)", "decimal"), F("ratio", "نسبت تبدیل", "decimal"), F("inputSpeedRpm", "سرعت ورودی (rpm)", "integer"), F("oilGrade", "گرید روغن", "text")]),
         new("ROT", "INDUSTRIAL-FAN", "فن صنعتی", "فن محوری یا سانتریفیوژ", [F("airFlowM3H", "دبی هوا (m³/h)", "decimal"), F("staticPressurePa", "فشار استاتیک (Pa)", "decimal"), F("motorPowerKw", "توان موتور (kW)", "decimal")]),
         new("ROT", "BLOWER", "بلوئر", "بلوئر هوادهی یا خدماتی", [F("airFlowM3H", "دبی (m³/h)", "decimal"), F("dischargePressureBar", "فشار خروجی (bar)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal")]),
-        new("AIR", "SCREW-COMPRESSOR", "کمپرسور اسکرو", "کمپرسور هوای فشرده", [FR("capacityM3Min", "ظرفیت نامی (m³/min)", "decimal"), FR("workingPressureBar", "فشار کاری (bar)", "decimal"), FR("motorPowerKw", "توان موتور (kW)", "decimal"), F("oilType", "نوع روغن/سیال روانکار", "text")]),
+        new("AIR", "SCREW-COMPRESSOR", "کمپرسور اسکرو", "کمپرسور هوای فشرده اسکرو؛ بسته PM مرجع در کاتالوگ موجود است.", [FR("capacityM3Min", "ظرفیت نامی (m³/min)", "decimal"), FR("workingPressureBar", "فشار کاری (bar)", "decimal"), FR("motorPowerKw", "توان موتور (kW)", "decimal"), F("oilType", "نوع روغن/سیال روانکار", "text")]),
+        new("AIR", "RECIPROCATING-COMPRESSOR", "کمپرسور پیستونی / رفت‌وبرگشتی", "کمپرسور جابه‌جایی مثبت پیستونی؛ برنامه سازنده باید بر اساس مدل و سیکل بار دریافت شود.", [FR("capacityM3Min", "ظرفیت نامی (m³/min)", "decimal"), FR("workingPressureBar", "فشار کاری (bar)", "decimal"), FR("motorPowerKw", "توان موتور (kW)", "decimal"), F("numberOfStages", "تعداد مراحل تراکم", "integer"), F("lubricationType", "نوع روانکاری", "text")]),
+        new("AIR", "CENTRIFUGAL-COMPRESSOR", "کمپرسور سانتریفیوژ", "کمپرسور دینامیکی گریز از مرکز؛ برنامه سازنده باید با منحنی عملکرد و شرایط فرایندی تطبیق شود.", [FR("capacityM3Min", "ظرفیت نامی (m³/min)", "decimal"), FR("workingPressureBar", "فشار خروجی/کاری (bar)", "decimal"), FR("motorPowerKw", "توان موتور (kW)", "decimal"), F("ratedSpeedRpm", "سرعت نامی (rpm)", "integer"), F("numberOfStages", "تعداد مراحل تراکم", "integer")]),
         new("AIR", "AIR-DRYER", "درایر هوای فشرده", "درایر جذبی یا تبریدی", [F("dryerTechnology", "فناوری", "text"), F("ratedFlowM3Min", "دبی نامی (m³/min)", "decimal"), F("pressureDewPointC", "نقطه شبنم فشاری (°C)", "decimal")]),
         new("AIR", "AIR-RECEIVER", "مخزن هوای فشرده", "رسیور هوای فشرده", [F("volumeM3", "حجم (m³)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal"), F("designTemperatureC", "دمای طراحی (°C)", "decimal")]),
         new("AIR", "LINE-FILTER", "فیلتر خط هوای فشرده", "فیلتر ذرات/روغن/رطوبت", [F("filterGrade", "کلاس فیلتراسیون", "text"), F("ratedFlowM3Min", "دبی نامی (m³/min)", "decimal"), F("maxDifferentialPressureBar", "حد اختلاف فشار (bar)", "decimal")]),
