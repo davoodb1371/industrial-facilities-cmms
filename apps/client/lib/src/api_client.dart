@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiException implements Exception {
@@ -22,8 +23,22 @@ class DemoApiSession {
   static bool offlineReadOnlyMode = false;
 
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static final ValueNotifier<int> sessionInvalidations = ValueNotifier<int>(0);
 
   static void beginReadCycle() => offlineReadOnlyMode = false;
+
+  // Remove a rejected/expired bearer token immediately. Keeping it in secure
+  // storage would make every later launch silently restore the same bad token.
+  static Future<void> invalidateSession() async {
+    bearerToken = '';
+    offlineReadOnlyMode = false;
+    sessionInvalidations.value++;
+    try {
+      await _secureStorage.delete(key: 'ifcmms.session.bearerToken');
+    } catch (_) {
+      // In-memory invalidation still prevents this process from reusing it.
+    }
+  }
 
   static Future<void> configure({
     required String url,
@@ -502,6 +517,10 @@ class PreventiveMaintenanceApiClient {
           }
         } else if (decoded is String && decoded.isNotEmpty) {
           message = decoded;
+        }
+        if (response.statusCode == 401) {
+          await DemoApiSession.invalidateSession();
+          message = 'نشست ورود معتبر نیست یا منقضی شده است. نشست ذخیره‌شده پاک شد؛ دوباره وارد شوید.';
         }
         throw ApiException(response.statusCode, message);
       }
