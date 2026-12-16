@@ -18,6 +18,7 @@ class DemoApiSession {
   static const demoUserId = '99999999-9999-4999-8999-999999999999';
   static const _demoUsername = 'demo-admin';
   static const _demoPassword = 'Demo-Only-2026!';
+  static const _demoTenantId = '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001';
   static const _authModeKey = 'ifcmms.session.authMode';
   static const _localDemoAuthMode = 'local-demo';
   static const _manualAuthMode = 'manual';
@@ -60,8 +61,10 @@ class DemoApiSession {
         baseUrl = savedUrl.trim().replaceFirst(RegExp(r'/+$'), '');
       }
       localDemoMode = savedAuthMode == _localDemoAuthMode;
-      _legacyLocalDemoCandidate = savedAuthMode == null && savedToken != null &&
-          savedToken.trim().isNotEmpty && _isBundledWindowsApi(baseUrl);
+      _legacyLocalDemoCandidate = savedAuthMode == null &&
+          savedToken != null &&
+          _isBundledWindowsApi(baseUrl) &&
+          _looksLikeLegacyDemoToken(savedToken);
       if (localDemoMode) return refreshLocalDemoSession();
       if (savedToken == null || savedToken.trim().isEmpty) return false;
       bearerToken = savedToken;
@@ -81,8 +84,24 @@ class DemoApiSession {
     final uri = Uri.tryParse(url);
     if (uri == null) return false;
     final host = uri.host.toLowerCase();
-    return (uri.scheme == 'http' || uri.scheme == 'https') &&
+    return uri.scheme == 'http' &&
+        uri.port == 5080 &&
         (host == '127.0.0.1' || host == 'localhost' || host == '::1');
+  }
+
+  static bool _looksLikeLegacyDemoToken(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return false;
+      final normalized = base64Url.normalize(parts[1]);
+      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      return payload is Map &&
+          payload['sub'] == demoUserId &&
+          payload['name'] == _demoUsername &&
+          payload['tenant_id'] == _demoTenantId;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> refreshLocalDemoSession() async {
