@@ -655,11 +655,11 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
           if (_plans.where((plan) => _assetFilterId == null || plan['assetId'].toString() == _assetFilterId).isEmpty)
             Card(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
                   _plans.isEmpty
                       ? 'برنامه‌ای ثبت نشده است. برای شروع، «برنامه جدید» را انتخاب کنید.'
-                      : 'برای این تجهیز هنوز برنامه PM یا بازرسی تعریف نشده است. از «برنامه جدید» استفاده کنید یا ابتدا بسته مرجع را بررسی کنید.',
+                      : 'برای این تجهیز هنوز برنامه PM یا بازرسی تعریف نشده است. از دکمه «افزودن برنامه‌ها و چک‌لیست‌های استاندارد» برای نصب بسته نوع تجهیز استفاده کنید یا یک برنامه اختصاصی بسازید.',
                   textAlign: TextAlign.center,
                 ),
               ),
