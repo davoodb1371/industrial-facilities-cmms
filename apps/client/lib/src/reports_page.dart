@@ -107,7 +107,7 @@ class _ReportsPageState extends State<ReportsPage> {
         return type == 'corrective' || type == 'emergency';
       }).length;
 
-  int get _repeatedFailureAssets {
+  int get _assetsWithMultipleBreakdownOrders {
     final counts = <String, int>{};
     for (final order in _orders) {
       final type = order['workOrderType'];
@@ -123,12 +123,24 @@ class _ReportsPageState extends State<ReportsPage> {
     return counts.values.where((value) => value >= 2).length;
   }
 
+  List<Map<String, dynamic>> get _completedBreakdownOrders =>
+      _orders.where((order) =>
+          order['status'] == 'completed' &&
+          (order['workOrderType'] == 'corrective' ||
+              order['workOrderType'] == 'emergency')).toList();
+
+  List<Map<String, dynamic>> get _completedBreakdownOrdersWithDuration =>
+      _completedBreakdownOrders.where((order) {
+        final duration = order['actualDurationMinutes'];
+        return duration is num && duration > 0;
+      }).toList();
+
+  int get _completedBreakdownOrdersWithoutDuration =>
+      _completedBreakdownOrders.length -
+      _completedBreakdownOrdersWithDuration.length;
+
   double? get _meanRepairMinutes {
-    final samples = _orders
-        .where((order) =>
-            order['status'] == 'completed' &&
-            order['actualDurationMinutes'] is num &&
-            (order['actualDurationMinutes'] as num) >= 0)
+    final samples = _completedBreakdownOrdersWithDuration
         .map((order) => (order['actualDurationMinutes'] as num).toDouble())
         .toList();
     if (samples.isEmpty) return null;
@@ -340,11 +352,11 @@ class _ReportsPageState extends State<ReportsPage> {
                                     physics: const NeverScrollableScrollPhysics(),
                                     children: [
                                       DashboardMetricCard(
-                                        title: 'میانگین زمان تعمیر (MTTR)',
+                                        title: 'میانگین مدت واقعی تعمیر ثبت‌شده',
                                         value: _mttrLabel,
                                         icon: Icons.timer_rounded,
                                         accent: const Color(0xFF7864A8),
-                                        caption: 'از مدت واقعی دستورکارهای خرابی تکمیل‌شده',
+                                        caption: 'از ' + _completedBreakdownOrdersWithDuration.length.toString() + ' دستورکار اصلاحی/اضطراری خاتمه‌یافته با مدت معتبر',
                                       ),
                                       DashboardMetricCard(
                                         title: 'برنامه‌های PM نزدیک موعد',
@@ -354,11 +366,11 @@ class _ReportsPageState extends State<ReportsPage> {
                                         caption: 'نیازمند کنترل و برنامه‌ریزی',
                                       ),
                                       DashboardMetricCard(
-                                        title: 'تجهیزات با خرابی تکراری',
-                                        value: _repeatedFailureAssets.toString(),
+                                        title: 'تجهیزات با چند سابقه اصلاحی',
+                                        value: _assetsWithMultipleBreakdownOrders.toString(),
                                         icon: Icons.repeat_rounded,
                                         accent: const Color(0xFFB95C52),
-                                        caption: 'بیش از یک دستورکار خرابی ثبت‌شده',
+                                        caption: 'بیش از یک دستورکار اصلاحی/اضطراری در نمونه',
                                       ),
                                     ],
                                   ),
@@ -376,7 +388,9 @@ class _ReportsPageState extends State<ReportsPage> {
                                         SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
-                                            'MTBF تا زمان ثبت ساعت‌کارکرد تجمعی یا زمان در سرویس و زمان وقوع خرابی محاسبه نمی‌شود. شاخص PM در این صفحه نسبت دستورکارهای پیشگیرانه تکمیل‌شده به کل دستورکارهای PM ثبت‌شده است؛ این عدد جایگزین سنجش به‌موقع بودن نیست.',
+                                            'میانگین مدت واقعی فقط از دستورکارهای اصلاحی/اضطراری خاتمه‌یافته با مدت مثبت محاسبه شده است. ' +
+                                                _completedBreakdownOrdersWithoutDuration.toString() +
+                                                ' دستورکار خرابی تکمیل‌شده فاقد مدت معتبر است. این مقدار فقط با تعریف مصوب زمان تعمیر فعال می‌تواند MTTR تلقی شود؛ MTBF به ساعت کارکرد تجمعی نیاز دارد و Availability به داده توقف/انتظار. بیش از یک دستورکار برای یک تجهیز، به‌تنهایی اثبات خرابی تکراری نیست و باید Failure Mode/علت مقایسه شود. شاخص PM در این صفحه نسبت دستورکارهای پیشگیرانه تکمیل‌شده به کل دستورکارهای PM ثبت‌شده در نمونه است، نه PM Compliance.',
                                             style: TextStyle(
                                               fontSize: 11,
                                               height: 1.8,
