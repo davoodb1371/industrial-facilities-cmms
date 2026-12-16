@@ -450,7 +450,22 @@ public static class WorkOrderEndpoints
         CancellationToken cancellationToken)
     {
         if (order.AssignedToUserId == actor.UserId) return true;
-        return await CanManageWorkOrdersAsync(db, actor, cancellationToken);
+        var readableRoles = new[]
+        {
+            TenantRoleCodes.TenantAdmin,
+            TenantRoleCodes.AssetManager,
+            TenantRoleCodes.AssetViewer,
+            TenantRoleCodes.MaintenancePlanner
+        };
+        return await (
+            from membership in db.TenantMemberships.AsNoTracking()
+            join role in db.TenantMembershipRoles.AsNoTracking() on membership.Id equals role.MembershipId
+            where membership.TenantId == actor.TenantId &&
+                  membership.UserId == actor.UserId &&
+                  membership.IsActive &&
+                  membership.RevokedAtUtc == null &&
+                  readableRoles.Contains(role.RoleCode)
+            select membership.Id).AnyAsync(cancellationToken);
     }
 
     private static Task<bool> CanManageWorkOrdersAsync(
