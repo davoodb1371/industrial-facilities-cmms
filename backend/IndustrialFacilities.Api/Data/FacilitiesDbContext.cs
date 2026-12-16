@@ -158,8 +158,13 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
         {
             entity.ToTable("TenantMemberships");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.DisplayName).HasMaxLength(160);
+            entity.Property(x => x.Email).HasMaxLength(254);
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.Email })
+                .IsUnique()
+                .HasFilter("\\"Email\\" IS NOT NULL AND \\"IsActive\\" = TRUE");
             entity.HasIndex(x => new { x.UserId, x.IsActive });
             entity.HasOne<Tenant>()
                 .WithMany()
