@@ -133,6 +133,9 @@ class PreventiveMaintenanceApiClient {
             (assetId == null ? '' : '?assetId=' + Uri.encodeQueryComponent(assetId)),
       );
 
+  Future<List<Map<String, dynamic>>> listWorkOrderHistory(String workOrderId) =>
+      _getList('/api/v1/work-orders/' + workOrderId + '/history');
+
   Future<List<Map<String, dynamic>>> listFormTemplates({
     bool includeInactive = false,
   }) =>
@@ -253,6 +256,38 @@ class PreventiveMaintenanceApiClient {
           body: {
             'expectedVersion': expectedVersion,
             'comment': 'Started from demo client',
+          },
+        ),
+      );
+
+  Future<Map<String, dynamic>> holdWorkOrder(
+    String id, {
+    required int expectedVersion,
+    required String reason,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/hold',
+          body: {
+            'expectedVersion': expectedVersion,
+            'comment': reason,
+          },
+        ),
+      );
+
+  Future<Map<String, dynamic>> resumeWorkOrder(
+    String id, {
+    required int expectedVersion,
+    required String comment,
+  }) async =>
+      _asMap(
+        await _request(
+          'POST',
+          '/api/v1/work-orders/' + id + '/resume',
+          body: {
+            'expectedVersion': expectedVersion,
+            'comment': comment,
           },
         ),
       );
