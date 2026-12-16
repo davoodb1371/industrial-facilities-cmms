@@ -80,7 +80,21 @@ public static class WorkOrderEndpoints
         var orders = await query.OrderByDescending(x => x.CreatedAtUtc)
             .Take(200)
             .ToListAsync(cancellationToken);
-        return Results.Ok(orders.Select(ToResponse).ToList());
+        var assignedUserIds = orders
+            .Where(x => x.AssignedToUserId.HasValue)
+            .Select(x => x.AssignedToUserId!.Value)
+            .Distinct()
+            .ToArray();
+        var assignedMembers = await db.TenantMemberships.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId && assignedUserIds.Contains(x.UserId))
+            .Select(x => new { x.UserId, x.DisplayName })
+            .ToListAsync(cancellationToken);
+        var displayNames = assignedMembers.ToDictionary(x => x.UserId, x => x.DisplayName);
+        return Results.Ok(orders.Select(order => ToResponse(
+            order,
+            order.AssignedToUserId.HasValue
+                ? displayNames.GetValueOrDefault(order.AssignedToUserId.Value)
+                : null)).ToList());
     }
 
     private static async Task<IResult> ListAssigneesAsync(
@@ -506,13 +520,15 @@ public static class WorkOrderEndpoints
         OccurredAtUtc = DateTimeOffset.UtcNow, DetailsJson = JsonSerializer.Serialize(details)
     };
 
-    private static WorkOrderResponse ToResponse(WorkOrder order) => new(
+    private static WorkOrderResponse ToResponse(
+        WorkOrder order,
+        string? assignedToDisplayName = null) => new(
         order.Id, order.TenantId, order.SiteId, order.AssetId, order.FormTemplateId,
         order.PreventiveMaintenancePlanId, order.WorkOrderNumber,
         order.Title, order.Description, order.WorkOrderType, order.Priority, order.Status,
         order.RequestedByUserId, order.AssignedToUserId, order.RequestedAtUtc,
         order.ScheduledStartAtUtc, order.DueAtUtc, order.StartedAtUtc, order.CompletedAtUtc,
-        order.WorkPerformed, order.ActualDurationMinutes, order.Version);
+        order.WorkPerformed, order.ActualDurationMinutes, order.Version, assignedToDisplayName);
 }
 
 public sealed record CreateWorkOrderRequest(
@@ -564,4 +580,5 @@ public sealed record WorkOrderResponse(
     DateTimeOffset? CompletedAtUtc,
     string? WorkPerformed,
     int? ActualDurationMinutes,
-    int Version);
+    int Version,
+    string? AssignedToDisplayName = null);
