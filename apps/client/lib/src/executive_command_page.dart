@@ -103,6 +103,19 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
       });
     } catch (error) {
       if (!mounted) return;
+      if (error is ApiException && error.statusCode == 401) {
+        await DemoApiSession.invalidateSession();
+        if (!mounted) return;
+        setState(() {
+          _hasSession = false;
+          _connected = false;
+          _assets = [];
+          _orders = [];
+          _duePlans = [];
+        });
+        _notify('نشست شما معتبر نیست یا منقضی شده است. برای ادامه، دوباره وارد محیط کاری شوید.');
+        return;
+      }
       setState(() => _connected = false);
       _notify('دریافت اطلاعات کامل نشد: ' + error.toString());
     } finally {
