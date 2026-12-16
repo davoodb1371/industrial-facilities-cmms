@@ -81,7 +81,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         api.listWorkOrders(assignedToMe: _assignedToMe),
         api.listSites(),
         api.listAssetRegistry(),
-        api.listFormTemplates(),
+        api.listFormTemplates(includeInactive: true),
       ]);
       List<Map<String, dynamic>> assignees = [];
       try {
@@ -1017,7 +1017,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                         icon: const Icon(Icons.fact_check_outlined, size: 17),
                                                         label: const Text('ثبت فرم برگشتی'),
                                                       ),
-                                                    if (status == 'completed' && _templateFor(order) != null)
+                                                    if ((status == 'inProgress' || status == 'completed') && _templateFor(order) != null)
                                                       TextButton.icon(
                                                         onPressed: _loading ? null : () => _printReturnedForm(order),
                                                         icon: const Icon(Icons.receipt_long_outlined, size: 17),
@@ -1027,7 +1027,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                       OutlinedButton.icon(
                                                         onPressed: _loading ? null : () => _assign(order),
                                                         icon: const Icon(Icons.person_add_alt_1, size: 16),
-                                                        label: const Text('ارجاع به من'),
+                                                        label: const Text('ارجاع به تکنسین'),
                                                       ),
                                                     if (status == 'assigned')
                                                       FilledButton.tonalIcon(
