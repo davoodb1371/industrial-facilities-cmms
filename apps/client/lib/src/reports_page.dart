@@ -319,7 +319,7 @@ class _ReportsPageState extends State<ReportsPage> {
         padding: EdgeInsets.all(isWide ? 27 : 21),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF342F63), Color(0xFF55518C), Color(0xFF477E91)],
+            colors: [Color(0xFF102E3B), Color(0xFF0D5961), Color(0xFF117C76)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
