@@ -124,7 +124,9 @@ public static class WorkOrderEndpoints
     {
         var item = await db.WorkOrders.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
-        return item is null ? Results.NotFound() : Results.Ok(ToResponse(item));
+        if (item is null || !await CanAccessWorkOrderAsync(db, actor, item, cancellationToken))
+            return Results.NotFound();
+        return Results.Ok(ToResponse(item));
     }
 
     private static async Task<IResult> HistoryAsync(
@@ -133,9 +135,10 @@ public static class WorkOrderEndpoints
         RequestActor actor,
         CancellationToken cancellationToken)
     {
-        var orderExists = await db.WorkOrders.AsNoTracking()
-            .AnyAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
-        if (!orderExists) return Results.NotFound();
+        var order = await db.WorkOrders.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
+        if (order is null || !await CanAccessWorkOrderAsync(db, actor, order, cancellationToken))
+            return Results.NotFound();
 
         var history = await db.WorkOrderStatusHistories.AsNoTracking()
             .Where(x => x.WorkOrderId == id && x.TenantId == actor.TenantId)
@@ -438,6 +441,16 @@ public static class WorkOrderEndpoints
         try { await db.SaveChangesAsync(cancellationToken); }
         catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "The work order version is stale." }); }
         return Results.Ok(ToResponse(order));
+    }
+
+    private static async Task<bool> CanAccessWorkOrderAsync(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        WorkOrder order,
+        CancellationToken cancellationToken)
+    {
+        if (order.AssignedToUserId == actor.UserId) return true;
+        return await CanManageWorkOrdersAsync(db, actor, cancellationToken);
     }
 
     private static Task<bool> CanManageWorkOrdersAsync(
