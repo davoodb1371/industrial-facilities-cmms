@@ -198,7 +198,7 @@ app.MapGet("/health/ready", async (FacilitiesDbContext db, CancellationToken can
 app.MapGet("/api/v1/info", () =>
     Results.Ok(new
     {
-        product = "Industrial Facilities CMMS",
+        product = "DABERIA | دابریا",
         apiVersion = "0.3.0",
         status = "tenant-membership-authorization"
     }))
