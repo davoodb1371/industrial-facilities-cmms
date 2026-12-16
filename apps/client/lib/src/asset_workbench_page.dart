@@ -43,6 +43,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _templates = [];
   List<Map<String, dynamic>> _submissions = [];
+  List<Map<String, dynamic>> _sites = [];
   bool _loading = false;
   String? _error;
 
@@ -79,6 +80,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         api.listWorkOrders(assetId: _assetId),
         api.listFormTemplates(),
         api.listFormSubmissions(assetId: _assetId),
+        api.listSites(),
       ]);
       if (!mounted) return;
       final assetPlans = results[0]
@@ -90,6 +92,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         _orders = results[1];
         _templates = results[2];
         _submissions = results[3];
+        _sites = results[4];
       });
     } catch (error) {
       if (mounted) setState(() => _error = _errorText(error));
@@ -955,9 +958,21 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     Map<String, dynamic>? template, {
     Map<String, dynamic>? submission,
   }) async {
+    final siteId = widget.asset['siteId']?.toString();
+    Map<String, dynamic>? site;
+    for (final item in _sites) {
+      if (item['id'].toString() == siteId) {
+        site = item;
+        break;
+      }
+    }
     await showWorkOrderPrintPreview(
       context,
-      asset: widget.asset,
+      asset: {
+        ...widget.asset,
+        'siteName': site?['name'],
+        'siteCode': site?['code'],
+      },
       order: order,
       template: template,
       submission: submission,
