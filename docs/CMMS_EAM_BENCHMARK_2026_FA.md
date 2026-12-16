@@ -163,3 +163,43 @@
 | موج ششم | KPI قابلیت اطمینان، پایش وضعیت، یکپارچگی و تحلیل هوشمند کنترل‌شده |
 
 **قاعده اجرا:** قابلیت‌های بازار فقط زمانی وارد DABERIA می‌شوند که داده، مجوز، گردش‌کار، گزارش و آزمون آن‌ها با هم کامل باشند. افزودن نمودار، دکمه یا برچسب بدون منطق عملیاتی، تکمیل قابلیت محسوب نمی‌شود.
+
+## ۸. عمق ایمنی و Work Clearance در محصولات سازمانی
+
+برای نگهداری در محیط کارخانه، دستورکار پرخطر باید به کنترل‌های ایمنی وصل باشد. نمونه‌های مستند محصولات بررسی‌شده:
+
+- **MaintainX Permit to Work:** مجوز به دستورکار مرتبط می‌شود؛ ایجادکننده آن را برای بازبینی می‌فرستد؛ تأییدکننده می‌تواند تأیید یا درخواست اصلاح کند؛ تکنسین باید مجوز فعال را مرور و امضا کند. تا پیش از امضای لازم، دستورکار اجازه شروع ندارد.  
+  منبع رسمی: https://help.getmaintainx.com/about-permit-to-work
+- **UpKeep Safety:** مستندات رسمی شامل JHA، کنترل خطر و اقدام کنترلی، نسخه‌بندی SOP، LOTO با انرژی‌ها و نقاط ایزولاسیون، امضا و تحویل شیفت، و Permit to Work برای کار گرم، فضای بسته، ارتفاع و برق با تأیید و تاریخ انقضا است.  
+  منبع رسمی: https://help.onupkeep.com/en/articles/11647455-getting-started-with-upkeep-safety
+- **IBM Maximo HSE:** مجوز کار، LOTO، ایزولاسیون، ارزیابی ریسک، بازرسی و اقدام اصلاحی به دارایی، مکان و دستورکار متصل می‌شوند.  
+  منبع رسمی: https://www.ibm.com/products/maximo/environmental-health-safety
+- **SAP Service and Asset Manager:** نقش Safety Technician، ثبت نقاط ایزولاسیون و شماره قفل، ضمیمه و امضا، گواهی ایمنی و تأیید کار پیش از شروع تکنسین را پشتیبانی می‌کند.  
+  منابع رسمی: https://www.sap.com/products/scm/asset-manager/features.html و https://help.sap.com/docs/service-asset-manager/sap-service-and-asset-manager-configuration-guide/work-permit-configuration
+
+### طرح پیشنهادی برای DABERIA
+
+هر Work Permit باید به Work Order، تجهیز، سایت، بازه اعتبار و صادرکننده متصل باشد و این چرخه را داشته باشد:
+
+1. تشخیص نوع کار پرخطر و انتخاب قالب معتبر Permit/JHA.
+2. شناسایی انرژی‌ها و نقاط ایزولاسیون، روش LOTO و مسئول هر قفل/تگ.
+3. ثبت تأیید ایزولاسیون و راستی‌آزمایی وضعیت امن توسط شخص مجاز.
+4. تأیید سرپرست/بهره‌برداری و امضای تکنسین قبل از باز شدن امکان «شروع کار».
+5. ثبت توقف/تعلیق/انقضای مجوز و جلوگیری از ادامه دستورکار در صورت انقضا یا لغو.
+6. تحویل تجهیز، برداشتن کنترل‌شده قفل‌ها، بازگشت به سرویس و امضای بهره‌برداری.
+
+این چرخه فقط باید پس از تعریف ماتریس مجوزها، مسئولیت‌های سایت و روش مصوب ایمنی کارخانه فعال شود. نرم‌افزار به‌تنهایی روش ایمن کار یا الزامات قانونی محل را تعیین نمی‌کند.
+
+## ۹. ملاحظه مهم درباره Limble Mobile
+
+راهنمای Limble مورخ ۳۰ سپتامبر ۲۰۲۶ می‌گوید نسخه جدید موبایل در حال توسعه مرحله‌ای است؛ قابلیت‌هایی مانند QR و آفلاین در دسترس‌اند، اما برخی امکانات نسخه قبلی هنوز در نسخه جدید در دسترس نیستند، از جمله ویرایش دستورالعمل‌های قالب کار، خرید و انتقال قطعه و check-in/check-out ابزار. بنابراین هنگام مقایسه Limble باید بین قابلیت محصول در کل و قابلیت‌های قابل استفاده در **اپ موبایل جدید** تمایز گذاشت.  
+منبع رسمی با تاریخ: https://help.limblecmms.com/en/articles/11698403-using-the-new-limble-mobile-app
+
+## ۱۰. منابع تکمیلی ایمنی و کنترل کار
+
+- MaintainX Permit to Work: https://help.getmaintainx.com/about-permit-to-work
+- UpKeep Safety: https://help.onupkeep.com/en/articles/11647455-getting-started-with-upkeep-safety
+- IBM Maximo HSE: https://www.ibm.com/products/maximo/environmental-health-safety
+- SAP Work Permit Configuration: https://help.sap.com/docs/service-asset-manager/sap-service-and-asset-manager-configuration-guide/work-permit-configuration
+- Limble New Mobile App functionality: https://help.limblecmms.com/en/articles/11698403-using-the-new-limble-mobile-app
+
