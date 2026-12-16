@@ -897,7 +897,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                 return true;
               }
               return queryTokens.isNotEmpty &&
-                  queryTokens.every(normalizedTerm.contains);
+                  queryTokens.every((token) => normalizedTerm.contains(token));
             });
           }).toList();
 
@@ -1150,9 +1150,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       suggestedName: selected['name'].toString(),
       installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
     );
-    if (mounted && selected['hasStandardMaintenance'] != true) {
-      _message('شناسنامه ساخته شد؛ برای این نوع بسته PM مرجع آماده وجود ندارد. برنامه اختصاصی را با روش OEM تعریف کنید.');
-    }
   }
 
   Future<void> _createAsset({
@@ -1570,6 +1567,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       final createdAsset = await api.createAsset(body);
       await _load();
       _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
+      if (suggestedName != null && !installStandardMaintenanceAfterCreate) {
+        _message(
+          'نوع فنی ثبت شد، اما بسته PM مرجع برای این نوع موجود نیست. برنامه اختصاصی را با دفترچه OEM و تأیید مسئول فنی تعریف کنید.',
+        );
+      }
 
       if (installStandardMaintenanceAfterCreate && mounted) {
         var assetId = (createdAsset['id'] ?? '').toString();
