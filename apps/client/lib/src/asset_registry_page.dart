@@ -901,6 +901,23 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
             });
           }).toList();
 
+          const featuredTypes = [
+            'AIR|SCREW-COMPRESSOR',
+            'ROT|CENTRIFUGAL-PUMP',
+            'AIR|AIR-DRYER',
+            'AIR|AIR-RECEIVER',
+            'GEN|DIESEL-GENERATOR',
+            'BOI|STEAM-BOILER',
+            'HVAC|CHILLER',
+            'FLU|PRESSURE-VESSEL',
+          ];
+          filtered.sort((left, right) {
+            final leftRank = featuredTypes.indexOf(_referenceEquipmentIdentity(left));
+            final rightRank = featuredTypes.indexOf(_referenceEquipmentIdentity(right));
+            final normalizedLeftRank = leftRank < 0 ? featuredTypes.length : leftRank;
+            final normalizedRightRank = rightRank < 0 ? featuredTypes.length : rightRank;
+            return normalizedLeftRank.compareTo(normalizedRightRank);
+          });
           final matches = normalizedQuery.isEmpty
               ? filtered.take(10).toList()
               : filtered.take(24).toList();
@@ -919,9 +936,14 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
             return cadences.take(5).map((cadence) {
               final interval = (cadence['intervalValue'] as num?)?.toInt() ?? 1;
               final frequency = _referenceFrequencyLabel(cadence['frequency']);
-              final intervalText = interval == 1 ? frequency : frequency + '، هر ' + interval.toString();
+              final intervalText = interval == 1
+                  ? 'هر ' + frequency
+                  : 'هر ' + interval.toString() + ' ' + frequency;
               final title = cadence['title'].toString();
-              return title + ' (' + intervalText + ')';
+              final reviewNote = cadence['isOverhaulReview'] == true
+                  ? ' — بازنگری مهندسی دامنه، نه الزام اورهال در این فاصله'
+                  : '';
+              return title + ' (' + intervalText + ')' + reviewNote;
             }).join(' • ');
           }
 
@@ -1012,6 +1034,43 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                   Text(
                                     cadenceSummary(type),
                                     style: const TextStyle(fontSize: 10, height: 1.5),
+                                  ),
+                                ],
+                                if ((type['recommendedSystemComponents'] as List? ?? const []).isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'اجزای همراه پیشنهادی برای بررسی در سطح سامانه:',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF415D68),
+                                    ),
+                                  ),
+                                  for (final rawComponent in (type['recommendedSystemComponents'] as List))
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '• ' +
+                                            rawComponent['role'].toString() +
+                                            ' (' +
+                                            rawComponent['familyCode'].toString() +
+                                            '/' +
+                                            rawComponent['typeCode'].toString() +
+                                            '): ' +
+                                            rawComponent['reason'].toString(),
+                                        style: const TextStyle(fontSize: 10, height: 1.5),
+                                      ),
+                                    ),
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 5),
+                                    child: Text(
+                                      'این اجزا فقط پیشنهاد هستند؛ هرکدام را که واقعاً در کارخانه وجود دارد جداگانه ثبت کن.',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        height: 1.5,
+                                        color: Color(0xFF8A6B36),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ],
