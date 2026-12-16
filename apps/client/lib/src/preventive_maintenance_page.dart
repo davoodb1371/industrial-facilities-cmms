@@ -239,15 +239,40 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     return 0;
   }
 
-  Future<void> _generateDue() async {
+  Future<void> _editChecklist(Map<String, dynamic> plan) async {
     final client = _api;
-    if (client == null) return;
+    if (client == null || DemoApiSession.offlineReadOnlyMode) return;
+    final id = plan['formTemplateId']?.toString();
+    if (id == null) {
+      _showMessage('برای این برنامه هنوز چک‌لیست متصل نشده است. ابتدا یک قالب اجرایی در بخش فرم‌ها تعریف کنید.');
+      return;
+    }
+    Map<String, dynamic>? template;
+    for (final item in _templates) {
+      if (item['id'].toString() == id) {
+        template = item;
+        break;
+      }
+    }
+    if (template == null || template['isActive'] != true) {
+      _showMessage('نسخه فعال چک‌لیست پیدا نشد. یک قالب فعال برای این برنامه انتخاب کنید.');
+      return;
+    }
+    final fields = await showDialog<List<Map<String, dynamic>>>(
+      context: context,
+      builder: (_) => _ChecklistEditorDialog(template: template!),
+    );
+    if (fields == null || !mounted) return;
     setState(() => _loading = true);
     try {
-      final result = await client.generateDue();
-      final count = result['generatedCount'] ?? 0;
+      final result = await client.revisePreventivePlanChecklist(
+        plan['id'].toString(),
+        expectedVersion: (plan['version'] as num).toInt(),
+        fields: fields,
+      );
       await _loadData(client);
-      _showMessage(count.toString() + ' دستورکار ایجاد شد.');
+      final revisedTemplate = result['template'] as Map? ?? const {};
+      _showMessage('چک‌لیست با نسخه جدید ${revisedTemplate['version'] ?? ''} ذخیره شد؛ نسخه دستورکارهای قبلی حفظ می‌شود.');
     } catch (error) {
       _showMessage(_friendlyError(error));
     } finally {
@@ -517,7 +542,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: DropdownButtonFormField<String?>(
-                value: _assetFilterId,
+                initialValue: _assetFilterId,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'انتخاب تجهیز برای مشاهده برنامه‌ها و بازرسی‌ها',
@@ -546,12 +571,14 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
               const Text('صدور فقط برای برنامه انتخاب‌شده', style: TextStyle(fontSize: 10, color: Color(0xFF738A94))),
             ],
           ),
-          if (_plans.isEmpty)
-            const Card(
+          if (_plans.where((plan) => _assetFilterId == null || plan['assetId'].toString() == _assetFilterId).isEmpty)
+            Card(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'برنامه‌ای ثبت نشده است. برای شروع، «برنامه جدید» را انتخاب کنید.',
+                  _plans.isEmpty
+                      ? 'برنامه‌ای ثبت نشده است. برای شروع، «برنامه جدید» را انتخاب کنید.'
+                      : 'برای این تجهیز هنوز برنامه PM یا بازرسی تعریف نشده است. از «برنامه جدید» استفاده کنید یا ابتدا بسته مرجع را بررسی کنید.',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -621,7 +648,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                   ),
                 ),
                 trailing: SizedBox(
-                  width: 136,
+                  width: 158,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -630,6 +657,12 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                           onPressed: _loading ? null : () => _issuePlan(plan),
                           icon: const Icon(Icons.assignment_turned_in_outlined, size: 15),
                           label: const Text('صدور دستورکار', style: TextStyle(fontSize: 10)),
+                        ),
+                      if (plan['isActive'] == true && plan['formTemplateId'] != null)
+                        OutlinedButton.icon(
+                          onPressed: _loading ? null : () => _editChecklist(plan),
+                          icon: const Icon(Icons.checklist_outlined, size: 15),
+                          label: const Text('ویرایش چک‌لیست', style: TextStyle(fontSize: 9)),
                         ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -640,7 +673,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                             icon: const Icon(Icons.history_rounded),
                           ),
                           IconButton(
-                            tooltip: 'ویرایش تاریخ، تناوب یا فرم',
+                            tooltip: 'ویرایش تاریخ و تناوب',
                             onPressed: _loading ? null : () => _openEditor(plan: plan),
                             icon: const Icon(Icons.edit_outlined),
                           ),
@@ -677,6 +710,149 @@ class _SummaryValue extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ChecklistEditorDialog extends StatefulWidget {
+  const _ChecklistEditorDialog({required this.template});
+  final Map<String, dynamic> template;
+
+  @override
+  State<_ChecklistEditorDialog> createState() => _ChecklistEditorDialogState();
+}
+
+class _ChecklistEditorDialogState extends State<_ChecklistEditorDialog> {
+  late final List<Map<String, dynamic>> _allFields;
+  late final Set<String> _included;
+  final _newTaskController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final schema = widget.template['schema'] as Map? ?? const {};
+    _allFields = (schema['fields'] as List? ?? const [])
+        .map((field) => Map<String, dynamic>.from(field as Map))
+        .toList();
+    _included = _allFields.map((field) => field['code'].toString()).toSet();
+  }
+
+  @override
+  void dispose() {
+    _newTaskController.dispose();
+    super.dispose();
+  }
+
+  void _addTask() {
+    final label = _newTaskController.text.trim();
+    if (label.isEmpty) return;
+    final code = 'userTask${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _allFields.add({
+        'code': code,
+        'label': label,
+        'dataType': 'text',
+        'required': true,
+      });
+      _included.add(code);
+      _newTaskController.clear();
+    });
+  }
+
+  void _save() {
+    final fields = _allFields
+        .where((field) => _included.contains(field['code'].toString()))
+        .map((field) => Map<String, dynamic>.from(field))
+        .toList(growable: false);
+    if (fields.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حداقل یک فعالیت باید در چک‌لیست باقی بماند.')),
+      );
+      return;
+    }
+    Navigator.of(context).pop(fields);
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('بازبینی چک‌لیست — ${widget.template['title']}'),
+          content: SizedBox(
+            width: 620,
+            height: 560,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'کد ${widget.template['code']} • نسخه فعلی ${widget.template['version']}',
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'فعالیت‌های موردنیاز را علامت بزن یا از فهرست خارج کن. فعالیت جدید هم می‌توانی اضافه کنی. با ذخیره، نسخه جدید چک‌لیست برای دستورکارهای بعدی منتشر می‌شود و برگه‌ها/سوابق قبلی تغییر نمی‌کنند.',
+                  style: TextStyle(fontSize: 10, height: 1.6),
+                ),
+                const Divider(height: 20),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final field in _allFields)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: _included.contains(field['code'].toString()),
+                          title: Text(field['label'].toString(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                          subtitle: Text(
+                            (field['required'] == true ? 'الزامی • ' : 'اختیاری • ') + field['dataType'].toString(),
+                            style: const TextStyle(fontSize: 9),
+                          ),
+                          onChanged: (value) => setState(() {
+                            final code = field['code'].toString();
+                            if (value == true) {
+                              _included.add(code);
+                            } else {
+                              _included.remove(code);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _newTaskController,
+                        decoration: const InputDecoration(
+                          labelText: 'عنوان فعالیت جدید',
+                          hintText: 'مثلاً کنترل افت فشار فیلتر',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _addTask(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: 'افزودن فعالیت',
+                      onPressed: _addTask,
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+            FilledButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.publish_outlined),
+              label: const Text('انتشار نسخه جدید'),
+            ),
+          ],
+        ),
+      );
 }
 
 class _PlanEditorDialog extends StatefulWidget {
