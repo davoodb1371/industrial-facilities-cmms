@@ -496,7 +496,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (error is ApiException && error.statusCode == 401) {
       return error.message.contains('نام کاربری')
           ? error.message
-          : 'توکن معتبر نیست یا منقضی شده است (401).';
+          : 'سرویس احراز هویت را نپذیرفت (401). نشست ممکن است پس از راه‌اندازی مجدد سرویس یا پایان اعتبار توکن باطل شده باشد؛ دوباره ورود دمو را انجام دهید یا از مدیر سامانه توکن تازه بگیرید.';
     }
     if (error is ApiException && error.statusCode == 403) {
       return 'کاربر برای این عملیات در مستأجر جاری مجوز ندارد (403).';
