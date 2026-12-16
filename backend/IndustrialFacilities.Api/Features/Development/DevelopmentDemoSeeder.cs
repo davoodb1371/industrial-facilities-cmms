@@ -114,7 +114,7 @@ public sealed class DevelopmentDemoSeeder(FacilitiesDbContext db)
                  'بررسی نشتی، صدا، لرزش، وضعیت کوپلینگ و گریس‌کاری طبق دستورالعمل تأییدشده کارخانه.',
                  'Days', 30, EXTRACT(DAY FROM CURRENT_DATE)::integer,
                  CURRENT_DATE = (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month - 1 day')::date,
-                 CURRENT_DATE, 30, TRUE, TRUE, NULL, NOW(),
+                 CURRENT_DATE, 30, FALSE, TRUE, NULL, NOW(),
                  '99999999-9999-4999-8999-999999999999', NOW(),
                  '99999999-9999-4999-8999-999999999999', 1)
             ON CONFLICT ("Id") DO NOTHING;
