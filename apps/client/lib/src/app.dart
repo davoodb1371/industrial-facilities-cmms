@@ -544,7 +544,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 490),
                       child: Text(
-                        'تصویر یکپارچه از دارایی‌ها، قابلیت اطمینان تجهیزات و عملیات تعمیراتی کارخانه',
+                        'تصویر یکپارچه دارایی‌ها، برنامه‌های نگهداری و عملیات تعمیراتی کارخانه',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: .79),
                           fontSize: 12,
