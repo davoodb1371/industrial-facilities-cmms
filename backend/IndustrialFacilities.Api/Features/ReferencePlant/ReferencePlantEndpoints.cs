@@ -95,7 +95,7 @@ public static class ReferencePlantEndpoints
                             code = field.Code,
                             label = field.Label,
                             dataType = field.DataType,
-                            required = false,
+                            required = field.Required,
                             options = field.Options
                         }),
                         hasStandardMaintenance = cadences.Length > 0 && forms.Length > 0,
@@ -682,7 +682,7 @@ public static class ReferencePlantEndpoints
             var item = new Dictionary<string, object?>
             {
                 ["code"] = field.Code, ["label"] = field.Label,
-                ["dataType"] = field.DataType, ["required"] = false
+                ["dataType"] = field.DataType, ["required"] = field.Required
             };
             if (field.Options.Length > 0) item["options"] = field.Options;
             return item;
@@ -784,7 +784,7 @@ public static class ReferencePlantEndpoints
         new("ROT", "GEARBOX", "گیربکس صنعتی", "گیربکس و کاهنده دور", [F("ratedPowerKw", "توان (kW)", "decimal"), F("ratio", "نسبت تبدیل", "decimal"), F("inputSpeedRpm", "سرعت ورودی (rpm)", "integer"), F("oilGrade", "گرید روغن", "text")]),
         new("ROT", "INDUSTRIAL-FAN", "فن صنعتی", "فن محوری یا سانتریفیوژ", [F("airFlowM3H", "دبی هوا (m³/h)", "decimal"), F("staticPressurePa", "فشار استاتیک (Pa)", "decimal"), F("motorPowerKw", "توان موتور (kW)", "decimal")]),
         new("ROT", "BLOWER", "بلوئر", "بلوئر هوادهی یا خدماتی", [F("airFlowM3H", "دبی (m³/h)", "decimal"), F("dischargePressureBar", "فشار خروجی (bar)", "decimal"), F("motorPowerKw", "توان (kW)", "decimal")]),
-        new("AIR", "SCREW-COMPRESSOR", "کمپرسور اسکرو", "کمپرسور هوای فشرده", [F("capacityM3Min", "ظرفیت (m³/min)", "decimal"), F("workingPressureBar", "فشار کاری (bar)", "decimal"), F("motorPowerKw", "توان موتور (kW)", "decimal"), F("oilType", "نوع روغن", "text")]),
+        new("AIR", "SCREW-COMPRESSOR", "کمپرسور اسکرو", "کمپرسور هوای فشرده", [FR("capacityM3Min", "ظرفیت نامی (m³/min)", "decimal"), FR("workingPressureBar", "فشار کاری (bar)", "decimal"), FR("motorPowerKw", "توان موتور (kW)", "decimal"), F("oilType", "نوع روغن/سیال روانکار", "text")]),
         new("AIR", "AIR-DRYER", "درایر هوای فشرده", "درایر جذبی یا تبریدی", [F("dryerTechnology", "فناوری", "text"), F("ratedFlowM3Min", "دبی نامی (m³/min)", "decimal"), F("pressureDewPointC", "نقطه شبنم فشاری (°C)", "decimal")]),
         new("AIR", "AIR-RECEIVER", "مخزن هوای فشرده", "رسیور هوای فشرده", [F("volumeM3", "حجم (m³)", "decimal"), F("designPressureBar", "فشار طراحی (bar)", "decimal"), F("designTemperatureC", "دمای طراحی (°C)", "decimal")]),
         new("AIR", "LINE-FILTER", "فیلتر خط هوای فشرده", "فیلتر ذرات/روغن/رطوبت", [F("filterGrade", "کلاس فیلتراسیون", "text"), F("ratedFlowM3Min", "دبی نامی (m³/min)", "decimal"), F("maxDifferentialPressureBar", "حد اختلاف فشار (bar)", "decimal")]),
@@ -1151,7 +1151,10 @@ public static class ReferencePlantEndpoints
         };
 
     private static FieldDefinition F(string code, string label, string dataType, params string[] options) =>
-        new(code, label, dataType, options);
+        new(code, label, dataType, false, options);
+
+    private static FieldDefinition FR(string code, string label, string dataType, params string[] options) =>
+        new(code, label, dataType, true, options);
 
     private static FormFieldDefinition FF(
         string code, string label, string dataType, bool required, params string[] options) =>
@@ -1167,7 +1170,7 @@ public static class ReferencePlantEndpoints
 
     private sealed record FamilyDefinition(string Code, string Name, string Description);
     private sealed record LocationDefinition(string Code, string Name);
-    private sealed record FieldDefinition(string Code, string Label, string DataType, string[] Options);
+    private sealed record FieldDefinition(string Code, string Label, string DataType, bool Required, string[] Options);
     private sealed record TypeDefinition(string FamilyCode, string Code, string Name, string Description, FieldDefinition[] Fields);
     private sealed record AssetDefinition(
         string FamilyCode, string TypeCode, string Code, string Name, string Description,
