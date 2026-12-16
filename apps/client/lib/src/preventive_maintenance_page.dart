@@ -23,6 +23,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   List<Map<String, dynamic>> _duePlans = [];
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _templates = [];
+  String? _assetFilterId;
   bool _loading = false;
 
   @override
@@ -174,6 +175,70 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     }
   }
 
+  Future<void> _issuePlan(Map<String, dynamic> plan) async {
+    final client = _api;
+    if (client == null || DemoApiSession.offlineReadOnlyMode) return;
+    final dueOn = plan['nextDueOn'].toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('صدور دستورکار از برنامه'),
+        content: Text(
+          'برنامه «${plan['title']}» برای تجهیز ${_assetLabel(plan['assetId'].toString())} انتخاب شده است.\n\n'
+          'سررسید: $dueOn\n'
+          'فرم اجرایی: ${_formTemplateLabel(plan['formTemplateId']?.toString())}\n\n'
+          'فقط برای همین برنامه یک دستورکار ایجاد می‌شود؛ برنامه‌های دیگر دست‌نخورده می‌مانند. ادامه می‌دهید؟',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بازگشت')),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.assignment_turned_in_outlined),
+            label: const Text('صدور همین دستورکار'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      final result = await client.issuePreventivePlanWorkOrder(
+        plan['id'].toString(),
+        expectedVersion: (plan['version'] as num).toInt(),
+      );
+      await _loadData(client);
+      final order = result['workOrder'] as Map? ?? const {};
+      _showMessage('دستورکار ${order['workOrderNumber'] ?? ''} صادر شد. اکنون از بخش «دستورکارها» آن را چاپ یا به تکنسین ارجاع کنید.');
+    } catch (error) {
+      _showMessage(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _dueStatus(Map<String, dynamic> plan) {
+    final value = DateTime.tryParse(plan['nextDueOn'].toString());
+    if (value == null) return 'تاریخ نامشخص';
+    final due = DateTime(value.year, value.month, value.day);
+    final todayValue = DateTime.now();
+    final today = DateTime(todayValue.year, todayValue.month, todayValue.day);
+    if (due.isBefore(today)) return 'عقب‌افتاده';
+    if (due == today) return 'موعد امروز';
+    final difference = due.difference(today).inDays;
+    return 'در ' + difference.toString() + ' روز آینده';
+  }
+
+  int _checklistCount(Map<String, dynamic> plan) {
+    final id = plan['formTemplateId']?.toString();
+    if (id == null) return 0;
+    for (final template in _templates) {
+      if (template['id'].toString() != id) continue;
+      final schema = template['schema'] as Map? ?? const {};
+      return (schema['fields'] as List? ?? const []).length;
+    }
+    return 0;
+  }
+
   Future<void> _generateDue() async {
     final client = _api;
     if (client == null) return;
@@ -295,18 +360,12 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
       appBar: AppBar(
         title: const Text('نگهداری پیشگیرانه'),
         actions: [
-          if (_api != null) ...[
+          if (_api != null)
             IconButton(
-              tooltip: 'بازخوانی',
+              tooltip: 'بازخوانی برنامه‌ها و سررسیدها',
               onPressed: _loading ? null : _reload,
               icon: const Icon(Icons.refresh),
             ),
-            IconButton(
-              tooltip: 'تولید دستورکارهای سررسیدشده',
-              onPressed: _loading ? null : _generateDue,
-              icon: const Icon(Icons.playlist_add_check),
-            ),
-          ],
         ],
       ),
       body: SafeArea(
@@ -454,19 +513,37 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
             ),
           ),
           const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: DropdownButtonFormField<String?>(
+                value: _assetFilterId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'انتخاب تجهیز برای مشاهده برنامه‌ها و بازرسی‌ها',
+                  border: InputBorder.none,
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('همه تجهیزات')),
+                  ..._assets.map((asset) => DropdownMenuItem<String?>(
+                    value: asset['id'].toString(),
+                    child: Text(asset['code'].toString() + ' — ' + asset['name'].toString(), overflow: TextOverflow.ellipsis),
+                  )),
+                ],
+                onChanged: (value) => setState(() => _assetFilterId = value),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'برنامه‌های نگهداری',
+                  'برنامه‌ها و بازرسی‌های تعریف‌شده',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              TextButton.icon(
-                onPressed: _loading ? null : _generateDue,
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('تولید دستورکار'),
-              ),
+              const Text('صدور فقط برای برنامه انتخاب‌شده', style: TextStyle(fontSize: 10, color: Color(0xFF738A94))),
             ],
           ),
           if (_plans.isEmpty)
@@ -479,7 +556,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 ),
               ),
             ),
-          ..._plans.map((plan) {
+          ..._plans.where((plan) => _assetFilterId == null || plan['assetId'].toString() == _assetFilterId).map((plan) {
             final assetId = plan['assetId'].toString();
             final frequency = plan['frequency'].toString();
             final isDue = dueIds.contains(plan['id'].toString());
@@ -493,12 +570,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 plan['intervalValue'].toString() +
                 ' ' +
                 _frequencyLabel(frequency) +
+                '\nموعد: ' + _dueStatus(plan) +
+                ' | چک‌لیست: ' + _checklistCount(plan).toString() + ' فعالیت' +
                 '\nفرم اجرایی: ' +
                 _formTemplateLabel(plan['formTemplateId']?.toString()) +
-                '\n' +
-                (plan['autoGenerateWorkOrder'] == true
-                    ? 'تولید خودکار دستورکار فعال'
-                    : 'تولید خودکار غیرفعال') +
                 (plan['isActive'] == true ? '' : ' | غیرفعال');
             final accent = isDue
                 ? const Color(0xFFD18B32)
@@ -545,20 +620,34 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                     ),
                   ),
                 ),
-                trailing: Wrap(
-                  spacing: 0,
-                  children: [
-                    IconButton(
-                      tooltip: 'سوابق',
-                      onPressed: () => _showHistory(plan),
-                      icon: const Icon(Icons.history_rounded),
-                    ),
-                    IconButton(
-                      tooltip: 'ویرایش',
-                      onPressed: _loading ? null : () => _openEditor(plan: plan),
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                  ],
+                trailing: SizedBox(
+                  width: 136,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (plan['isActive'] == true)
+                        FilledButton.tonalIcon(
+                          onPressed: _loading ? null : () => _issuePlan(plan),
+                          icon: const Icon(Icons.assignment_turned_in_outlined, size: 15),
+                          label: const Text('صدور دستورکار', style: TextStyle(fontSize: 10)),
+                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: 'سوابق اجرای این برنامه',
+                            onPressed: () => _showHistory(plan),
+                            icon: const Icon(Icons.history_rounded),
+                          ),
+                          IconButton(
+                            tooltip: 'ویرایش تاریخ، تناوب یا فرم',
+                            onPressed: _loading ? null : () => _openEditor(plan: plan),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 onTap: () => _showHistory(plan),
               ),
@@ -617,7 +706,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   String _frequency = 'months';
   String? _assetId;
   String? _formTemplateId;
-  bool _autoGenerate = true;
+  bool _autoGenerate = false;
   bool _isActive = true;
 
   bool get _isEditing => widget.plan != null;
@@ -652,7 +741,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     if (_assetId == null && widget.assets.isNotEmpty) {
       _assetId = widget.assets.first['id'].toString();
     }
-    _autoGenerate = plan?['autoGenerateWorkOrder'] as bool? ?? true;
+    _autoGenerate = false;
     _isActive = plan?['isActive'] as bool? ?? true;
   }
 
@@ -681,7 +770,7 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
       'frequency': _frequency,
       'intervalValue': int.parse(_intervalController.text),
       'leadTimeDays': int.parse(_leadTimeController.text),
-      'autoGenerateWorkOrder': _autoGenerate,
+      'autoGenerateWorkOrder': false,
       'formTemplateId': _formTemplateId,
       if (_isEditing) 'isActive': _isActive,
       if (_isEditing) 'expectedVersion': widget.plan!['version'],
@@ -833,12 +922,11 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                         : null;
                   },
                 ),
-                CheckboxListTile(
+                const ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('تولید خودکار دستورکار'),
-                  value: _autoGenerate,
-                  onChanged: (value) =>
-                      setState(() => _autoGenerate = value ?? false),
+                  leading: Icon(Icons.fact_check_outlined),
+                  title: Text('صدور دستورکار پس از بازبینی مسئول برنامه‌ریزی'),
+                  subtitle: Text('هیچ دستورکاری صرفاً با نزدیک‌شدن تاریخ به‌صورت دسته‌جمعی صادر نمی‌شود.'),
                 ),
                 if (_isEditing)
                   CheckboxListTile(
