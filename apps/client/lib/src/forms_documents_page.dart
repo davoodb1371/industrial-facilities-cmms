@@ -782,9 +782,20 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               template['code'].toString() + '  •  ' + _formCategoryLabel(template['category']),
               style: const TextStyle(color: Color(0xFF82949D), fontSize: 10),
             ),
+            if ((template['description'] ?? '').toString().trim().isNotEmpty) ...[
+              const SizedBox(height: 7),
+              Text(
+                template['description'].toString(),
+                style: const TextStyle(
+                  color: Color(0xFF526D78),
+                  fontSize: 11,
+                  height: 1.65,
+                ),
+              ),
+            ],
             const SizedBox(height: 5),
             Text(
-              'تعداد فیلدها: ' + fields.length.toString(),
+              'فیلدهای قابل ثبت: ' + fields.length.toString(),
               style: const TextStyle(
                 color: Color(0xFF536F7B),
                 fontSize: 11,
@@ -806,23 +817,40 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     );
   }
 
-  Widget _submissionCard(Map<String, dynamic> item) => Card(
-        child: ListTile(
-          leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
-          title: Text((item['templateTitle'] ?? '').toString()),
-          subtitle: Text(
-            item['templateCode'].toString() +
-                ' v' +
-                item['templateVersion'].toString() +
-                '  |  ' +
-                item['submittedAtUtc'].toString(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => _showSubmission(item),
+  String _formatSubmissionDate(Object? value) {
+    final date = DateTime.tryParse((value ?? '').toString())?.toLocal();
+    if (date == null) return (value ?? '—').toString();
+    String two(int part) => part.toString().padLeft(2, '0');
+    return date.year.toString() + '/' + two(date.month) + '/' +
+        two(date.day) + '  ' + two(date.hour) + ':' + two(date.minute);
+  }
+
+  Widget _submissionCard(Map<String, dynamic> item) {
+    final assetName = _relatedName(_assets, item['assetId']);
+    final orderNumber = _relatedName(_orders, item['workOrderId']);
+    final contextLabel = [
+      if (item['assetId'] != null) 'تجهیز: ' + assetName,
+      if (item['workOrderId'] != null) 'دستورکار: ' + orderNumber,
+    ].join(' • ');
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
+        title: Text((item['templateTitle'] ?? '').toString()),
+        subtitle: Text(
+          item['templateCode'].toString() +
+              '  •  نسخه ' +
+              item['templateVersion'].toString() +
+              '  •  ' +
+              _formatSubmissionDate(item['submittedAtUtc']) +
+              (contextLabel.isEmpty ? '' : '\\n' + contextLabel),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
         ),
-      );
+        trailing: const Icon(Icons.chevron_left),
+        onTap: () => _showSubmission(item),
+      ),
+    );
+  }
 
   Widget _offlineCacheBanner() => const Card(
         color: Color(0xFFFFF3CD),
@@ -1611,7 +1639,10 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                       child: Text('بدون اتصال به دستورکار'),
                     ),
                     ...widget.workOrders
-                        .where((item) => item['siteId'].toString() == _siteId)
+                        .where((item) =>
+                            item['siteId'].toString() == _siteId &&
+                            (_assetId == null ||
+                                item['assetId']?.toString() == _assetId))
                         .map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(
