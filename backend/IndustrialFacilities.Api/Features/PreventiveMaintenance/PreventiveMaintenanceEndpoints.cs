@@ -56,13 +56,17 @@ public static class PreventiveMaintenanceEndpoints
 
     private static async Task<IResult> ListDuePlans(FacilitiesDbContext db, RequestActor actor, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var candidates = await db.PreventiveMaintenancePlans.AsNoTracking()
             .Where(x => x.TenantId == actor.TenantId && x.IsActive)
             .OrderBy(x => x.NextDueOn)
             .ToListAsync(cancellationToken);
+        var siteIds = candidates.Select(x => x.SiteId).Distinct().ToArray();
+        var siteTimeZones = await db.Sites.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId && siteIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.TimeZoneId })
+            .ToDictionaryAsync(x => x.Id, x => x.TimeZoneId, cancellationToken);
         var plans = candidates
-            .Where(x => x.NextDueOn <= today.AddDays(x.LeadTimeDays))
+            .Where(x => x.NextDueOn <= PlantToday(siteTimeZones.GetValueOrDefault(x.SiteId)).AddDays(x.LeadTimeDays))
             .Select(ToResponse)
             .ToList();
         return Results.Ok(plans);
@@ -363,11 +367,17 @@ public static class PreventiveMaintenanceEndpoints
         RequestActor actor,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var candidates = await db.PreventiveMaintenancePlans
             .Where(x => x.TenantId == actor.TenantId && x.IsActive && x.AutoGenerateWorkOrder)
             .OrderBy(x => x.NextDueOn).ToListAsync(cancellationToken);
-        var plans = candidates.Where(x => x.NextDueOn <= today).ToList();
+        var siteIds = candidates.Select(x => x.SiteId).Distinct().ToArray();
+        var siteTimeZones = await db.Sites.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId && siteIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.TimeZoneId })
+            .ToDictionaryAsync(x => x.Id, x => x.TimeZoneId, cancellationToken);
+        var plans = candidates
+            .Where(x => x.NextDueOn <= PlantToday(siteTimeZones.GetValueOrDefault(x.SiteId)))
+            .ToList();
         var generated = new List<GeneratedWorkOrderResponse>();
         var now = DateTimeOffset.UtcNow;
 
@@ -401,6 +411,22 @@ public static class PreventiveMaintenanceEndpoints
         catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "One or more plans were concurrently generated or edited. Refresh and retry." }); }
         catch (DbUpdateException) { return Results.Conflict(new { error = "A duplicate or conflicting preventive-maintenance occurrence was detected. No partial batch was committed." }); }
         return Results.Ok(new GenerateDueResponse(generated.Count, generated));
+    }
+
+    private static DateOnly PlantToday(string? timeZoneId)
+    {
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
+            }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
+        }
+
+        return DateOnly.FromDateTime(DateTime.UtcNow);
     }
 
     private static Dictionary<string, string[]>? Validate(
