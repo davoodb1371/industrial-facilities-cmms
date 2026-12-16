@@ -113,7 +113,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final api = _api;
     if (api == null) return;
     final code = TextEditingController();
-    final name = TextEditingController(text: suggestedName ?? '');
+    final name = TextEditingController();
     final description = TextEditingController();
 
     final body = await showDialog<Map<String, dynamic>>(
@@ -865,7 +865,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         if (mounted) setState(() => _loading = false);
       }
     }
-    if (!mounted || candidates == null || candidates.isEmpty) {
+    if (!mounted || candidates.isEmpty) {
       _message('کتابخانه مرجع نوع تجهیز خالی است؛ می‌توانید تجهیز را دستی ثبت کنید.');
       return;
     }
@@ -1183,7 +1183,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
 
     final code = TextEditingController();
     final tag = TextEditingController();
-    final name = TextEditingController();
+    final name = TextEditingController(text: suggestedName ?? '');
     final manufacturer = TextEditingController();
     final model = TextEditingController();
     final serial = TextEditingController();
