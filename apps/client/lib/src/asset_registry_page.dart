@@ -20,6 +20,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _families = [];
   List<Map<String, dynamic>> _locations = [];
+  List<Map<String, dynamic>>? _referenceEquipmentCandidates;
   bool _loading = false;
   String _search = '';
 
@@ -731,6 +732,99 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     };
   }
 
+  String _referenceEquipmentIdentity(Map<String, dynamic> item) =>
+      item['familyCode'].toString().toUpperCase() +
+      '|' +
+      item['code'].toString().toUpperCase();
+
+  String _referenceFrequencyLabel(Object? value) {
+    switch (value?.toString().toLowerCase()) {
+      case 'days':
+        return 'روز';
+      case 'weeks':
+        return 'هفته';
+      case 'months':
+        return 'ماه';
+      case 'years':
+        return 'سال';
+      default:
+        return value?.toString() ?? '';
+    }
+  }
+
+  List<String> _referenceEquipmentKeywords(Map<String, dynamic> item) {
+    final key = _referenceEquipmentIdentity(item);
+    const aliases = <String, List<String>>{
+      'AIR|SCREW-COMPRESSOR': [
+        'کمپرسور باد',
+        'کمپرسور هوا',
+        'کمپرسور اسکرو',
+        'کمپرسور هوای فشرده',
+        'ایستگاه کمپرسور',
+        'air compressor',
+        'rotary screw compressor',
+      ],
+      'AIR|AIR-DRYER': [
+        'درایر هوا',
+        'خشک کن هوا',
+        'خشک کن هوای فشرده',
+        'air dryer',
+      ],
+      'AIR|AIR-RECEIVER': [
+        'مخزن باد',
+        'مخزن هوای فشرده',
+        'رسیور هوا',
+        'air receiver',
+      ],
+      'AIR|LINE-FILTER': [
+        'فیلتر کمپرسور',
+        'فیلتر هوای فشرده',
+        'فیلتر خط هوا',
+        'air line filter',
+      ],
+      'ROT|CENTRIFUGAL-PUMP': [
+        'پمپ آب',
+        'پمپ سانتریفیوژ',
+        'پمپ گریز از مرکز',
+        'centrifugal pump',
+      ],
+      'ROT|ELECTRIC-MOTOR': [
+        'الکتروموتور',
+        'موتور الکتریکی',
+        'electric motor',
+      ],
+      'GEN|DIESEL-GENERATOR': [
+        'دیزل ژنراتور',
+        'ژنراتور',
+        'مولد برق',
+        'diesel generator',
+      ],
+      'BOI|STEAM-BOILER': [
+        'دیگ بخار',
+        'بویلر',
+        'steam boiler',
+      ],
+      'HVAC|CHILLER': [
+        'چیلر',
+        'chiller',
+      ],
+      'FLU|PRESSURE-VESSEL': [
+        'مخزن تحت فشار',
+        'pressure vessel',
+      ],
+      'FIR|FIRE-PUMP': [
+        'پمپ آتش نشانی',
+        'پمپ آتش‌نشانی',
+        'fire pump',
+      ],
+      'LFT|OVERHEAD-CRANE': [
+        'جرثقیل سقفی',
+        'overhead crane',
+      ],
+    };
+    return aliases[key] ?? const [];
+  }
+
   Future<void> _createAssetWithAssistant() async {
     final api = _api;
     if (api == null) {
@@ -742,61 +836,106 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       return;
     }
 
-    Map<String, dynamic>? airFamily;
-    for (final group in industrialEquipmentStarterCatalog) {
-      if (group['code'].toString().toUpperCase() == 'AIR') {
-        airFamily = group;
-        break;
+    var candidates = _referenceEquipmentCandidates;
+    if (candidates == null) {
+      setState(() => _loading = true);
+      try {
+        final response = await api.getReferenceEquipmentCatalog();
+        final families = (response['families'] as List? ?? const [])
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        candidates = <Map<String, dynamic>>[];
+        for (final family in families) {
+          final types = (family['types'] as List? ?? const [])
+              .map((item) => Map<String, dynamic>.from(item as Map));
+          for (final type in types) {
+            candidates.add({
+              ...type,
+              'familyCode': family['code'].toString(),
+              'familyName': family['name'].toString(),
+              'familyDescription': family['description'].toString(),
+            });
+          }
+        }
+        _referenceEquipmentCandidates = candidates;
+      } catch (error) {
+        _message('دریافت کتابخانه مرجع تجهیزات انجام نشد: ' + _errorText(error));
+        return;
+      } finally {
+        if (mounted) setState(() => _loading = false);
       }
     }
-    final referenceTypes = (airFamily?['types'] as List? ?? const [])
-        .map((item) => Map<String, dynamic>.from(item as Map))
-        .where((item) => item['referenceMaintenancePackage'] == true)
-        .toList();
-    if (airFamily == null || referenceTypes.isEmpty) {
-      _message('کتابخانه مرجع هوای فشرده در این نسخه در دسترس نیست.');
+    if (!mounted || candidates == null || candidates.isEmpty) {
+      _message('کتابخانه مرجع نوع تجهیز خالی است؛ می‌توانید تجهیز را دستی ثبت کنید.');
       return;
     }
 
-    final query = TextEditingController(text: 'کمپرسور باد');
-    String? selectedTypeCode = 'SCREW-COMPRESSOR';
+    final query = TextEditingController();
+    String? selectedIdentity;
     final selected = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
           final normalizedQuery = _normalizeEquipmentSearch(query.text);
-          final matches = referenceTypes.where((type) {
+          final filtered = candidates!.where((type) {
             if (normalizedQuery.isEmpty) return true;
             final terms = <String>[
               type['name'].toString(),
               type['description'].toString(),
               type['code'].toString(),
-              ...((type['keywords'] as List? ?? const [])
-                  .map((value) => value.toString())),
+              type['familyName'].toString(),
+              ..._referenceEquipmentKeywords(type),
             ];
+            final queryTokens = normalizedQuery
+                .split(' ')
+                .where((token) => token.length > 1)
+                .toList();
             return terms.any((term) {
               final normalizedTerm = _normalizeEquipmentSearch(term);
-              return normalizedTerm.contains(normalizedQuery) ||
-                  normalizedQuery.contains(normalizedTerm);
+              if (normalizedTerm.contains(normalizedQuery) ||
+                  normalizedQuery.contains(normalizedTerm)) {
+                return true;
+              }
+              return queryTokens.isNotEmpty &&
+                  queryTokens.every(normalizedTerm.contains);
             });
           }).toList();
 
-          if (matches.isNotEmpty &&
-              !matches.any((item) => item['code'] == selectedTypeCode)) {
-            selectedTypeCode = matches.first['code'].toString();
+          final matches = normalizedQuery.isEmpty
+              ? filtered.take(10).toList()
+              : filtered.take(24).toList();
+          final identities = matches.map(_referenceEquipmentIdentity).toSet();
+          if (selectedIdentity != null &&
+              !identities.contains(selectedIdentity)) {
+            selectedIdentity = null;
+          }
+
+          String cadenceSummary(Map<String, dynamic> type) {
+            final cadences =
+                (type['suggestedMaintenance'] as List? ?? const [])
+                    .map((item) => Map<String, dynamic>.from(item as Map))
+                    .toList();
+            if (cadences.isEmpty) return 'بسته PM مرجع برای این نوع در کتابخانه تعریف نشده است.';
+            return cadences.take(5).map((cadence) {
+              final interval = (cadence['intervalValue'] as num?)?.toInt() ?? 1;
+              final frequency = _referenceFrequencyLabel(cadence['frequency']);
+              final intervalText = interval == 1 ? frequency : frequency + '، هر ' + interval.toString();
+              final title = cadence['title'].toString();
+              return title + ' (' + intervalText + ')';
+            }).join(' • ');
           }
 
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              title: const Text('راهنمای هوشمند افزودن تجهیز'),
+              title: const Text('راهنمای هوشمند ایجاد تجهیز'),
               content: SizedBox(
-                width: 580,
-                height: 560,
+                width: 620,
+                height: 610,
                 child: ListView(
                   children: [
                     const Text(
-                      'نام تجهیز یا چیزی که روی پلاک آن نوشته شده را وارد کنید. سامانه نوع‌های نزدیک را از کتابخانه مرجع پیدا می‌کند و مشخصات فنی و بسته نگهداری مرتبط را پیشنهاد می‌دهد.',
+                      'نام تجهیز، نوع آن یا عبارتی از پلاک را جست‌وجو کن. پیشنهادها از کتابخانه مرجع خود DABERIA می‌آیند؛ خانواده، مشخصات فنی و وجود برنامه نگهداری مرتبط نیز نمایش داده می‌شود.',
                       style: TextStyle(height: 1.7),
                     ),
                     const SizedBox(height: 12),
@@ -805,19 +944,24 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                       autofocus: true,
                       onChanged: (_) => setDialogState(() {}),
                       decoration: const InputDecoration(
-                        labelText: 'چه تجهیزی می‌خواهید اضافه کنید؟',
-                        hintText: 'مثلاً کمپرسور باد، درایر، مخزن هوا',
+                        labelText: 'چه تجهیزی می‌خواهی ایجاد کنی؟',
+                        hintText: 'مثلاً کمپرسور باد، پمپ آب، دیگ بخار، چیلر',
                         prefixIcon: Icon(Icons.search_rounded),
                         border: OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
+                    if (normalizedQuery.isEmpty)
+                      const Text(
+                        'چند پیشنهاد مرجع؛ برای جست‌وجوی نوع‌های دیگر نام تجهیز را وارد کن.',
+                        style: TextStyle(fontSize: 11, color: Color(0xFF667C85)),
+                      ),
                     if (matches.isEmpty)
                       const Card(
                         child: Padding(
                           padding: EdgeInsets.all(14),
                           child: Text(
-                            'برای این عبارت، نوع مرجع آماده پیدا نشد. می‌توانید از مسیر ثبت دستی، نوع سفارشی تعریف کنید؛ در آن حالت برنامه PM و فرم مرجع به‌صورت خودکار نصب نمی‌شود.',
+                            'نوعی با این عبارت پیدا نشد. می‌توانی از «ثبت دستی / نوع سفارشی» استفاده کنی؛ در این حالت بسته PM مرجع فقط در صورت وجود نوع منطبق نصب خواهد شد.',
                             style: TextStyle(height: 1.7),
                           ),
                         ),
@@ -826,10 +970,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                       Card(
                         clipBehavior: Clip.antiAlias,
                         child: RadioListTile<String>(
-                          value: type['code'].toString(),
-                          groupValue: selectedTypeCode,
+                          value: _referenceEquipmentIdentity(type),
+                          groupValue: selectedIdentity,
                           onChanged: (value) => setDialogState(
-                            () => selectedTypeCode = value,
+                            () => selectedIdentity = value,
                           ),
                           title: Text(
                             type['name'].toString(),
@@ -840,37 +984,52 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(type['description'].toString()),
+                                Text(type['familyName'].toString() + ' • ' + type['description'].toString()),
                                 const SizedBox(height: 6),
-                                const Text(
-                                  'کتابخانه مرجع: مشخصات فنی + برنامه‌های PM پیشنهادی + فرم‌های اجرایی مرتبط',
+                                Text(
+                                  'فیلدهای شناسنامه: ' +
+                                      ((type['fields'] as List?)?.length ?? 0).toString(),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  type['hasStandardMaintenance'] == true
+                                      ? 'بسته مرجع: ' +
+                                          ((type['suggestedForms'] as List?)?.length ?? 0).toString() +
+                                          ' قالب اجرایی • ' +
+                                          ((type['suggestedMaintenance'] as List?)?.length ?? 0).toString() +
+                                          ' برنامه پیشنهادی'
+                                      : 'بسته PM مرجع: هنوز تعریف نشده',
                                   style: TextStyle(
-                                    color: Color(0xFF287B69),
+                                    color: type['hasStandardMaintenance'] == true
+                                        ? const Color(0xFF287B69)
+                                        : const Color(0xFF8A6B36),
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
+                                if (type['hasStandardMaintenance'] == true) ...[
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    cadenceSummary(type),
+                                    style: const TextStyle(fontSize: 10, height: 1.5),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
                         ),
                       ),
-                    if (selectedTypeCode == 'SCREW-COMPRESSOR')
+                    if (selectedIdentity != null)
                       const Card(
                         color: Color(0xFFFFF7E8),
                         child: Padding(
                           padding: EdgeInsets.all(12),
                           child: Text(
-                            'نکته فنی: بسته مرجع موجود برای کمپرسور اسکرو است. اگر کمپرسور شما پیستونی یا سانتریفیوژ است، این نوع را انتخاب نکنید؛ ابتدا نوع اختصاصی و دستورالعمل سازنده همان مدل باید تعریف شود.',
-                            style: TextStyle(height: 1.7, fontSize: 12),
+                            'توجه: تناوب‌ها و فرم‌های مرجع فقط نقطه شروع هستند. پیش از اجرا باید با سازنده، مدل/سریال، شرایط کاری، ساعات کارکرد، الزامات سایت و مقررات محل تطبیق داده شوند. نصب بسته مرجع هیچ دستورکاری صادر نمی‌کند.',
+                            style: TextStyle(height: 1.7, fontSize: 11),
                           ),
                         ),
                       ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'بعد از انتخاب، فیلدهای شناسنامه متناسب با نوع تجهیز باز می‌شوند. پس از ثبت شناسنامه نیز می‌توانید نصب بسته مرجع PM و فرم‌ها را تأیید کنید.',
-                      style: TextStyle(height: 1.7, color: Color(0xFF607780)),
-                    ),
                   ],
                 ),
               ),
@@ -884,17 +1043,17 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   child: const Text('ثبت دستی / نوع سفارشی'),
                 ),
                 FilledButton(
-                  onPressed: selectedTypeCode == null || matches.isEmpty
+                  onPressed: selectedIdentity == null
                       ? null
                       : () {
                           for (final type in matches) {
-                            if (type['code'].toString() == selectedTypeCode) {
+                            if (_referenceEquipmentIdentity(type) == selectedIdentity) {
                               Navigator.pop(dialogContext, type);
                               break;
                             }
                           }
                         },
-                  child: const Text('ادامه با این پیشنهاد'),
+                  child: const Text('ادامه با پیشنهاد انتخاب‌شده'),
                 ),
               ],
             ),
@@ -909,10 +1068,15 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       return;
     }
 
+    final familyDefinition = {
+      'code': selected['familyCode'],
+      'name': selected['familyName'],
+      'description': selected['familyDescription'],
+    };
     setState(() => _loading = true);
     Map<String, String>? selection;
     try {
-      selection = await _ensureReferenceEquipmentType(api, airFamily, selected);
+      selection = await _ensureReferenceEquipmentType(api, familyDefinition, selected);
       await _load();
     } catch (error) {
       _message('آماده‌سازی نوع تجهیز کامل نشد: ' + _errorText(error));
@@ -925,8 +1089,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       initialFamilyId: selection['familyId'],
       initialTypeId: selection['typeId'],
       suggestedName: selected['name'].toString(),
-      installStandardMaintenanceAfterCreate: true,
+      installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
     );
+    if (mounted && selected['hasStandardMaintenance'] != true) {
+      _message('شناسنامه ساخته شد؛ برای این نوع بسته PM مرجع آماده وجود ندارد. برنامه اختصاصی را با روش OEM تعریف کنید.');
+    }
   }
 
   Future<void> _createAsset({
