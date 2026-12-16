@@ -1,6 +1,8 @@
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Features.Assets;
+using System.Text.Json;
 using IndustrialFacilities.Api.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +20,9 @@ public static class PreventiveMaintenanceEndpoints
         group.MapGet("/plans/{planId:guid}/history", GetPlanHistory).RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
         group.MapPost("/plans", CreatePlan).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
         group.MapPut("/plans/{planId:guid}", UpdatePlan).RequireAuthorization(AuthenticationPolicies.WorkOrderWrite);
+        group.MapPut("/plans/{planId:guid}/checklist", RevisePlanChecklist)
+            .RequireAuthorization(AuthenticationPolicies.FormManage)
+            .WithName("RevisePreventivePlanChecklist");
         group.MapPost("/plans/{planId:guid}/issue", IssuePlanWorkOrder)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .WithName("IssuePreventivePlanWorkOrder");
@@ -236,6 +241,122 @@ public static class PreventiveMaintenanceEndpoints
             });
     }
 
+    private static async Task<IResult> RevisePlanChecklist(
+        Guid planId,
+        RevisePlanChecklistRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (request.Schema.ValueKind != JsonValueKind.Object ||
+            !SpecificationSchemaValidator.TryValidateSchema(request.Schema, out var schemaError))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["schema"] = [schemaError ?? "ساختار چک‌لیست معتبر نیست."]
+            });
+        }
+
+        var fields = request.Schema.GetProperty("fields");
+        if (fields.GetArrayLength() == 0)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["schema"] = ["چک‌لیست نمی‌تواند بدون هیچ فعالیتی منتشر شود."]
+            });
+
+        var plan = await db.PreventiveMaintenancePlans.SingleOrDefaultAsync(
+            x => x.Id == planId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (plan is null) return Results.NotFound();
+        if (plan.Version != request.ExpectedVersion)
+            return Results.Conflict(new { error = "برنامه توسط کاربر دیگری تغییر کرده است؛ فهرست را تازه‌سازی کنید." });
+        if (!plan.FormTemplateId.HasValue)
+            return Results.Conflict(new { error = "برای این برنامه هنوز فرم اجرایی متصل نشده است." });
+
+        var current = await db.ControlledFormTemplates.SingleOrDefaultAsync(
+            x => x.Id == plan.FormTemplateId.Value && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (current is null)
+            return Results.Conflict(new { error = "قالب فرم متصل به برنامه پیدا نشد." });
+
+        var versions = await db.ControlledFormTemplates
+            .Where(x => x.TenantId == actor.TenantId && x.Code == current.Code)
+            .ToListAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        foreach (var version in versions.Where(x => x.IsActive))
+            version.IsActive = false;
+
+        var revised = new ControlledFormTemplate
+        {
+            Id = Guid.NewGuid(),
+            TenantId = actor.TenantId,
+            Code = current.Code,
+            Title = current.Title,
+            Category = current.Category,
+            Description = current.Description,
+            Version = versions.Count == 0 ? 1 : versions.Max(x => x.Version) + 1,
+            SchemaJson = request.Schema.GetRawText(),
+            IsActive = true,
+            CreatedAtUtc = now,
+            CreatedByUserId = actor.UserId
+        };
+        db.ControlledFormTemplates.Add(revised);
+        plan.FormTemplateId = revised.Id;
+        plan.Version++;
+        plan.UpdatedAtUtc = now;
+        plan.UpdatedByUserId = actor.UserId;
+        db.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = actor.TenantId,
+            ActorUserId = actor.UserId,
+            EntityType = "PreventiveMaintenancePlan",
+            EntityId = plan.Id,
+            Action = "ChecklistRevised",
+            OccurredAtUtc = now,
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                plan.Code,
+                PreviousTemplateId = current.Id,
+                NewTemplateId = revised.Id,
+                PreviousVersion = current.Version,
+                NewVersion = revised.Version,
+                FieldCount = fields.GetArrayLength()
+            })
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Results.Conflict(new { error = "نسخه جدید چک‌لیست ذخیره نشد؛ فهرست را تازه‌سازی و دوباره تلاش کنید." });
+        }
+
+        return Results.Ok(new
+        {
+            plan = ToResponse(plan),
+            template = ToTemplateSummary(revised)
+        });
+    }
+
+    private static object ToTemplateSummary(ControlledFormTemplate template)
+    {
+        using var schema = JsonDocument.Parse(template.SchemaJson);
+        return new
+        {
+            template.Id,
+            template.Code,
+            template.Title,
+            template.Category,
+            template.Description,
+            template.Version,
+            template.IsActive,
+            Schema = schema.RootElement.Clone()
+        };
+    }
+
     private static async Task<IResult> GenerateDueWorkOrders(
         FacilitiesDbContext db,
         RequestActor actor,
@@ -310,6 +431,7 @@ public sealed record CreatePreventiveMaintenancePlanRequest(
     bool AutoGenerateWorkOrder = true, string? Description = null, Guid? FormTemplateId = null);
 
 public sealed record IssuePreventivePlanRequest(int ExpectedVersion, DateOnly? DueOn = null);
+public sealed record RevisePlanChecklistRequest(int ExpectedVersion, JsonElement Schema);
 
 public sealed record UpdatePreventiveMaintenancePlanRequest(
     string Code, string Title, string? Description, MaintenanceFrequency Frequency,
