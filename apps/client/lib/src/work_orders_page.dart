@@ -24,6 +24,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   String _statusFilter = 'active';
   String? _assetFilterId;
   bool _assignedToMe = false;
+  bool _overdueOnly = false;
   bool _loading = false;
 
   @override
@@ -709,6 +710,33 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     }
   }
 
+  bool _isOverdue(Map<String, dynamic> order) {
+    final status = order['status']?.toString();
+    if (status == 'completed' || status == 'cancelled') return false;
+    final dueAt = DateTime.tryParse((order['dueAtUtc'] ?? '').toString());
+    return dueAt != null && dueAt.toUtc().isBefore(DateTime.now().toUtc());
+  }
+
+  int _prioritySortRank(Object? priority) {
+    switch (priority?.toString()) {
+      case 'critical':
+        return 0;
+      case 'high':
+        return 1;
+      case 'medium':
+        return 2;
+      default:
+        return 3;
+    }
+  }
+
+  String _overdueLabel(Map<String, dynamic> order) {
+    final dueAt = DateTime.tryParse(order['dueAtUtc'].toString());
+    if (dueAt == null) return 'عقب‌افتاده';
+    final days = DateTime.now().toUtc().difference(dueAt.toUtc()).inDays;
+    return days <= 0 ? 'سررسید گذشته' : days == 1 ? '۱ روز تأخیر' : days.toString() + ' روز تأخیر';
+  }
+
   String _statusLabel(Object? status) {
     switch (status?.toString()) {
       case 'open':
@@ -834,6 +862,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   @override
   Widget build(BuildContext context) {
     final visibleOrders = _orders.where((item) {
+      if (_overdueOnly && !_isOverdue(item)) return false;
       if (widget.typeFilter != null && item['workOrderType'].toString() != widget.typeFilter) return false;
       final status = item['status'].toString();
       switch (_statusFilter) {
@@ -848,8 +877,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       }
     }).toList()
       ..sort((a, b) {
-        final da = DateTime.tryParse((a['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
-        final db = DateTime.tryParse((b['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        final overdueOrder = (_isOverdue(a) ? 0 : 1).compareTo(_isOverdue(b) ? 0 : 1);
+        if (overdueOrder != 0) return overdueOrder;
+        final priorityOrder = _prioritySortRank(a['priority']).compareTo(_prioritySortRank(b['priority']));
+        if (priorityOrder != 0) return priorityOrder;
+        final da = DateTime.tryParse((a['dueAtUtc'] ?? '').toString())?.toUtc() ?? DateTime.utc(9999);
+        final db = DateTime.tryParse((b['dueAtUtc'] ?? '').toString())?.toUtc() ?? DateTime.utc(9999);
         return da.compareTo(db);
       });
     return Directionality(
@@ -979,6 +1012,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       const SizedBox(height: 7),
                       Row(
                         children: [
+                          FilterChip(
+                            selected: _overdueOnly,
+                            avatar: const Icon(Icons.warning_amber_rounded, size: 17),
+                            label: const Text('فقط کارهای عقب‌افتاده'),
+                            onSelected: _loading ? null : (value) => setState(() => _overdueOnly = value),
+                          ),
                           FilterChip(
                             selected: _assignedToMe,
                             avatar: const Icon(Icons.person_pin_circle_outlined, size: 17),
@@ -1112,6 +1151,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                       _workOrderPill(
                                                         'موعد: ' + order['dueAtUtc'].toString().substring(0, 10),
                                                         const Color(0xFF71858E),
+                                                      ),
+                                                    if (_isOverdue(order))
+                                                      _workOrderPill(
+                                                        _overdueLabel(order),
+                                                        const Color(0xFFB64F49),
                                                       ),
                                                   ],
                                                 ),
