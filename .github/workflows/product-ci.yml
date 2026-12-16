@@ -148,6 +148,34 @@ jobs:
           build.write_text(build_text, encoding="utf-8")
           print("Google-hosted Maven Central mirror added before Maven Central in plugin and dependency repositories.")
           PY
+      - name: Configure Gradle plugin and dependency mirror
+        shell: bash
+        run: |
+          cat > "${RUNNER_TEMP}/daberia-gradle-mirror.init.gradle" <<'GROOVY'
+          gradle.beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven {
+                name = "GoogleHostedMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+          }
+          gradle.beforeProject { project ->
+            project.buildscript.repositories {
+              maven {
+                name = "GoogleHostedMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+            project.repositories {
+              maven {
+                name = "GoogleHostedMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+          }
+          GROOVY
+          echo "GRADLE_OPTS=${GRADLE_OPTS} -I${RUNNER_TEMP}/daberia-gradle-mirror.init.gradle" >> "${GITHUB_ENV}"
       - name: Resolve packages
         run: flutter pub get
       - name: Build debug APK with Maven Central retry
