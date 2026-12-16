@@ -17,6 +17,7 @@ public static class WorkOrderEndpoints
 
         group.MapGet("", ListAsync).WithName("ListWorkOrders");
         group.MapGet("/{id:guid}", GetAsync).WithName("GetWorkOrder");
+        group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetWorkOrderHistory");
         group.MapPost("", CreateAsync)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .WithName("CreateWorkOrder");
@@ -26,6 +27,12 @@ public static class WorkOrderEndpoints
         group.MapPost("/{id:guid}/start", StartAsync)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderExecute)
             .WithName("StartWorkOrder");
+        group.MapPost("/{id:guid}/hold", HoldAsync)
+            .RequireAuthorization(AuthenticationPolicies.WorkOrderExecute)
+            .WithName("HoldWorkOrder");
+        group.MapPost("/{id:guid}/resume", ResumeAsync)
+            .RequireAuthorization(AuthenticationPolicies.WorkOrderExecute)
+            .WithName("ResumeWorkOrder");
         group.MapPost("/{id:guid}/complete", CompleteAsync)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderExecute)
             .WithName("CompleteWorkOrder");
@@ -63,6 +70,28 @@ public static class WorkOrderEndpoints
         var item = await db.WorkOrders.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
         return item is null ? Results.NotFound() : Results.Ok(ToResponse(item));
+    }
+
+    private static async Task<IResult> HistoryAsync(
+        Guid id,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var orderExists = await db.WorkOrders.AsNoTracking()
+            .AnyAsync(x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
+        if (!orderExists) return Results.NotFound();
+
+        var history = await db.WorkOrderStatusHistories.AsNoTracking()
+            .Where(x => x.WorkOrderId == id && x.TenantId == actor.TenantId)
+            .OrderBy(x => x.ChangedAtUtc)
+            .ThenBy(x => x.Id)
+            .Select(x => new WorkOrderStatusHistoryResponse(
+                x.Id, x.WorkOrderId, x.FromStatus, x.ToStatus,
+                x.ChangedAtUtc, x.ChangedByUserId, x.Comment))
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(history);
     }
 
     private static async Task<IResult> CreateAsync(
@@ -223,6 +252,94 @@ public static class WorkOrderEndpoints
         return Results.Ok(ToResponse(order));
     }
 
+    private static async Task<IResult> HoldAsync(
+        Guid id,
+        ChangeWorkOrderVersionRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Comment) || request.Comment.Trim().Length < 3 || request.Comment.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["comment"] = ["برای توقف موقت، علت مشخصی با حداقل ۳ و حداکثر ۱۰۰۰ نویسه ثبت کنید."]
+            });
+
+        var order = await db.WorkOrders.SingleOrDefaultAsync(
+            x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
+        if (order is null) return Results.NotFound();
+        if (order.Version != request.ExpectedVersion)
+            return Results.Conflict(new { error = "The work order version is stale." });
+        if (order.Status != WorkOrderStatus.InProgress)
+            return Results.Conflict(new { error = "Only an in-progress work order can be put on hold." });
+        if (order.AssignedToUserId != actor.UserId && !await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+            return Results.Forbid();
+
+        var oldStatus = order.Status;
+        var now = DateTimeOffset.UtcNow;
+        order.Status = WorkOrderStatus.OnHold;
+        order.UpdatedAtUtc = now;
+        order.Version++;
+        AddTransition(db, order, oldStatus, actor.UserId, request.Comment.Trim());
+        db.AuditEvents.Add(NewAudit(order, actor.UserId, "PutOnHold", new
+        {
+            order.Version,
+            Reason = request.Comment.Trim()
+        }));
+
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Conflict(new { error = "The work order version is stale." });
+        }
+
+        return Results.Ok(ToResponse(order));
+    }
+
+    private static async Task<IResult> ResumeAsync(
+        Guid id,
+        ChangeWorkOrderVersionRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Comment) || request.Comment.Trim().Length < 3 || request.Comment.Length > 1000)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["comment"] = ["توضیح ادامه کار باید حداقل ۳ و حداکثر ۱۰۰۰ نویسه باشد."]
+            });
+
+        var order = await db.WorkOrders.SingleOrDefaultAsync(
+            x => x.Id == id && x.TenantId == actor.TenantId, cancellationToken);
+        if (order is null) return Results.NotFound();
+        if (order.Version != request.ExpectedVersion)
+            return Results.Conflict(new { error = "The work order version is stale." });
+        if (order.Status != WorkOrderStatus.OnHold)
+            return Results.Conflict(new { error = "Only an on-hold work order can be resumed." });
+        if (order.AssignedToUserId != actor.UserId && !await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+            return Results.Forbid();
+
+        var oldStatus = order.Status;
+        var now = DateTimeOffset.UtcNow;
+        order.Status = WorkOrderStatus.InProgress;
+        order.UpdatedAtUtc = now;
+        order.Version++;
+        AddTransition(db, order, oldStatus, actor.UserId, request.Comment.Trim());
+        db.AuditEvents.Add(NewAudit(order, actor.UserId, "Resumed", new
+        {
+            order.Version,
+            Comment = request.Comment.Trim()
+        }));
+
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Conflict(new { error = "The work order version is stale." });
+        }
+
+        return Results.Ok(ToResponse(order));
+    }
+
     private static async Task<IResult> CompleteAsync(
         Guid id,
         CompleteWorkOrderRequest request,
@@ -331,6 +448,14 @@ public sealed record CreateWorkOrderRequest(
 public sealed record AssignWorkOrderRequest(Guid AssignedToUserId, int ExpectedVersion, string? Comment);
 public sealed record ChangeWorkOrderVersionRequest(int ExpectedVersion, string? Comment);
 public sealed record CompleteWorkOrderRequest(int ExpectedVersion, string WorkPerformed, int ActualDurationMinutes, string? Comment);
+public sealed record WorkOrderStatusHistoryResponse(
+    Guid Id,
+    Guid WorkOrderId,
+    WorkOrderStatus? FromStatus,
+    WorkOrderStatus ToStatus,
+    DateTimeOffset ChangedAtUtc,
+    Guid ChangedByUserId,
+    string? Comment);
 
 public sealed record WorkOrderResponse(
     Guid Id,
