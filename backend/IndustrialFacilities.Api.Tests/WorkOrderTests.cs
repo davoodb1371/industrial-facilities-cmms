@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Enums;
 using IndustrialFacilities.Api.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
