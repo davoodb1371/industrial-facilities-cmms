@@ -120,7 +120,7 @@ public static partial class FormManagementEndpoints
         CancellationToken cancellationToken)
     {
         var query = db.FormSubmissions.AsNoTracking().Where(x => x.TenantId == actor.TenantId);
-        if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+        if (!await CanReadAllWorkOrdersAsync(db, actor, cancellationToken))
         {
             query = query.Where(x => x.WorkOrderId.HasValue &&
                 db.WorkOrders.Any(order =>
@@ -161,10 +161,10 @@ public static partial class FormManagementEndpoints
                     cancellationToken);
             if (linkedOrder is null ||
                 (linkedOrder.AssignedToUserId != actor.UserId &&
-                 !await CanManageWorkOrdersAsync(db, actor, cancellationToken)))
+                 !await CanReadAllWorkOrdersAsync(db, actor, cancellationToken)))
                 return Results.NotFound();
         }
-        else if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
+        else if (!await CanReadAllWorkOrdersAsync(db, actor, cancellationToken))
         {
             return Results.NotFound();
         }
@@ -265,6 +265,29 @@ public static partial class FormManagementEndpoints
         }
 
         return Results.Created($"/api/v1/forms/submissions/{submission.Id}", ToSubmissionResponse(submission));
+    }
+
+    private static Task<bool> CanReadAllWorkOrdersAsync(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var readableRoles = new[]
+        {
+            TenantRoleCodes.TenantAdmin,
+            TenantRoleCodes.AssetManager,
+            TenantRoleCodes.AssetViewer,
+            TenantRoleCodes.MaintenancePlanner
+        };
+        return (
+            from membership in db.TenantMemberships.AsNoTracking()
+            join role in db.TenantMembershipRoles.AsNoTracking() on membership.Id equals role.MembershipId
+            where membership.TenantId == actor.TenantId &&
+                  membership.UserId == actor.UserId &&
+                  membership.IsActive &&
+                  membership.RevokedAtUtc == null &&
+                  readableRoles.Contains(role.RoleCode)
+            select membership.Id).AnyAsync(cancellationToken);
     }
 
     private static Task<bool> CanManageWorkOrdersAsync(
