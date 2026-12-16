@@ -38,7 +38,8 @@ public sealed class DevelopmentAuthTests : IClassFixture<ApiFactory>
         Assert.NotNull(payload);
         Assert.Equal("Bearer", payload.TokenType);
         Assert.False(string.IsNullOrWhiteSpace(payload.AccessToken));
-        Assert.True(payload.ExpiresAtUtc > DateTimeOffset.UtcNow);
+        var remainingLifetime = payload.ExpiresAtUtc - DateTimeOffset.UtcNow;
+        Assert.InRange(remainingLifetime, TimeSpan.FromHours(7), TimeSpan.FromHours(8));
         Assert.Equal("demo-admin", payload.Username);
     }
 
