@@ -29,6 +29,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreSession());
   }
 
@@ -43,8 +44,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     await _load();
   }
 
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _orders = [];
+      _sites = [];
+      _assets = [];
+      _templates = [];
+      _assignees = [];
+      _tokenController.clear();
+    });
+    _message('نشست ورود منقضی یا رد شد؛ لطفاً دوباره وارد شوید.');
+  }
+
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _baseUrlController.dispose();
     _tokenController.dispose();
     super.dispose();
