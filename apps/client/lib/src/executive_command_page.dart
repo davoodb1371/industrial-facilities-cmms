@@ -596,7 +596,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               const SizedBox(height: 18),
               _assistantBanner(insights),
               const SizedBox(height: 19),
-              _moduleShortcuts(),
+              _workflowGuide(),
               const SizedBox(height: 19),
               _engineeringNote(),
             ],
@@ -1429,38 +1429,102 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       );
 
-  Widget _moduleShortcuts() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('ماژول‌های مهندسی و اجرایی', style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 5),
-          const Text('از یک محیط واحد به فعالیت اصلی برو؛ داده و سوابق در پرونده تجهیز متصل می‌مانند.', style: TextStyle(color: _muted, fontSize: 9.5)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 9,
-            runSpacing: 9,
-            children: [
-              _shortcut('دارایی‌ها و تجهیزات', Icons.precision_manufacturing_rounded, () => _open(const AssetRegistryPage())),
-              _shortcut('دستورکار و تعمیرات', Icons.assignment_rounded, () => _open(const WorkOrdersPage())),
-              _shortcut('PM و بازرسی', Icons.event_repeat_rounded, () => _open(const PreventiveMaintenancePage())),
-              _shortcut('فرم‌ها و سوابق', Icons.description_rounded, () => _open(const FormsDocumentsPage())),
-              _shortcut('گزارش مدیریتی', Icons.insights_rounded, () => _open(const ReportsPage())),
-              _shortcut('راه‌اندازی کارخانه مرجع', Icons.factory_rounded, () => _open(const ReferencePlantPage())),
-            ],
-          ),
-        ],
+  Widget _workflowGuide() => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'مسیر استاندارد کار در DABERIA',
+              style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'هر فعالیت نگهداری از شناسایی تجهیز شروع می‌شود و با ثبت نتیجه قابل پیگیری خاتمه می‌یابد.',
+              style: TextStyle(color: _muted, fontSize: 9.5, height: 1.7),
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 640;
+                final steps = [
+                  _workflowStep('۰۱', 'شناسنامه تجهیز', 'شناسه، موقعیت و مشخصات فنی', Icons.precision_manufacturing_outlined, () => _selectSection(_assetsSection)),
+                  _workflowStep('۰۲', 'برنامه نگهداری', 'تناوب، فعالیت و موعد اجرا', Icons.event_repeat_outlined, () => _selectSection(_pmSection)),
+                  _workflowStep('۰۳', 'دستورکار', 'ارجاع، اولویت و زمان‌بندی', Icons.assignment_outlined, () => _selectSection(_ordersSection)),
+                  _workflowStep('۰۴', 'ثبت اجرا و گزارش', 'نتیجه، فرم و سابقه کار', Icons.fact_check_outlined, () => _selectSection(_reportsSection)),
+                ];
+                return compact
+                    ? Column(
+                        children: [
+                          for (var index = 0; index < steps.length; index++) ...[
+                            steps[index],
+                            if (index < steps.length - 1)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 3),
+                                child: Icon(Icons.south_rounded, color: Color(0xFF9BAEB5), size: 17),
+                              ),
+                          ],
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          for (var index = 0; index < steps.length; index++) ...[
+                            Expanded(child: steps[index]),
+                            if (index < steps.length - 1)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 5),
+                                child: Icon(Icons.chevron_left_rounded, color: Color(0xFF9BAEB5)),
+                              ),
+                          ],
+                        ],
+                      );
+              },
+            ),
+          ],
+        ),
       );
 
-  Widget _shortcut(String title, IconData icon, VoidCallback action) => OutlinedButton.icon(
-        onPressed: action,
-        icon: Icon(icon, size: 16),
-        label: Text(title, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF335A67),
-          side: const BorderSide(color: _line),
-          backgroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget _workflowStep(String number, String title, String detail, IconData icon, VoidCallback action) =>
+      Material(
+        color: const Color(0xFFF7F9FA),
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: action,
+          borderRadius: BorderRadius.circular(13),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE4F1EF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: const Color(0xFF176F70)),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(number + '  ' + title, style: const TextStyle(color: _ink, fontSize: 10.5, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(detail, style: const TextStyle(color: _muted, fontSize: 8.5, height: 1.5)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF82969D)),
+              ],
+            ),
+          ),
         ),
       );
 
