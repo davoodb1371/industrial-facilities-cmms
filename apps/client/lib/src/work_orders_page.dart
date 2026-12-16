@@ -627,9 +627,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     };
     final printOrder = <String, dynamic>{
       ...order,
-      'assignedToDisplayName': assignedUserId == null || assignedUserId.isEmpty
-          ? 'تخصیص‌نیافته'
-          : _userLabel(assignedUserId),
+      'assignedToDisplayName': (order['assignedToDisplayName'] ?? '').toString().trim().isNotEmpty
+          ? order['assignedToDisplayName']
+          : assignedUserId == null || assignedUserId.isEmpty
+              ? 'تخصیص‌نیافته'
+              : _userLabel(assignedUserId),
     };
     await showWorkOrderPrintPreview(
       context,
