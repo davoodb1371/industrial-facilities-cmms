@@ -763,6 +763,23 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         'ایستگاه کمپرسور',
         'air compressor',
         'rotary screw compressor',
+        'screw compressor',
+      ],
+      'AIR|RECIPROCATING-COMPRESSOR': [
+        'کمپرسور باد',
+        'کمپرسور هوا',
+        'کمپرسور پیستونی',
+        'کمپرسور رفت و برگشتی',
+        'کمپرسور پیستون',
+        'piston compressor',
+        'reciprocating compressor',
+      ],
+      'AIR|CENTRIFUGAL-COMPRESSOR': [
+        'کمپرسور باد',
+        'کمپرسور هوا',
+        'کمپرسور سانتریفیوژ',
+        'کمپرسور گریز از مرکز',
+        'centrifugal compressor',
       ],
       'AIR|AIR-DRYER': [
         'درایر هوا',
@@ -903,6 +920,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
 
           const featuredTypes = [
             'AIR|SCREW-COMPRESSOR',
+            'AIR|RECIPROCATING-COMPRESSOR',
+            'AIR|CENTRIFUGAL-COMPRESSOR',
             'ROT|CENTRIFUGAL-PUMP',
             'AIR|AIR-DRYER',
             'AIR|AIR-RECEIVER',
