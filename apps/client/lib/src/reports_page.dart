@@ -381,10 +381,10 @@ class _ReportsPageState extends State<ReportsPage> {
                                       color: const Color(0xFFEAF0F3),
                                       borderRadius: BorderRadius.circular(17),
                                     ),
-                                    child: const Row(
+                                    child: Row(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Icon(Icons.info_outline_rounded, color: Color(0xFF47717E)),
+                                        const Icon(Icons.info_outline_rounded, color: Color(0xFF47717E)),
                                         SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
