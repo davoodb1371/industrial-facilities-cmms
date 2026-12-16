@@ -34,7 +34,7 @@ public static class ReferencePlantEndpoints
         string typeCode) =>
         (familyCode.ToUpperInvariant(), typeCode.ToUpperInvariant()) switch
         {
-            ("AIR", "SCREW-COMPRESSOR" or "AIR", "RECIPROCATING-COMPRESSOR" or "AIR", "CENTRIFUGAL-COMPRESSOR") =>
+            ("AIR", "SCREW-COMPRESSOR" or "RECIPROCATING-COMPRESSOR" or "CENTRIFUGAL-COMPRESSOR") =>
             [
                 new("AIR", "AIR-DRYER", "درایر هوای فشرده", "در صورت نیاز به کنترل نقطه شبنم و کیفیت هوای خروجی؛ فناوری جذبی/تبریدی را از نیاز فرایند انتخاب کنید."),
                 new("AIR", "AIR-RECEIVER", "مخزن ذخیره هوای فشرده", "برای ذخیره و بالانس تقاضا؛ حجم و فشار طراحی باید محاسبه و با مشخصات مجاز تطبیق شود."),
