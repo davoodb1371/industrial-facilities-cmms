@@ -1611,6 +1611,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           ),
         ),
       );
+  @override
+  void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
+    super.dispose();
+  }
+
 }
 
 class _StepChip extends StatelessWidget {
@@ -1661,7 +1667,6 @@ class _EquipmentFormDialogState extends State<_EquipmentFormDialog> {
 
   @override
   void dispose() {
-    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     for (final controller in _controllers.values) {
       controller.dispose();
     }
