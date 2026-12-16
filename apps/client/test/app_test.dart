@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('گزارش عملیات نگهداری'), findsOneWidget);
-    expect(find.text('ورود دمو و محاسبه شاخص‌ها'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت گزارش‌ها'), findsOneWidget);
   });
 
   testWidgets('opens controlled forms and documents workspace', (tester) async {
