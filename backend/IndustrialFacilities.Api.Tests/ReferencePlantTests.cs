@@ -238,6 +238,16 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.Contains(
             compressor.GetProperty("suggestedForms").EnumerateArray(),
             form => form.GetProperty("code").GetString() == "FM-EQ-SCREW-COMPRESSOR");
+        var relatedComponents = compressor.GetProperty("recommendedSystemComponents");
+        Assert.Contains(
+            relatedComponents.EnumerateArray(),
+            item => item.GetProperty("typeCode").GetString() == "AIR-DRYER");
+        Assert.Contains(
+            relatedComponents.EnumerateArray(),
+            item => item.GetProperty("typeCode").GetString() == "AIR-RECEIVER");
+        Assert.Contains(
+            relatedComponents.EnumerateArray(),
+            item => item.GetProperty("typeCode").GetString() == "LINE-FILTER");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
