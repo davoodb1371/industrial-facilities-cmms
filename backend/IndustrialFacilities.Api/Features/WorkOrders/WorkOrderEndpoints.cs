@@ -51,6 +51,7 @@ public static class WorkOrderEndpoints
         Guid? assetId,
         WorkOrderPriority? priority,
         bool? assignedToMe,
+        bool? includeClosed,
         CancellationToken cancellationToken)
     {
         var query = db.WorkOrders.AsNoTracking().Where(x => x.TenantId == actor.TenantId);
@@ -59,6 +60,8 @@ public static class WorkOrderEndpoints
         if (assetId.HasValue) query = query.Where(x => x.AssetId == assetId.Value);
         if (priority.HasValue) query = query.Where(x => x.Priority == priority.Value);
         if (assignedToMe == true) query = query.Where(x => x.AssignedToUserId == actor.UserId);
+        if (includeClosed != true)
+            query = query.Where(x => x.Status != WorkOrderStatus.Completed && x.Status != WorkOrderStatus.Cancelled);
 
         var orders = await query.OrderByDescending(x => x.CreatedAtUtc)
             .Take(200)
