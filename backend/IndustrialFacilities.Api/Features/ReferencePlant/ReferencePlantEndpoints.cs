@@ -29,6 +29,32 @@ public static class ReferencePlantEndpoints
         return endpoints;
     }
 
+    private static RecommendedSystemComponent[] GetRecommendedSystemComponents(
+        string familyCode,
+        string typeCode) =>
+        (familyCode.ToUpperInvariant(), typeCode.ToUpperInvariant()) switch
+        {
+            ("AIR", "SCREW-COMPRESSOR") =>
+            [
+                new("AIR", "AIR-DRYER", "درایر هوای فشرده", "در صورت نیاز به کنترل نقطه شبنم و کیفیت هوای خروجی؛ فناوری جذبی/تبریدی را از نیاز فرایند انتخاب کنید."),
+                new("AIR", "AIR-RECEIVER", "مخزن ذخیره هوای فشرده", "برای ذخیره و بالانس تقاضا؛ حجم و فشار طراحی باید محاسبه و با مشخصات مجاز تطبیق شود."),
+                new("AIR", "LINE-FILTER", "فیلترهای خط هوای فشرده", "درجه و تعداد فیلتر بر اساس کلاس کیفیت هوای موردنیاز و افت فشار مجاز انتخاب شود."),
+                new("FLU", "SAFETY-VALVE", "شیر اطمینان", "وجود، سایز، فشار تنظیم و گواهی باید با طراحی سیستم و مرجع صلاحیت‌دار بررسی شود."),
+                new("INS", "PRESSURE-TRANSMITTER", "ترانسمیتر فشار", "برای پایش یا کنترل فشار در نقاط مناسب شبکه؛ محل نصب و رنج از طراحی فرایند تعیین شود.")
+            ],
+            ("AIR", "AIR-DRYER") =>
+            [
+                new("AIR", "LINE-FILTER", "فیلترهای خط هوای فشرده", "نوع فیلتر و کلاس جداسازی تابع کیفیت هوای خروجی موردنیاز است."),
+                new("INS", "PRESSURE-TRANSMITTER", "ترانسمیتر فشار", "برای پایش فشار ورودی/خروجی در صورت نیاز عملیاتی.")
+            ],
+            ("FLU", "PRESSURE-VESSEL") =>
+            [
+                new("FLU", "SAFETY-VALVE", "شیر اطمینان", "مشخصات و آزمون شیر باید با فشار طراحی و طرح بازرسی مصوب هماهنگ شود."),
+                new("INS", "PRESSURE-TRANSMITTER", "ترانسمیتر فشار", "برای پایش فشار در محدوده طراحی و عملیاتی.")
+            ],
+            _ => []
+        };
+
     private static IResult GetReferenceCatalog()
     {
         var families = FamilyDefinitions.Select(family => new
@@ -91,6 +117,7 @@ public static class ReferencePlantEndpoints
                             category = form.Category,
                             description = form.Description
                         }),
+                        recommendedSystemComponents = GetRecommendedSystemComponents(family.Code, type.Code),
                         reviewNote = "این موارد پیشنهاد کتابخانه مرجع هستند، نه دستورالعمل تأییدشده سازنده. تناوب، حدود پذیرش، قطعات، ابزار، صلاحیت اجراکننده و الزامات قانونی باید با مدل/سریال OEM و شرایط همین سایت تطبیق و توسط مسئول فنی تأیید شوند."
                     };
                 })
@@ -1147,6 +1174,7 @@ public static class ReferencePlantEndpoints
         string AreaCode, string AreaName, AssetCriticality Criticality, bool DailyRound, bool OverhaulReview);
     private sealed record FormFieldDefinition(string Code, string Label, string DataType, bool Required, string[] Options);
     private sealed record FormDefinition(string Code, string Title, string Category, string Description, FormFieldDefinition[] Fields);
+    private sealed record RecommendedSystemComponent(string FamilyCode, string TypeCode, string Role, string Reason);
     private sealed record ReferenceCadence(
         string Code, string Title, MaintenanceFrequency Frequency, int IntervalValue,
         int LeadTimeDays, string FormCode, int DaysOffset, int MonthsOffset, int YearsOffset, bool IsOverhaulReview)
