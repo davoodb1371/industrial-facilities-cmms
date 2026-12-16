@@ -463,7 +463,7 @@ public static class PreventiveMaintenanceEndpoints
 public sealed record CreatePreventiveMaintenancePlanRequest(
     string Code, string Title, Guid AssetId, MaintenanceFrequency Frequency,
     int IntervalValue, DateOnly FirstDueOn, int LeadTimeDays = 0,
-    bool AutoGenerateWorkOrder = true, string? Description = null, Guid? FormTemplateId = null);
+    bool AutoGenerateWorkOrder = false, string? Description = null, Guid? FormTemplateId = null);
 
 public sealed record IssuePreventivePlanRequest(int ExpectedVersion, DateOnly? DueOn = null);
 public sealed record RevisePlanChecklistRequest(int ExpectedVersion, JsonElement Schema);
