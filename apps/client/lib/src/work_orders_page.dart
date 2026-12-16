@@ -937,7 +937,13 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           _load();
                         },
                       ),
-                      const SizedBox(height: 8),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6, bottom: 8),
+                        child: Text(
+                          'حالت پیش‌فرض، دستورکارهای بازِ همه تجهیزات سازمان را نشان می‌دهد. برای محدودکردن فهرست، تجهیز را انتخاب کنید یا «فقط کارهای ارجاع‌شده به من» را بزنید؛ سوابق بسته در فیلتر «بسته‌شده» دیده می‌شوند.',
+                          style: TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF71858E)),
+                        ),
+                      ),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,

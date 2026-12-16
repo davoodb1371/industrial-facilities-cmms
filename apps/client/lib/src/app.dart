@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'access_management_page.dart';
 import 'api_client.dart';
 import 'asset_registry_page.dart';
 import 'dashboard_visuals.dart';
@@ -320,6 +321,13 @@ class _AppHomePageState extends State<AppHomePage> {
                                 subtitle: 'فرم‌های کنترل‌شده و چاپ A4',
                                 accent: const Color(0xFF528A69),
                                 onTap: () => _open(context, const FormsDocumentsPage()),
+                              ),
+                              _ModuleCard(
+                                icon: Icons.admin_panel_settings_rounded,
+                                title: 'مدیریت کاربران و دسترسی',
+                                subtitle: 'تعریف نقش مدیر، برنامه‌ریز و تکنسین',
+                                accent: const Color(0xFF7765A8),
+                                onTap: () => _open(context, const AccessManagementPage()),
                               ),
                             ],
                           ),
