@@ -103,5 +103,84 @@ void main() {
       expect(snapshot.risks.single.score, 5);
       expect(snapshot.risks.single.level, 'پایین');
     });
+    test('averages only completed corrective and emergency orders with duration', () {
+      final snapshot = MaintenanceInsightSnapshot.build(
+        assets: const [],
+        duePlans: const [],
+        orders: [
+          {
+            'status': 'completed',
+            'workOrderType': 'corrective',
+            'actualDurationMinutes': 180,
+          },
+          {
+            'status': 'completed',
+            'workOrderType': 'emergency',
+            'actualDurationMinutes': 60,
+          },
+          {
+            'status': 'completed',
+            'workOrderType': 'corrective',
+            'actualDurationMinutes': null,
+          },
+          {
+            'status': 'completed',
+            'workOrderType': 'preventive',
+            'actualDurationMinutes': 500,
+          },
+          {
+            'status': 'inProgress',
+            'workOrderType': 'corrective',
+            'actualDurationMinutes': 30,
+          },
+          {
+            'status': 'cancelled',
+            'workOrderType': 'emergency',
+            'actualDurationMinutes': 90,
+          },
+        ],
+      );
+
+      expect(snapshot.completedBreakdownOrders, hasLength(3));
+      expect(snapshot.completedBreakdownOrdersWithDuration, hasLength(2));
+      expect(snapshot.completedBreakdownOrdersWithoutDuration, 1);
+      expect(snapshot.averageRecordedRepairMinutes, 120);
+    });
+
+    test('does not invent a repair duration when no valid values exist', () {
+      final snapshot = MaintenanceInsightSnapshot.build(
+        assets: const [],
+        duePlans: const [],
+        orders: [
+          {
+            'status': 'completed',
+            'workOrderType': 'corrective',
+            'actualDurationMinutes': null,
+          },
+          {
+            'status': 'completed',
+            'workOrderType': 'emergency',
+            'actualDurationMinutes': 0,
+          },
+        ],
+      );
+
+      expect(snapshot.averageRecordedRepairMinutes, isNull);
+      expect(snapshot.completedBreakdownOrdersWithoutDuration, 2);
+    });
+
+    test('explains why MTBF and availability are not reportable yet', () {
+      final snapshot = MaintenanceInsightSnapshot.build(
+        assets: const [],
+        orders: const [],
+        duePlans: const [],
+      );
+
+      final answer = snapshot.answerLocally('MTBF و MTTR و Availability');
+
+      expect(answer, contains('MTBF'));
+      expect(answer, contains('Availability'));
+      expect(answer, contains('ساعت کارکرد تجمعی'));
+    });
   });
 }
