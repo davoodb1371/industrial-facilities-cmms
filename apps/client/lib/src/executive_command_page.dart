@@ -1309,7 +1309,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       Text(
                         (order['workOrderNumber'] ?? 'بدون شماره').toString() +
                             '  •  ' + _workOrderTypeLabel(type) +
-                            (assetId.isEmpty ? '' : '  •  تجهیز ' + assetId.substring(0, assetId.length > 8 ? 8 : assetId.length)),
+                            (assetId.isEmpty ? '' : '  •  تجهیز ' + _assetDisplayLabel(assetId)),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: _muted, fontSize: 8.5),
@@ -1334,6 +1334,20 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       ),
     );
+  }
+
+  String _assetDisplayLabel(String assetId) {
+    for (final asset in _assets) {
+      if ((asset['id'] ?? '').toString() != assetId) continue;
+      final code = (asset['code'] ?? asset['tagNumber'] ?? '').toString().trim();
+      final name = (asset['name'] ?? '').toString().trim();
+      if (code.isNotEmpty && name.isNotEmpty) return code + ' - ' + name;
+      if (code.isNotEmpty) return code;
+      if (name.isNotEmpty) return name;
+    }
+    // Use a shortened technical identifier only when the equipment is missing
+    // from the current asset snapshot; never label a GUID as an equipment tag.
+    return assetId.length > 8 ? assetId.substring(0, 8) : assetId;
   }
 
   String _workOrderTypeLabel(String type) {
