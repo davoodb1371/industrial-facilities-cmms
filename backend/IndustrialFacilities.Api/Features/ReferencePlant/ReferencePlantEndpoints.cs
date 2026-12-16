@@ -19,7 +19,234 @@ public static class ReferencePlantEndpoints
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallReferencePlant");
+        endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-maintenance", InstallAssetMaintenanceLibraryAsync)
+            .RequireAuthorization(AuthenticationPolicies.AssetWrite)
+            .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
+            .RequireAuthorization(AuthenticationPolicies.FormManage)
+            .WithName("InstallAssetMaintenanceLibrary");
         return endpoints;
+    }
+
+    private static async Task<IResult> InstallAssetMaintenanceLibraryAsync(
+        Guid assetId,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var asset = await db.Assets.SingleOrDefaultAsync(
+            x => x.Id == assetId && x.TenantId == actor.TenantId && x.Status != AssetStatus.Retired,
+            cancellationToken);
+        if (asset is null) return Results.NotFound(new { error = "تجهیز فعال در سازمان جاری پیدا نشد." });
+
+        var assetType = await db.AssetTypes.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == asset.AssetTypeId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (assetType is null)
+            return Results.Conflict(new { error = "نوع تجهیز فعال نیست؛ ابتدا شناسنامه و نوع فنی تجهیز را اصلاح کنید." });
+
+        var family = await db.AssetFamilies.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == assetType.AssetFamilyId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (family is null)
+            return Results.Conflict(new { error = "خانواده فنی تجهیز فعال نیست." });
+
+        var site = await db.Sites.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == asset.SiteId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (site is null) return Results.Conflict(new { error = "سایت تجهیز فعال نیست." });
+
+        var typeDefinition = TypeDefinitions.SingleOrDefault(
+            x => string.Equals(x.FamilyCode, family.Code, StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(x.Code, assetType.Code, StringComparison.OrdinalIgnoreCase));
+        if (typeDefinition is null)
+        {
+            return Results.Conflict(new
+            {
+                error = "برای نوع فنی «" + assetType.Code + "» هنوز بسته استاندارد PM و بازرسی تعریف نشده است. می‌توانید برنامه اختصاصی بسازید."
+            });
+        }
+
+        // Use the reference definition only as a template for task groups and suggested
+        // periodicities. The actual work orders and plans are always linked to this asset.
+        var equipmentDefinition = AssetDefinitions.FirstOrDefault(
+            x => string.Equals(x.FamilyCode, family.Code, StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(x.TypeCode, assetType.Code, StringComparison.OrdinalIgnoreCase));
+        if (equipmentDefinition is null)
+            return Results.Conflict(new { error = "برای این نوع تجهیز، الگوی تناوب نگهداری هنوز تعریف نشده است." });
+
+        var cadences = GetCadences(equipmentDefinition).ToArray();
+        if (cadences.Length == 0)
+            return Results.Conflict(new { error = "برای این نوع تجهیز هیچ برنامه دوره‌ای تعریف نشده است." });
+
+        var today = PlantToday(site.TimeZoneId);
+        var requiredFormCodes = cadences.Select(x => x.FormCode)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var formsCreated = 0;
+        var plansCreated = 0;
+        var skippedExisting = 0;
+
+        var existingForms = await db.ControlledFormTemplates
+            .Where(x => x.TenantId == actor.TenantId)
+            .ToListAsync(cancellationToken);
+        var definitionsByCode = GetFormDefinitions([typeDefinition])
+            .Where(x => requiredFormCodes.Contains(x.Code))
+            .GroupBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
+        var activeFormByCode = new Dictionary<string, ControlledFormTemplate>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var formCode in requiredFormCodes)
+        {
+            var active = existingForms
+                .Where(x => x.IsActive && string.Equals(x.Code, formCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(x => x.Version)
+                .FirstOrDefault();
+            if (active is not null)
+            {
+                activeFormByCode[formCode] = active;
+                continue;
+            }
+
+            if (!definitionsByCode.TryGetValue(formCode, out var definition))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.Conflict(new { error = "قالب استاندارد «" + formCode + "» در کتابخانه موجود نیست؛ نصب کامل نشد." });
+            }
+
+            var versions = existingForms
+                .Where(x => string.Equals(x.Code, formCode, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var template = new ControlledFormTemplate
+            {
+                Id = Guid.NewGuid(),
+                TenantId = actor.TenantId,
+                Code = definition.Code,
+                Title = definition.Title,
+                Category = definition.Category,
+                Description = definition.Description,
+                Version = versions.Count == 0 ? 1 : versions.Max(x => x.Version) + 1,
+                SchemaJson = BuildFormSchema(definition.Fields),
+                IsActive = true,
+                CreatedAtUtc = now,
+                CreatedByUserId = actor.UserId
+            };
+            db.ControlledFormTemplates.Add(template);
+            existingForms.Add(template);
+            activeFormByCode[formCode] = template;
+            formsCreated++;
+        }
+
+        var planCodePrefix = "RFPM-" + asset.Code + "-";
+        var existingPlanCodes = await db.PreventiveMaintenancePlans
+            .Where(x => x.TenantId == actor.TenantId && x.AssetId == asset.Id)
+            .Select(x => x.Code)
+            .ToListAsync(cancellationToken);
+        var planCodeSet = existingPlanCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var cadence in cadences)
+        {
+            var planCode = planCodePrefix + cadence.Code;
+            if (!planCodeSet.Add(planCode))
+            {
+                skippedExisting++;
+                continue;
+            }
+
+            var dueOn = cadence.GetFirstDueDate(today);
+            var linkedForm = activeFormByCode[cadence.FormCode];
+            var description =
+                "دامنه پیشنهادی: " + GetTaskScope(equipmentDefinition, cadence) +
+                " فرم اجرایی: " + linkedForm.Code + " نسخه " + linkedForm.Version + ". " +
+                "این برنامه از کتابخانه مرجع نوع تجهیز ساخته شده و به شناسنامه واقعی " +
+                asset.Code + " متصل است. پیش از اجرا، تناوب، حدود پذیرش، ابزار، قطعات، OEM و صلاحیت اجراکننده باید توسط مسئول فنی سایت تأیید شوند." +
+                (cadence.IsOverhaulReview
+                    ? " این مورد فقط بازنگری مهندسی دامنه اورهال است، نه الزام به اورهال در این فاصله."
+                    : string.Empty);
+
+            db.PreventiveMaintenancePlans.Add(new PreventiveMaintenancePlan
+            {
+                Id = Guid.NewGuid(),
+                TenantId = actor.TenantId,
+                SiteId = site.Id,
+                AssetId = asset.Id,
+                FormTemplateId = linkedForm.Id,
+                Code = planCode,
+                Title = cadence.Title + " — " + asset.Name,
+                Description = description,
+                Frequency = cadence.Frequency,
+                IntervalValue = cadence.IntervalValue,
+                AnchorDayOfMonth = dueOn.Day,
+                AnchorIsMonthEnd = dueOn.Day == DateTime.DaysInMonth(dueOn.Year, dueOn.Month),
+                NextDueOn = dueOn,
+                LeadTimeDays = cadence.LeadTimeDays,
+                AutoGenerateWorkOrder = false,
+                IsActive = true,
+                CreatedAtUtc = now,
+                CreatedByUserId = actor.UserId,
+                UpdatedAtUtc = now,
+                UpdatedByUserId = actor.UserId,
+                Version = 1
+            });
+            plansCreated++;
+        }
+
+        db.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = actor.TenantId,
+            ActorUserId = actor.UserId,
+            EntityType = "Asset",
+            EntityId = asset.Id,
+            Action = "StandardMaintenanceLibraryInstalled",
+            OccurredAtUtc = now,
+            CorrelationId = httpContext.TraceIdentifier,
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                siteId = site.Id,
+                assetId = asset.Id,
+                assetCode = asset.Code,
+                familyCode = family.Code,
+                assetTypeCode = assetType.Code,
+                plansCreated,
+                formsCreated,
+                skippedExisting
+            }, JsonOptions)
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Results.Conflict(new { error = "کتابخانه برای این تجهیز هم‌زمان نصب شده یا تداخل داده رخ داده است؛ فهرست را تازه‌سازی کنید." });
+        }
+
+        return Results.Ok(new ReferenceAssetMaintenanceInstallResponse(
+            asset.Id, asset.Code, plansCreated, formsCreated, skippedExisting,
+            cadences.Length, requiredFormCodes.Count,
+            "برنامه‌ها و فرم‌ها فقط به تجهیز انتخاب‌شده متصل شدند؛ هیچ تجهیز نمونه‌ای ایجاد نشد. تناوب و معیارهای پذیرش باید توسط مسئول فنی و بر اساس OEM و مقررات سایت تأیید شوند."));
+    }
+
+    private static DateOnly PlantToday(string? timeZoneId)
+    {
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
+            }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
+        }
+        return DateOnly.FromDateTime(DateTime.UtcNow);
     }
 
     private static async Task<IResult> InstallAsync(
@@ -856,6 +1083,16 @@ public sealed record ReferencePlantInstallRequest(
     string[]? FamilyCodes,
     bool IncludeMaintenancePlans = true,
     bool IncludeForms = true);
+
+public sealed record ReferenceAssetMaintenanceInstallResponse(
+    Guid AssetId,
+    string AssetCode,
+    int PlansCreated,
+    int FormsCreated,
+    int SkippedExisting,
+    int StandardCadences,
+    int RequiredForms,
+    string ActivationNote);
 
 public sealed record ReferencePlantInstallResponse(
     Guid SiteId,
