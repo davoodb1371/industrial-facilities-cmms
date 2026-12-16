@@ -210,5 +210,71 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.Equal(0, secondDocument.RootElement.GetProperty("formsCreated").GetInt32());
     }
 
+    [Fact]
+    public async Task Reference_catalog_returns_compressor_specs_and_maintenance_suggestions_without_creating_assets()
+    {
+        using var response = await _client.GetAsync("/api/v1/reference-plant/catalog");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var families = document.RootElement.GetProperty("families");
+        var airFamily = families.EnumerateArray()
+            .Single(family => family.GetProperty("code").GetString() == "AIR");
+        var compressorTypes = airFamily.GetProperty("types");
+        var compressor = compressorTypes.EnumerateArray()
+            .Single(type => type.GetProperty("code").GetString() == "SCREW-COMPRESSOR");
+        var pistonCompressor = compressorTypes.EnumerateArray()
+            .Single(type => type.GetProperty("code").GetString() == "RECIPROCATING-COMPRESSOR");
+        var centrifugalCompressor = compressorTypes.EnumerateArray()
+            .Single(type => type.GetProperty("code").GetString() == "CENTRIFUGAL-COMPRESSOR");
+
+        Assert.False(pistonCompressor.GetProperty("hasStandardMaintenance").GetBoolean());
+        Assert.False(centrifugalCompressor.GetProperty("hasStandardMaintenance").GetBoolean());
+        Assert.Contains(
+            pistonCompressor.GetProperty("fields").EnumerateArray(),
+            field => field.GetProperty("code").GetString() == "numberOfStages");
+        Assert.Contains(
+            centrifugalCompressor.GetProperty("fields").EnumerateArray(),
+            field => field.GetProperty("code").GetString() == "ratedSpeedRpm");
+
+        Assert.True(compressor.GetProperty("hasStandardMaintenance").GetBoolean());
+        Assert.True(compressor.GetProperty("dailyOperatorRound").GetBoolean());
+        Assert.True(compressor.GetProperty("overhaulEngineeringReview").GetBoolean());
+        var capacityField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "capacityM3Min");
+        Assert.True(capacityField.GetProperty("required").GetBoolean());
+        var pressureField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "workingPressureBar");
+        Assert.True(pressureField.GetProperty("required").GetBoolean());
+        var powerField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "motorPowerKw");
+        Assert.True(powerField.GetProperty("required").GetBoolean());
+        var oilField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "oilType");
+        Assert.False(oilField.GetProperty("required").GetBoolean());
+        Assert.Contains(
+            compressor.GetProperty("suggestedMaintenance").EnumerateArray(),
+            cadence => cadence.GetProperty("code").GetString() == "M");
+        Assert.Contains(
+            compressor.GetProperty("suggestedForms").EnumerateArray(),
+            form => form.GetProperty("code").GetString() == "FM-EQ-SCREW-COMPRESSOR");
+        var relatedComponents = compressor.GetProperty("recommendedSystemComponents");
+        Assert.Contains(
+            relatedComponents.EnumerateArray(),
+            item => item.GetProperty("typeCode").GetString() == "AIR-DRYER");
+        Assert.Contains(
+            relatedComponents.EnumerateArray(),
+            item => item.GetProperty("typeCode").GetString() == "AIR-RECEIVER");
+        Assert.Contains(
+            relatedComponents.EnumerateArray(),
+            item => item.GetProperty("typeCode").GetString() == "LINE-FILTER");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+        Assert.Equal(0, await db.Assets.CountAsync());
+        Assert.Equal(0, await db.PreventiveMaintenancePlans.CountAsync());
+        Assert.Equal(0, await db.ControlledFormTemplates.CountAsync());
+    }
+
 
 }

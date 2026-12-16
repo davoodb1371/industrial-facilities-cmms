@@ -82,14 +82,14 @@ void main() {
   testWidgets('opens controlled forms and documents workspace', (tester) async {
     await tester.pumpWidget(const MaterialAppForTest());
 
-    final card = find.text('فرم‌ها و مستندات');
+    final card = find.text('فرم‌های اجرایی و سوابق');
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
     await tester.tap(card);
     await tester.pumpAndSettle();
 
-    expect(find.text('فرم‌ها و مستندات کنترل‌شده'), findsOneWidget);
-    expect(find.text('ورود دمو و دریافت فرم‌ها'), findsOneWidget);
+    expect(find.text('قالب‌های اجرایی و گزارش‌های ثبت‌شده'), findsOneWidget);
+    expect(find.text('ورود دمو و دریافت قالب‌ها و سوابق'), findsOneWidget);
   });
 }
 

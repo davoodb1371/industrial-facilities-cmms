@@ -131,7 +131,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         builder: (dialogContext, setDialogState) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            title: const Text('طراحی فرم کنترل‌شده و نسخه‌دار'),
+            title: const Text('طراحی قالب اجرایی نسخه‌دار'),
             content: SizedBox(
               width: 640,
               height: 600,
@@ -141,7 +141,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     controller: code,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
-                      labelText: 'کد سند *',
+                      labelText: 'کد قالب *',
                       hintText: 'مثلاً FM-MNT-001',
                     ),
                   ),
@@ -151,7 +151,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: category.text,
-                    decoration: const InputDecoration(labelText: 'نوع سند'),
+                    decoration: const InputDecoration(labelText: 'نوع فرم اجرایی'),
                     items: const [
                       DropdownMenuItem(value: 'inspection', child: Text('چک‌لیست بازرسی')),
                       DropdownMenuItem(value: 'maintenance', child: Text('فرم نگهداری پیشگیرانه')),
@@ -170,7 +170,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     minLines: 2,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'هدف فرم / دستورالعمل تکمیل',
+                      labelText: 'هدف فرم و راهنمای ثبت گزارش',
                     ),
                   ),
                   const Divider(height: 28),
@@ -193,7 +193,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'هر فیلد هنگام تکمیل فرم اعتبارسنجی می‌شود. انتشار مجدد یک کد سند، نسخهٔ جدید می‌سازد و سوابق نسخه‌های قبلی را حفظ می‌کند.',
+                    'هر فیلد هنگام ثبت گزارش اعتبارسنجی می‌شود. انتشار مجدد یک کد قالب، نسخهٔ جدید می‌سازد و گزارش‌های ثبت‌شده با نسخه قبلی را تغییر نمی‌دهد.',
                   ),
                   const SizedBox(height: 10),
                   for (var index = 0; index < drafts.length; index++)
@@ -365,7 +365,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     try {
       await api.createFormTemplate(body);
       await _load();
-      _message('قالب منتشر شد؛ نسخهٔ قبلی غیرفعال شد و سابقه آن حفظ شد.');
+      _message('قالب اجرایی منتشر شد؛ نسخه قبلی برای حفظ سوابق غیرفعال شد.');
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -377,7 +377,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     final api = _api;
     if (api == null) return;
     if (_sites.isEmpty) {
-      _message('برای ثبت فرم ابتدا باید سایت تعریف شود.');
+      _message('برای ثبت گزارش ابتدا باید سایت تعریف شود.');
       return;
     }
     final result = await showDialog<Map<String, dynamic>>(
@@ -394,7 +394,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     try {
       await api.createFormSubmission(result);
       await _load();
-      _message('فرم ثبت شد و در سوابق قابل بازیابی است.');
+      _message('گزارش ثبت شد و در سوابق قابل بازیابی است.');
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -404,32 +404,88 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
 
   void _showSubmission(Map<String, dynamic> item) {
     final values = item['values'] as Map? ?? const {};
-    final pretty = const JsonEncoder.withIndent('  ').convert(values);
+    final snapshot = item['schemaSnapshot'] as Map? ?? const {};
+    final fields = (snapshot['fields'] as List? ?? const [])
+        .map((field) => Map<String, dynamic>.from(field as Map))
+        .toList();
+    final labels = <String, String>{
+      for (final field in fields)
+        field['code'].toString(): field['label'].toString(),
+    };
+    final submittedAt = DateTime.tryParse(
+      (item['submittedAtUtc'] ?? '').toString(),
+    )?.toLocal();
+    final dateText = submittedAt == null
+        ? (item['submittedAtUtc'] ?? '—').toString()
+        : submittedAt.year.toString() + '/' +
+            submittedAt.month.toString().padLeft(2, '0') + '/' +
+            submittedAt.day.toString().padLeft(2, '0') + '  ' +
+            submittedAt.hour.toString().padLeft(2, '0') + ':' +
+            submittedAt.minute.toString().padLeft(2, '0');
+
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          (item['templateTitle'] ?? 'فرم ثبت‌شده').toString(),
+          'گزارش: ' + (item['templateTitle'] ?? 'گزارش ثبت‌شده').toString(),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         content: SizedBox(
-          width: 540,
+          width: 560,
           child: SingleChildScrollView(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'کد: ' +
-                      item['templateCode'].toString() +
-                      '  |  نسخه: ' +
-                      item['templateVersion'].toString(),
+                  'کد قالب: ' + item['templateCode'].toString() +
+                      '  •  نسخه: ' + item['templateVersion'].toString(),
+                ),
+                const SizedBox(height: 5),
+                Text('زمان ثبت: ' + dateText),
+                const SizedBox(height: 5),
+                Text('سایت: ' + _relatedName(_sites, item['siteId'])),
+                Text('تجهیز: ' + _relatedName(_assets, item['assetId'])),
+                Text('دستورکار: ' + _relatedName(_orders, item['workOrderId'])),
+                const Divider(height: 24),
+                const Text(
+                  'نتایج ثبت‌شده',
+                  style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
-                const Text('پاسخ‌های ثبت‌شده'),
-                const SizedBox(height: 6),
-                SelectableText(pretty),
+                for (final entry in values.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F8F9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            labels[entry.key.toString()] ?? entry.key.toString(),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF607780),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            _submissionValueText(entry.value),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF213F4A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -450,7 +506,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               );
             },
             icon: const Icon(Icons.print_outlined),
-            label: const Text('چاپ و PDF A4'),
+            label: const Text('چاپ گزارش A4 / PDF'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -474,7 +530,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         textDirection: TextDirection.rtl,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('فرم‌ها و مستندات کنترل‌شده'),
+            title: const Text('قالب‌های اجرایی و گزارش‌های ثبت‌شده'),
             actions: [
               if (_api != null)
                 IconButton(
@@ -507,8 +563,34 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           child: ListView(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                             children: [
+                              const Card(
+                                color: Color(0xFFF2F7F7),
+                                child: Padding(
+                                  padding: EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'تفاوت قالب و گزارش چیست؟',
+                                        style: TextStyle(fontWeight: FontWeight.w800),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        'قالب اجرایی، چک‌لیست و فیلدهایی را تعریف می‌کند که باید ثبت شوند. گزارش ثبت‌شده، نتیجه واقعی یک بازدید یا کار انجام‌شده است که به سایت، تجهیز و در صورت انتخاب، دستورکار متصل می‌شود.',
+                                        style: TextStyle(height: 1.65, fontSize: 12),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        'این بخش فعلاً مخزن دفترچه‌های OEM، نقشه‌ها و فایل‌های فنی نیست؛ اینجا قالب‌ها و گزارش‌های اجرای آن‌ها مدیریت می‌شوند.',
+                                        style: TextStyle(height: 1.6, fontSize: 11, color: Color(0xFF637780)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
                               Text(
-                                'قالب‌های فعال (' + _templates.length.toString() + ')',
+                                'قالب‌های آماده ثبت گزارش (' + _templates.length.toString() + ')',
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               const SizedBox(height: 8),
@@ -516,13 +598,13 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                 const Card(
                                   child: Padding(
                                     padding: EdgeInsets.all(16),
-                                    child: Text('هنوز قالبی منتشر نشده است. با «قالب جدید» اولین فرم را بسازید.'),
+                                    child: Text('هنوز قالب اجرایی منتشر نشده است. ابتدا قالبی برای بازدید، سرویس، تعمیرات یا ایمنی بسازید.'),
                                   ),
                                 ),
                               ..._templates.map(_templateCard),
                               const SizedBox(height: 20),
                               Text(
-                                'سوابق تکمیل فرم (' + _submissions.length.toString() + ')',
+                                'گزارش‌های ثبت‌شده (' + _submissions.length.toString() + ')',
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               const SizedBox(height: 8),
@@ -530,13 +612,13 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                 const Card(
                                   child: Padding(
                                     padding: EdgeInsets.all(16),
-                                    child: Text('هنوز فرمی ثبت نشده است.'),
+                                    child: Text('هنوز گزارشی ثبت نشده است. پس از انتخاب یک قالب و ثبت نتیجه کار، گزارش اینجا نگهداری می‌شود.'),
                                   ),
                                 ),
                               ..._submissions.map(_submissionCard),
                               const SizedBox(height: 12),
                               const Text(
-                                'نسخهٔ قالب هنگام ثبت فرم ذخیره می‌شود؛ تغییرات بعدی قالب، سوابق قبلی را تغییر نمی‌دهد.',
+                                'هر گزارش، نسخه قالبی را که با آن ثبت شده حفظ می‌کند؛ ویرایش یا انتشار نسخه جدید، گزارش‌های قبلی را تغییر نمی‌دهد.',
                                 textAlign: TextAlign.center,
                               ),
                             ],
@@ -548,6 +630,67 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
           ),
         ),
       );
+
+  String _formCategoryLabel(Object? category) {
+    switch (category?.toString()) {
+      case 'operation':
+        return 'بازدید اپراتوری';
+      case 'inspection':
+        return 'بازرسی';
+      case 'maintenance':
+        return 'نگهداری و سرویس';
+      case 'overhaul':
+        return 'تعمیرات اساسی';
+      case 'safety':
+        return 'ایمنی';
+      case 'statutory-inspection':
+        return 'بازرسی تخصصی / قانونی';
+      case 'quality':
+        return 'کنترل کیفیت';
+      default:
+        return 'فرم اجرایی';
+    }
+  }
+
+  String _submissionActionLabel(Object? category) {
+    switch (category?.toString()) {
+      case 'operation':
+        return 'ثبت نتیجه بازدید';
+      case 'inspection':
+        return 'ثبت نتیجه بازرسی';
+      case 'maintenance':
+        return 'ثبت گزارش سرویس';
+      case 'overhaul':
+        return 'ثبت گزارش اورهال';
+      case 'safety':
+        return 'ثبت نتیجه ایمنی';
+      case 'statutory-inspection':
+        return 'ثبت گزارش بازرس ذی‌صلاح';
+      case 'quality':
+        return 'ثبت نتیجه کنترل کیفیت';
+      default:
+        return 'ثبت گزارش اجرایی';
+    }
+  }
+
+  String _submissionValueText(Object? value) {
+    if (value == null) return '—';
+    if (value is bool) return value ? 'بله' : 'خیر';
+    if (value is List) return value.map((item) => item.toString()).join('، ');
+    if (value is Map) return const JsonEncoder.withIndent('  ').convert(value);
+    final text = value.toString().trim();
+    return text.isEmpty ? '—' : text;
+  }
+
+  String _relatedName(List<Map<String, dynamic>> records, Object? id) {
+    if (id == null || id.toString().isEmpty) return 'متصل نشده';
+    for (final record in records) {
+      if (record['id'].toString() == id.toString()) {
+        return (record['name'] ?? record['title'] ?? record['code'] ?? id).toString();
+      }
+    }
+    return id.toString();
+  }
 
   Color _formCategoryColor(Object? category) {
     switch (category?.toString()) {
@@ -636,12 +779,23 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
             ),
             const SizedBox(height: 12),
             Text(
-              template['code'].toString() + '  •  ' + template['category'].toString(),
+              template['code'].toString() + '  •  ' + _formCategoryLabel(template['category']),
               style: const TextStyle(color: Color(0xFF82949D), fontSize: 10),
             ),
+            if ((template['description'] ?? '').toString().trim().isNotEmpty) ...[
+              const SizedBox(height: 7),
+              Text(
+                template['description'].toString(),
+                style: const TextStyle(
+                  color: Color(0xFF526D78),
+                  fontSize: 11,
+                  height: 1.65,
+                ),
+              ),
+            ],
             const SizedBox(height: 5),
             Text(
-              'تعداد فیلدها: ' + fields.length.toString(),
+              'فیلدهای قابل ثبت: ' + fields.length.toString(),
               style: const TextStyle(
                 color: Color(0xFF536F7B),
                 fontSize: 11,
@@ -654,7 +808,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               child: FilledButton.tonalIcon(
                 onPressed: _loading ? null : () => _fillTemplate(template),
                 icon: const Icon(Icons.edit_note_rounded),
-                label: const Text('تکمیل فرم'),
+                label: Text(_submissionActionLabel(template['category'])),
               ),
             ),
           ],
@@ -663,23 +817,40 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     );
   }
 
-  Widget _submissionCard(Map<String, dynamic> item) => Card(
-        child: ListTile(
-          leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
-          title: Text((item['templateTitle'] ?? '').toString()),
-          subtitle: Text(
-            item['templateCode'].toString() +
-                ' v' +
-                item['templateVersion'].toString() +
-                '  |  ' +
-                item['submittedAtUtc'].toString(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => _showSubmission(item),
+  String _formatSubmissionDate(Object? value) {
+    final date = DateTime.tryParse((value ?? '').toString())?.toLocal();
+    if (date == null) return (value ?? '—').toString();
+    String two(int part) => part.toString().padLeft(2, '0');
+    return date.year.toString() + '/' + two(date.month) + '/' +
+        two(date.day) + '  ' + two(date.hour) + ':' + two(date.minute);
+  }
+
+  Widget _submissionCard(Map<String, dynamic> item) {
+    final assetName = _relatedName(_assets, item['assetId']);
+    final orderNumber = _relatedName(_orders, item['workOrderId']);
+    final contextLabel = [
+      if (item['assetId'] != null) 'تجهیز: ' + assetName,
+      if (item['workOrderId'] != null) 'دستورکار: ' + orderNumber,
+    ].join(' • ');
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
+        title: Text((item['templateTitle'] ?? '').toString()),
+        subtitle: Text(
+          item['templateCode'].toString() +
+              '  •  نسخه ' +
+              item['templateVersion'].toString() +
+              '  •  ' +
+              _formatSubmissionDate(item['submittedAtUtc']) +
+              (contextLabel.isEmpty ? '' : '\n' + contextLabel),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
         ),
-      );
+        trailing: const Icon(Icons.chevron_left),
+        onTap: () => _showSubmission(item),
+      ),
+    );
+  }
 
   Widget _offlineCacheBanner() => const Card(
         color: Color(0xFFFFF3CD),
@@ -715,7 +886,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت فرم‌ها'),
+                child: const Text('ورود دمو و دریافت قالب‌ها و سوابق'),
               ),
             ],
           ),
@@ -1393,7 +1564,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: Text(
-            'تکمیل ' + widget.template['title'].toString(),
+            'ثبت گزارش - ' + widget.template['title'].toString(),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1402,9 +1573,19 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
             height: 520,
             child: ListView(
               children: [
+                const Card(
+                  color: Color(0xFFF2F7F7),
+                  child: Padding(
+                    padding: EdgeInsets.all(11),
+                    child: Text(
+                      'اینجا نتیجه واقعی بازدید یا کاری را که انجام شده ثبت می‌کنید. این فرم به‌تنهایی دستورکار صادر نمی‌کند یا کار را خاتمه نمی‌دهد؛ برای اتصال سوابق، تجهیز و در صورت وجود دستورکار مربوط را انتخاب کنید.',
+                      style: TextStyle(fontSize: 11, height: 1.65),
+                    ),
+                  ),
+                ),
                 DropdownButtonFormField<String>(
                   initialValue: _siteId,
-                  decoration: const InputDecoration(labelText: 'سایت *'),
+                  decoration: const InputDecoration(labelText: 'سایت محل انجام *'),
                   items: widget.sites
                       .map((item) => DropdownMenuItem<String>(
                             value: item['id'].toString(),
@@ -1424,14 +1605,15 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   initialValue: _assetId,
-                  decoration: const InputDecoration(labelText: 'تجهیز مرتبط (اختیاری)'),
+                  decoration: const InputDecoration(labelText: 'تجهیز مربوط به این گزارش (اختیاری)'),
                   items: [
                     const DropdownMenuItem<String?>(
                       value: null,
                       child: Text('بدون انتخاب تجهیز'),
                     ),
                     ...widget.assets
-                        .where((item) => item['siteId'].toString() == _siteId)
+                        .where((item) => item['siteId'].toString() == _siteId &&
+                            (_assetId == null || item['id']?.toString() == _assetId))
                         .map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(
@@ -1440,13 +1622,16 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                               ),
                             )),
                   ],
-                  onChanged: (value) => setState(() => _assetId = value),
+                  onChanged: (value) => setState(() {
+                    _assetId = value;
+                    _workOrderId = null;
+                  }),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   initialValue: _workOrderId,
                   decoration: const InputDecoration(
-                    labelText: 'دستورکار مرتبط (اختیاری)',
+                    labelText: 'دستورکار مربوط به این گزارش (اختیاری)',
                   ),
                   items: [
                     const DropdownMenuItem<String?>(
@@ -1454,7 +1639,10 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                       child: Text('بدون اتصال به دستورکار'),
                     ),
                     ...widget.workOrders
-                        .where((item) => item['siteId'].toString() == _siteId)
+                        .where((item) =>
+                            item['siteId'].toString() == _siteId &&
+                            (_assetId == null ||
+                                item['assetId']?.toString() == _assetId))
                         .map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(
@@ -1493,7 +1681,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
             ),
             FilledButton(
               onPressed: _submit,
-              child: const Text('ثبت فرم'),
+              child: const Text('ثبت گزارش در سوابق'),
             ),
           ],
         ),

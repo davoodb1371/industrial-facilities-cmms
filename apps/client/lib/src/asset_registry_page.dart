@@ -20,6 +20,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _families = [];
   List<Map<String, dynamic>> _locations = [];
+  List<Map<String, dynamic>>? _referenceEquipmentCandidates;
   bool _loading = false;
   String _search = '';
 
@@ -652,7 +653,535 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     return depth;
   }
 
-   Future<void> _createAsset() async {
+   String _normalizeEquipmentSearch(String value) => value
+      .trim()
+      .toLowerCase()
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll('‌', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  Future<Map<String, String>> _ensureReferenceEquipmentType(
+    PreventiveMaintenanceApiClient api,
+    Map<String, dynamic> familyDefinition,
+    Map<String, dynamic> typeDefinition,
+  ) async {
+    final familyCode = familyDefinition['code'].toString();
+    var families = await api.listAssetFamilies();
+    Map<String, dynamic>? family;
+    for (final item in families) {
+      if (item['code'].toString().toUpperCase() == familyCode.toUpperCase()) {
+        family = item;
+        break;
+      }
+    }
+    if (family == null) {
+      try {
+        family = await api.createAssetFamily({
+          'code': familyCode,
+          'name': familyDefinition['name'],
+          'description': familyDefinition['description'],
+        });
+      } on ApiException {
+        families = await api.listAssetFamilies();
+        for (final item in families) {
+          if (item['code'].toString().toUpperCase() == familyCode.toUpperCase()) {
+            family = item;
+            break;
+          }
+        }
+        if (family == null) rethrow;
+      }
+    }
+
+    final familyId = family['id'].toString();
+    var types = await api.listAssetTypes(familyId);
+    Map<String, dynamic>? assetType;
+    final typeCode = typeDefinition['code'].toString();
+    for (final item in types) {
+      if (item['code'].toString().toUpperCase() == typeCode.toUpperCase()) {
+        assetType = item;
+        break;
+      }
+    }
+    if (assetType == null) {
+      try {
+        assetType = await api.createAssetType(familyId, {
+          'code': typeCode,
+          'name': typeDefinition['name'],
+          'description': typeDefinition['description'],
+          'specificationSchema': {
+            'fields': typeDefinition['fields'] as List? ?? const [],
+          },
+        });
+      } on ApiException {
+        types = await api.listAssetTypes(familyId);
+        for (final item in types) {
+          if (item['code'].toString().toUpperCase() == typeCode.toUpperCase()) {
+            assetType = item;
+            break;
+          }
+        }
+        if (assetType == null) rethrow;
+      }
+    }
+
+    return {
+      'familyId': familyId,
+      'typeId': assetType['id'].toString(),
+    };
+  }
+
+  String _referenceEquipmentIdentity(Map<String, dynamic> item) =>
+      item['familyCode'].toString().toUpperCase() +
+      '|' +
+      item['code'].toString().toUpperCase();
+
+  String _referenceFrequencyLabel(Object? value) {
+    switch (value?.toString().toLowerCase()) {
+      case 'days':
+        return 'روز';
+      case 'weeks':
+        return 'هفته';
+      case 'months':
+        return 'ماه';
+      case 'years':
+        return 'سال';
+      default:
+        return value?.toString() ?? '';
+    }
+  }
+
+  List<String> _referenceEquipmentKeywords(Map<String, dynamic> item) {
+    final key = _referenceEquipmentIdentity(item);
+    const aliases = <String, List<String>>{
+      'AIR|SCREW-COMPRESSOR': [
+        'کمپرسور باد',
+        'کمپرسور هوا',
+        'کمپرسور اسکرو',
+        'کمپرسور هوای فشرده',
+        'ایستگاه کمپرسور',
+        'air compressor',
+        'rotary screw compressor',
+        'screw compressor',
+      ],
+      'AIR|RECIPROCATING-COMPRESSOR': [
+        'کمپرسور باد',
+        'کمپرسور هوا',
+        'کمپرسور پیستونی',
+        'کمپرسور رفت و برگشتی',
+        'کمپرسور پیستون',
+        'piston compressor',
+        'reciprocating compressor',
+      ],
+      'AIR|CENTRIFUGAL-COMPRESSOR': [
+        'کمپرسور باد',
+        'کمپرسور هوا',
+        'کمپرسور سانتریفیوژ',
+        'کمپرسور گریز از مرکز',
+        'centrifugal compressor',
+      ],
+      'AIR|AIR-DRYER': [
+        'درایر هوا',
+        'خشک کن هوا',
+        'خشک کن هوای فشرده',
+        'air dryer',
+      ],
+      'AIR|AIR-RECEIVER': [
+        'مخزن باد',
+        'مخزن هوای فشرده',
+        'رسیور هوا',
+        'air receiver',
+      ],
+      'AIR|LINE-FILTER': [
+        'فیلتر کمپرسور',
+        'فیلتر هوای فشرده',
+        'فیلتر خط هوا',
+        'air line filter',
+      ],
+      'ROT|CENTRIFUGAL-PUMP': [
+        'پمپ آب',
+        'پمپ سانتریفیوژ',
+        'پمپ گریز از مرکز',
+        'centrifugal pump',
+      ],
+      'ROT|ELECTRIC-MOTOR': [
+        'الکتروموتور',
+        'موتور الکتریکی',
+        'electric motor',
+      ],
+      'GEN|DIESEL-GENERATOR': [
+        'دیزل ژنراتور',
+        'ژنراتور',
+        'مولد برق',
+        'diesel generator',
+      ],
+      'BOI|STEAM-BOILER': [
+        'دیگ بخار',
+        'بویلر',
+        'steam boiler',
+      ],
+      'HVAC|CHILLER': [
+        'چیلر',
+        'chiller',
+      ],
+      'FLU|PRESSURE-VESSEL': [
+        'مخزن تحت فشار',
+        'pressure vessel',
+      ],
+      'FIR|FIRE-PUMP': [
+        'پمپ آتش نشانی',
+        'پمپ آتش‌نشانی',
+        'fire pump',
+      ],
+      'LFT|OVERHEAD-CRANE': [
+        'جرثقیل سقفی',
+        'overhead crane',
+      ],
+    };
+    return aliases[key] ?? const [];
+  }
+
+  Future<void> _createAssetWithAssistant() async {
+    final api = _api;
+    if (api == null) {
+      _message('ابتدا به سرویس متصل شوید.');
+      return;
+    }
+    if (_sites.isEmpty) {
+      _message('ابتدا سایت کارخانه را تعریف کنید.');
+      return;
+    }
+
+    var candidates = _referenceEquipmentCandidates;
+    if (candidates == null) {
+      setState(() => _loading = true);
+      try {
+        final response = await api.getReferenceEquipmentCatalog();
+        final families = (response['families'] as List? ?? const [])
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        candidates = <Map<String, dynamic>>[];
+        for (final family in families) {
+          final types = (family['types'] as List? ?? const [])
+              .map((item) => Map<String, dynamic>.from(item as Map));
+          for (final type in types) {
+            candidates.add({
+              ...type,
+              'familyCode': family['code'].toString(),
+              'familyName': family['name'].toString(),
+              'familyDescription': family['description'].toString(),
+            });
+          }
+        }
+        _referenceEquipmentCandidates = candidates;
+      } catch (error) {
+        _message('دریافت کتابخانه مرجع تجهیزات انجام نشد: ' + _errorText(error));
+        return;
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
+    }
+    if (!mounted || candidates.isEmpty) {
+      _message('کتابخانه مرجع نوع تجهیز خالی است؛ می‌توانید تجهیز را دستی ثبت کنید.');
+      return;
+    }
+
+    final query = TextEditingController();
+    String? selectedIdentity;
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final normalizedQuery = _normalizeEquipmentSearch(query.text);
+          final filtered = candidates!.where((type) {
+            if (normalizedQuery.isEmpty) return true;
+            final terms = <String>[
+              type['name'].toString(),
+              type['description'].toString(),
+              type['code'].toString(),
+              type['familyName'].toString(),
+              ..._referenceEquipmentKeywords(type),
+            ];
+            final queryTokens = normalizedQuery
+                .split(' ')
+                .where((token) => token.length > 1)
+                .toList();
+            return terms.any((term) {
+              final normalizedTerm = _normalizeEquipmentSearch(term);
+              if (normalizedTerm.contains(normalizedQuery) ||
+                  normalizedQuery.contains(normalizedTerm)) {
+                return true;
+              }
+              return queryTokens.isNotEmpty &&
+                  queryTokens.every((token) => normalizedTerm.contains(token));
+            });
+          }).toList();
+
+          const featuredTypes = [
+            'AIR|SCREW-COMPRESSOR',
+            'AIR|RECIPROCATING-COMPRESSOR',
+            'AIR|CENTRIFUGAL-COMPRESSOR',
+            'ROT|CENTRIFUGAL-PUMP',
+            'AIR|AIR-DRYER',
+            'AIR|AIR-RECEIVER',
+            'GEN|DIESEL-GENERATOR',
+            'BOI|STEAM-BOILER',
+            'HVAC|CHILLER',
+            'FLU|PRESSURE-VESSEL',
+          ];
+          filtered.sort((left, right) {
+            final leftRank = featuredTypes.indexOf(_referenceEquipmentIdentity(left));
+            final rightRank = featuredTypes.indexOf(_referenceEquipmentIdentity(right));
+            final normalizedLeftRank = leftRank < 0 ? featuredTypes.length : leftRank;
+            final normalizedRightRank = rightRank < 0 ? featuredTypes.length : rightRank;
+            return normalizedLeftRank.compareTo(normalizedRightRank);
+          });
+          final matches = normalizedQuery.isEmpty
+              ? filtered.take(10).toList()
+              : filtered.take(24).toList();
+          final identities = matches.map(_referenceEquipmentIdentity).toSet();
+          if (selectedIdentity != null &&
+              !identities.contains(selectedIdentity)) {
+            selectedIdentity = null;
+          }
+
+          String cadenceSummary(Map<String, dynamic> type) {
+            final cadences =
+                (type['suggestedMaintenance'] as List? ?? const [])
+                    .map((item) => Map<String, dynamic>.from(item as Map))
+                    .toList();
+            if (cadences.isEmpty) return 'بسته PM مرجع برای این نوع در کتابخانه تعریف نشده است.';
+            return cadences.take(5).map((cadence) {
+              final interval = (cadence['intervalValue'] as num?)?.toInt() ?? 1;
+              final frequency = _referenceFrequencyLabel(cadence['frequency']);
+              final intervalText = interval == 1
+                  ? 'هر ' + frequency
+                  : 'هر ' + interval.toString() + ' ' + frequency;
+              final title = cadence['title'].toString();
+              final reviewNote = cadence['isOverhaulReview'] == true
+                  ? ' — بازنگری مهندسی دامنه، نه الزام اورهال در این فاصله'
+                  : '';
+              return title + ' (' + intervalText + ')' + reviewNote;
+            }).join(' • ');
+          }
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('راهنمای هوشمند ایجاد تجهیز'),
+              content: SizedBox(
+                width: 620,
+                height: 610,
+                child: ListView(
+                  children: [
+                    const Text(
+                      'نام تجهیز، نوع آن یا عبارتی از پلاک را جست‌وجو کن. پیشنهادها از کتابخانه مرجع خود DABERIA می‌آیند؛ خانواده، مشخصات فنی و وجود برنامه نگهداری مرتبط نیز نمایش داده می‌شود.',
+                      style: TextStyle(height: 1.7),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: query,
+                      autofocus: true,
+                      onChanged: (_) => setDialogState(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'چه تجهیزی می‌خواهی ایجاد کنی؟',
+                        hintText: 'مثلاً کمپرسور باد، پمپ آب، دیگ بخار، چیلر',
+                        prefixIcon: Icon(Icons.search_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (normalizedQuery.isEmpty)
+                      const Text(
+                        'چند پیشنهاد مرجع؛ برای جست‌وجوی نوع‌های دیگر نام تجهیز را وارد کن.',
+                        style: TextStyle(fontSize: 11, color: Color(0xFF667C85)),
+                      ),
+                    if (matches.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Text(
+                            'نوعی با این عبارت پیدا نشد. می‌توانی از «ثبت دستی / نوع سفارشی» استفاده کنی؛ در این حالت بسته PM مرجع فقط در صورت وجود نوع منطبق نصب خواهد شد.',
+                            style: TextStyle(height: 1.7),
+                          ),
+                        ),
+                      ),
+                    for (final type in matches)
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          selected: selectedIdentity == _referenceEquipmentIdentity(type),
+                          onTap: () => setDialogState(
+                            () => selectedIdentity = _referenceEquipmentIdentity(type),
+                          ),
+                          leading: Icon(
+                            selectedIdentity == _referenceEquipmentIdentity(type)
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            color: const Color(0xFF287B69),
+                          ),
+                          title: Text(
+                            type['name'].toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(type['familyName'].toString() + ' • ' + type['description'].toString()),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'فیلدهای شناسنامه: ' +
+                                      ((type['fields'] as List?)?.length ?? 0).toString(),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  type['hasStandardMaintenance'] == true
+                                      ? 'بسته مرجع: ' +
+                                          ((type['suggestedForms'] as List?)?.length ?? 0).toString() +
+                                          ' قالب اجرایی • ' +
+                                          ((type['suggestedMaintenance'] as List?)?.length ?? 0).toString() +
+                                          ' برنامه پیشنهادی'
+                                      : 'بسته PM مرجع: هنوز تعریف نشده',
+                                  style: TextStyle(
+                                    color: type['hasStandardMaintenance'] == true
+                                        ? const Color(0xFF287B69)
+                                        : const Color(0xFF8A6B36),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (type['hasStandardMaintenance'] == true) ...[
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    cadenceSummary(type),
+                                    style: const TextStyle(fontSize: 10, height: 1.5),
+                                  ),
+                                ],
+                                if ((type['recommendedSystemComponents'] as List? ?? const []).isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'اجزای همراه پیشنهادی برای بررسی در سطح سامانه:',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF415D68),
+                                    ),
+                                  ),
+                                  for (final rawComponent in (type['recommendedSystemComponents'] as List))
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '• ' +
+                                            rawComponent['role'].toString() +
+                                            ' (' +
+                                            rawComponent['familyCode'].toString() +
+                                            '/' +
+                                            rawComponent['typeCode'].toString() +
+                                            '): ' +
+                                            rawComponent['reason'].toString(),
+                                        style: const TextStyle(fontSize: 10, height: 1.5),
+                                      ),
+                                    ),
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 5),
+                                    child: Text(
+                                      'این اجزا فقط پیشنهاد هستند؛ هرکدام را که واقعاً در کارخانه وجود دارد جداگانه ثبت کن.',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        height: 1.5,
+                                        color: Color(0xFF8A6B36),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (selectedIdentity != null)
+                      const Card(
+                        color: Color(0xFFFFF7E8),
+                        child: Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text(
+                            'توجه: تناوب‌ها و فرم‌های مرجع فقط نقطه شروع هستند. پیش از اجرا باید با سازنده، مدل/سریال، شرایط کاری، ساعات کارکرد، الزامات سایت و مقررات محل تطبیق داده شوند. نصب بسته مرجع هیچ دستورکاری صادر نمی‌کند.',
+                            style: TextStyle(height: 1.7, fontSize: 11),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('انصراف'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, {'manual': true}),
+                  child: const Text('ثبت دستی / نوع سفارشی'),
+                ),
+                FilledButton(
+                  onPressed: selectedIdentity == null
+                      ? null
+                      : () {
+                          for (final type in matches) {
+                            if (_referenceEquipmentIdentity(type) == selectedIdentity) {
+                              Navigator.pop(dialogContext, type);
+                              break;
+                            }
+                          }
+                        },
+                  child: const Text('ادامه با پیشنهاد انتخاب‌شده'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    query.dispose();
+    if (selected == null || !mounted) return;
+    if (selected['manual'] == true) {
+      await _createAsset();
+      return;
+    }
+
+    final familyDefinition = {
+      'code': selected['familyCode'],
+      'name': selected['familyName'],
+      'description': selected['familyDescription'],
+    };
+    setState(() => _loading = true);
+    Map<String, String>? selection;
+    try {
+      selection = await _ensureReferenceEquipmentType(api, familyDefinition, selected);
+      await _load();
+    } catch (error) {
+      _message('آماده‌سازی نوع تجهیز کامل نشد: ' + _errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+    if (!mounted || selection == null) return;
+
+    await _createAsset(
+      initialFamilyId: selection['familyId'],
+      initialTypeId: selection['typeId'],
+      suggestedName: selected['name'].toString(),
+      installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
+    );
+  }
+
+  Future<void> _createAsset({
+    String? initialFamilyId,
+    String? initialTypeId,
+    String? suggestedName,
+    bool installStandardMaintenanceAfterCreate = false,
+  }) async {
     final api = _api;
     if (api == null) {
       _message('ابتدا به سرویس متصل شوید.');
@@ -663,14 +1192,22 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       return;
     }
 
-    var familyId = _families.first['id'].toString();
+    var familyId = _families.any(
+      (item) => item['id'].toString() == initialFamilyId,
+    )
+        ? initialFamilyId!
+        : _families.first['id'].toString();
     var types = await api.listAssetTypes(familyId);
     if (!mounted) return;
-    var typeId = types.isEmpty ? null : types.first['id'].toString();
+    var typeId = types.any((item) => item['id'].toString() == initialTypeId)
+        ? initialTypeId
+        : types.isEmpty
+            ? null
+            : types.first['id'].toString();
 
     final code = TextEditingController();
     final tag = TextEditingController();
-    final name = TextEditingController();
+    final name = TextEditingController(text: suggestedName ?? '');
     final manufacturer = TextEditingController();
     final model = TextEditingController();
     final serial = TextEditingController();
@@ -754,7 +1291,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              title: const Text('ثبت شناسنامه تجهیز'),
+              title: Text(suggestedName == null ? 'ثبت شناسنامه تجهیز' : 'شناسنامه ' + suggestedName),
               content: SizedBox(
                 width: 620,
                 height: 600,
@@ -975,6 +1512,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                       ? null
                       : () {
                           if (code.text.trim().isEmpty || name.text.trim().isEmpty) {
+                            _message('کد و نام تجهیز برای ایجاد شناسنامه الزامی است.');
                             return;
                           }
                           final specifications = <String, dynamic>{};
@@ -992,17 +1530,33 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                             } else {
                               final raw = specificationControllers[fieldCode]?.text.trim() ?? '';
                               if (raw.isEmpty) {
-                                if (field['required'] == true) return;
+                                if (field['required'] == true) {
+                                  _message(
+                                    'فیلد الزامی «' +
+                                        field['label'].toString() +
+                                        '» را از روی پلاک یا مدرک فنی وارد کنید.',
+                                  );
+                                  return;
+                                }
                                 continue;
                               }
                               if (dataType == 'decimal') {
                                 value = double.tryParse(raw.replaceAll(',', '.'));
-                                if (value == null) return;
+                                if (value == null || !(value as double).isFinite) {
+                                  _message('فیلد «' + field['label'].toString() + '» باید عدد معتبر باشد.');
+                                  return;
+                                }
                               } else if (dataType == 'integer') {
                                 value = int.tryParse(raw);
-                                if (value == null) return;
+                                if (value == null) {
+                                  _message('فیلد «' + field['label'].toString() + '» باید عدد صحیح باشد.');
+                                  return;
+                                }
                               } else if (dataType == 'date') {
-                                if (DateTime.tryParse(raw) == null) return;
+                                if (DateTime.tryParse(raw) == null || raw.length != 10) {
+                                  _message('تاریخ «' + field['label'].toString() + '» باید به‌صورت YYYY-MM-DD باشد.');
+                                  return;
+                                }
                                 value = raw;
                               } else {
                                 value = raw;
@@ -1051,9 +1605,77 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
 
     setState(() => _loading = true);
     try {
-      await api.createAsset(body);
+      final createdAsset = await api.createAsset(body);
       await _load();
       _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
+      if (suggestedName != null && !installStandardMaintenanceAfterCreate) {
+        _message(
+          'نوع فنی ثبت شد، اما بسته PM مرجع برای این نوع موجود نیست. برنامه اختصاصی را با دفترچه OEM و تأیید مسئول فنی تعریف کنید.',
+        );
+      }
+
+      if (installStandardMaintenanceAfterCreate && mounted) {
+        var assetId = (createdAsset['id'] ?? '').toString();
+        if (assetId.isEmpty) {
+          final refreshedAssets = await api.listAssetRegistry();
+          for (final item in refreshedAssets) {
+            if (item['code'].toString() == body['code'].toString()) {
+              assetId = item['id'].toString();
+              break;
+            }
+          }
+        }
+
+        if (assetId.isEmpty) {
+          _message('تجهیز ثبت شد، اما شناسه آن برای نصب بسته مرجع دریافت نشد.');
+          return;
+        }
+
+        final installPackage = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('بسته نگهداری مرجع را اضافه کنم؟'),
+              content: Text(
+                'برای «${body['name']}» می‌توان برنامه‌های PM و فرم‌های اجرایی مرتبط با نوع ${suggestedName ?? 'تجهیز'} را از کتابخانه مرجع نصب کرد. این کار هیچ دستورکاری صادر نمی‌کند؛ تناوب‌ها و حدود پذیرش باید پیش از اجرا با دفترچه OEM و شرایط کارخانه تأیید شوند.',
+                style: const TextStyle(height: 1.7),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('فعلاً نه'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('نصب برنامه‌ها و فرم‌های مرجع'),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        if (installPackage == true && mounted) {
+          setState(() => _loading = true);
+          try {
+            final result = await api.installStandardMaintenanceForAsset(assetId);
+            final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
+            final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
+            final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+            _message(
+              'بسته مرجع نصب شد: $plansCreated برنامه PM و $formsCreated قالب اجرایی؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است. تناوب و دستورالعمل را مسئول فنی تأیید کند.',
+            );
+            await _load();
+          } catch (error) {
+            _message(
+              'شناسنامه تجهیز ثبت شده، اما نصب بسته مرجع انجام نشد. از صفحه تجهیز دوباره تلاش کنید. ' +
+                  _errorText(error),
+            );
+          } finally {
+            if (mounted) setState(() => _loading = false);
+          }
+        }
+      }
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -1175,12 +1797,30 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
               PopupMenuButton<String>(
                 tooltip: 'تعریف ساختار تجهیزات',
                 onSelected: (value) {
+                  if (value == 'assistant') _createAssetWithAssistant();
+                  if (value == 'manualAsset') _createAsset();
                   if (value == 'family') _createFamily();
                   if (value == 'type') _createType();
                   if (value == 'catalog') _installStarterCatalog();
                   if (value == 'location') _createFunctionalLocation();
                 },
                 itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'assistant',
+                    child: ListTile(
+                      leading: Icon(Icons.auto_awesome_rounded),
+                      title: Text('راهنمای هوشمند افزودن تجهیز'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'manualAsset',
+                    child: ListTile(
+                      leading: Icon(Icons.add_box_outlined),
+                      title: Text('ثبت دستی تجهیز'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
                   PopupMenuItem(
                     value: 'family',
                     child: ListTile(
@@ -1224,9 +1864,9 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         ),
         floatingActionButton: apiConnected
             ? FloatingActionButton.extended(
-                onPressed: _loading ? null : _createAsset,
-                icon: const Icon(Icons.add),
-                label: const Text('ثبت تجهیز'),
+                onPressed: _loading ? null : _createAssetWithAssistant,
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: const Text('افزودن هوشمند تجهیز'),
               )
             : null,
         body: SafeArea(

@@ -317,8 +317,8 @@ class _AppHomePageState extends State<AppHomePage> {
                               ),
                               _ModuleCard(
                                 icon: Icons.fact_check_rounded,
-                                title: 'فرم‌ها و مستندات',
-                                subtitle: 'فرم‌های کنترل‌شده و چاپ A4',
+                                title: 'فرم‌های اجرایی و سوابق',
+                                subtitle: 'قالب‌های بازرسی و سرویس، گزارش اجرا و چاپ A4',
                                 accent: const Color(0xFF528A69),
                                 onTap: () => _open(context, const FormsDocumentsPage()),
                               ),

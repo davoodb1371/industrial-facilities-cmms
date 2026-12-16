@@ -1,6 +1,6 @@
 final industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
   {
-    'code': 'ROTATING',
+    'code': 'ROT',
     'name': 'تجهیزات دوار',
     'description': 'پمپ‌ها، کمپرسورها، موتورها، گیربکس‌ها و فن‌ها',
     'types': [
@@ -14,17 +14,6 @@ final industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
           _f('motorPowerKw', 'توان موتور (کیلووات)', 'decimal'),
           _f('ratedSpeedRpm', 'سرعت نامی (دور بر دقیقه)', 'integer'),
           _f('sealType', 'نوع آب‌بند', 'enum', options: ['مکانیکی', 'نخ گرافیتی', 'مغناطیسی', 'سایر'], required: false),
-        ],
-      },
-      {
-        'code': 'AIR-COMPRESSOR',
-        'name': 'کمپرسور هوا',
-        'description': 'کمپرسور اسکرو، پیستونی یا سانتریفیوژ',
-        'fields': [
-          _f('compressorTechnology', 'فناوری کمپرسور', 'enum', options: ['اسکرو', 'پیستونی', 'سانتریفیوژ', 'اسکرال', 'سایر']),
-          _f('capacityM3Min', 'ظرفیت (مترمکعب بر دقیقه)', 'decimal'),
-          _f('workingPressureBar', 'فشار کاری (bar)', 'decimal'),
-          _f('motorPowerKw', 'توان موتور (کیلووات)', 'decimal'),
         ],
       },
       {
@@ -59,6 +48,86 @@ final industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
           _f('staticPressurePa', 'فشار استاتیک (پاسکال)', 'decimal'),
           _f('motorPowerKw', 'توان موتور (کیلووات)', 'decimal'),
           _f('fanTechnology', 'نوع فن', 'enum', options: ['سانتریفیوژ', 'محوری', 'جریان مختلط']),
+        ],
+      },
+    ],
+  },
+  {
+    'code': 'AIR',
+    'name': 'هوای فشرده',
+    'description': 'کمپرسور اسکرو، درایر، مخزن هوای فشرده و فیلترهای خط',
+    'types': [
+      {
+        'code': 'SCREW-COMPRESSOR',
+        'name': 'کمپرسور اسکرو',
+        'description': 'کمپرسور اسکرو روغنی یا بدون روغن؛ بسته نگهداری مرجع برای این نوع موجود است',
+        'keywords': ['کمپرسور هوا', 'کمپرسور باد', 'کمپرسور اسکرو', 'کمپرسور هوای فشرده', 'air compressor'],
+        'referenceMaintenancePackage': true,
+        'fields': [
+          _f('capacityM3Min', 'ظرفیت نامی (m³/min)', 'decimal'),
+          _f('workingPressureBar', 'فشار کاری (bar)', 'decimal'),
+          _f('motorPowerKw', 'توان موتور (kW)', 'decimal'),
+          _f('oilType', 'نوع روغن/سیال روانکار', 'text', required: false),
+        ],
+      },
+      {
+        'code': 'RECIPROCATING-COMPRESSOR',
+        'name': 'کمپرسور پیستونی / رفت‌وبرگشتی',
+        'description': 'کمپرسور جابه‌جایی مثبت پیستونی؛ برنامه سازنده باید بر اساس مدل و سیکل بار دریافت شود',
+        'fields': [
+          _f('capacityM3Min', 'ظرفیت نامی (m³/min)', 'decimal'),
+          _f('workingPressureBar', 'فشار کاری (bar)', 'decimal'),
+          _f('motorPowerKw', 'توان موتور (kW)', 'decimal'),
+          _f('numberOfStages', 'تعداد مراحل تراکم', 'integer', required: false),
+          _f('lubricationType', 'نوع روانکاری', 'text', required: false),
+        ],
+      },
+      {
+        'code': 'CENTRIFUGAL-COMPRESSOR',
+        'name': 'کمپرسور سانتریفیوژ',
+        'description': 'کمپرسور دینامیکی گریز از مرکز؛ برنامه سازنده باید با منحنی عملکرد و شرایط فرایندی تطبیق شود',
+        'fields': [
+          _f('capacityM3Min', 'ظرفیت نامی (m³/min)', 'decimal'),
+          _f('workingPressureBar', 'فشار خروجی/کاری (bar)', 'decimal'),
+          _f('motorPowerKw', 'توان موتور (kW)', 'decimal'),
+          _f('ratedSpeedRpm', 'سرعت نامی (rpm)', 'integer', required: false),
+          _f('numberOfStages', 'تعداد مراحل تراکم', 'integer', required: false),
+        ],
+      },
+      {
+        'code': 'AIR-DRYER',
+        'name': 'درایر هوای فشرده',
+        'description': 'درایر تبریدی یا جذبی',
+        'keywords': ['خشک کن هوا', 'درایر هوا', 'air dryer'],
+        'referenceMaintenancePackage': true,
+        'fields': [
+          _f('dryerTechnology', 'فناوری درایر', 'enum', options: ['تبریدی', 'جذبی', 'سایر']),
+          _f('ratedFlowM3Min', 'دبی نامی (m³/min)', 'decimal'),
+          _f('pressureDewPointC', 'نقطه شبنم فشاری (°C)', 'decimal'),
+        ],
+      },
+      {
+        'code': 'AIR-RECEIVER',
+        'name': 'مخزن هوای فشرده',
+        'description': 'مخزن ذخیره و بالانس هوای فشرده',
+        'keywords': ['مخزن باد', 'مخزن هوای فشرده', 'رسیور', 'air receiver'],
+        'referenceMaintenancePackage': true,
+        'fields': [
+          _f('volumeM3', 'حجم (m³)', 'decimal'),
+          _f('designPressureBar', 'فشار طراحی (bar)', 'decimal'),
+          _f('designTemperatureC', 'دمای طراحی (°C)', 'decimal'),
+        ],
+      },
+      {
+        'code': 'LINE-FILTER',
+        'name': 'فیلتر خط هوای فشرده',
+        'description': 'فیلتر ذرات، روغن یا رطوبت در شبکه هوای فشرده',
+        'keywords': ['فیلتر کمپرسور', 'فیلتر خط هوا', 'فیلتر هوای فشرده', 'line filter'],
+        'referenceMaintenancePackage': true,
+        'fields': [
+          _f('filterGrade', 'کلاس فیلتراسیون', 'text'),
+          _f('ratedFlowM3Min', 'دبی نامی (m³/min)', 'decimal'),
+          _f('maxDifferentialPressureBar', 'حد اختلاف فشار (bar)', 'decimal'),
         ],
       },
     ],

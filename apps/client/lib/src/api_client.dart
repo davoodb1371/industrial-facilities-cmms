@@ -16,52 +16,110 @@ class ApiException implements Exception {
 
 class DemoApiSession {
   static const demoUserId = '99999999-9999-4999-8999-999999999999';
+  static const _demoUsername = 'demo-admin';
+  static const _demoPassword = 'Demo-Only-2026!';
+  static const _demoTenantId = '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001';
+  static const _authModeKey = 'ifcmms.session.authMode';
+  static const _localDemoAuthMode = 'local-demo';
+  static const _manualAuthMode = 'manual';
 
   static String baseUrl = 'http://127.0.0.1:5080';
   static String bearerToken = '';
   static bool offlineReadOnlyMode = false;
+  static bool localDemoMode = false;
+  static bool _legacyLocalDemoCandidate = false;
 
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
-
   static void beginReadCycle() => offlineReadOnlyMode = false;
 
   static Future<void> configure({
     required String url,
     required String token,
+    bool localDemo = false,
   }) async {
     baseUrl = url.trim().replaceFirst(RegExp(r'/+$'), '');
     bearerToken = token.trim();
     offlineReadOnlyMode = false;
-    await _secureStorage.write(
-      key: 'ifcmms.session.baseUrl',
-      value: baseUrl,
-    );
-    await _secureStorage.write(
-      key: 'ifcmms.session.bearerToken',
-      value: bearerToken,
-    );
+    localDemoMode = localDemo;
+    _legacyLocalDemoCandidate = false;
+    await _secureStorage.write(key: 'ifcmms.session.baseUrl', value: baseUrl);
+    await _secureStorage.write(key: _authModeKey, value: localDemo ? _localDemoAuthMode : _manualAuthMode);
+    if (localDemo) {
+      await _secureStorage.delete(key: 'ifcmms.session.bearerToken');
+    } else {
+      await _secureStorage.write(key: 'ifcmms.session.bearerToken', value: bearerToken);
+    }
   }
 
   static Future<bool> restoreSession() async {
     if (bearerToken.isNotEmpty) return true;
     try {
-      final savedToken =
-          await _secureStorage.read(key: 'ifcmms.session.bearerToken');
-      final savedUrl =
-          await _secureStorage.read(key: 'ifcmms.session.baseUrl');
-      if (savedToken == null || savedToken.trim().isEmpty) return false;
-      bearerToken = savedToken;
+      final savedUrl = await _secureStorage.read(key: 'ifcmms.session.baseUrl');
+      final savedAuthMode = await _secureStorage.read(key: _authModeKey);
+      final savedToken = await _secureStorage.read(key: 'ifcmms.session.bearerToken');
       if (savedUrl != null && savedUrl.trim().isNotEmpty) {
         baseUrl = savedUrl.trim().replaceFirst(RegExp(r'/+$'), '');
       }
+      localDemoMode = savedAuthMode == _localDemoAuthMode;
+      _legacyLocalDemoCandidate = savedAuthMode == null &&
+          savedToken != null &&
+          _isBundledWindowsApi(baseUrl) &&
+          _looksLikeLegacyDemoToken(savedToken);
+      if (localDemoMode) return await refreshLocalDemoSession();
+      if (savedToken == null || savedToken.trim().isEmpty) return false;
+      bearerToken = savedToken;
+      return true;
+    } catch (_) {
+      bearerToken = '';
+      localDemoMode = false;
+      _legacyLocalDemoCandidate = false;
+      return false;
+    }
+  }
+
+  static bool get canRefreshLocalDemo => localDemoMode || _legacyLocalDemoCandidate;
+
+  static bool _isBundledWindowsApi(String url) {
+    if (!Platform.isWindows) return false;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    return uri.scheme == 'http' &&
+        uri.port == 5080 &&
+        (host == '127.0.0.1' || host == 'localhost' || host == '::1');
+  }
+
+  static bool _looksLikeLegacyDemoToken(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return false;
+      final normalized = base64Url.normalize(parts[1]);
+      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      return payload is Map &&
+          payload['sub'] == demoUserId &&
+          payload['name'] == _demoUsername &&
+          payload['tenant_id'] == _demoTenantId;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> refreshLocalDemoSession() async {
+    if (!canRefreshLocalDemo) return false;
+    try {
+      final token = await requestDevelopmentToken(baseUrl: baseUrl, username: _demoUsername, password: _demoPassword);
+      bearerToken = token;
+      localDemoMode = true;
+      _legacyLocalDemoCandidate = false;
+      await _secureStorage.write(key: _authModeKey, value: _localDemoAuthMode);
+      await _secureStorage.delete(key: 'ifcmms.session.bearerToken');
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  static PreventiveMaintenanceApiClient get client =>
-      PreventiveMaintenanceApiClient(
+  static PreventiveMaintenanceApiClient get client => PreventiveMaintenanceApiClient(
         baseUrl: baseUrl,
         bearerToken: bearerToken,
       );
@@ -74,7 +132,7 @@ class PreventiveMaintenanceApiClient {
   }) : baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
 
   final String baseUrl;
-  final String bearerToken;
+  String bearerToken;
 
   Future<List<Map<String, dynamic>>> listPlans() =>
       _getList('/api/v1/preventive-maintenance/plans');
@@ -258,6 +316,9 @@ class PreventiveMaintenanceApiClient {
   Future<Map<String, dynamic>> createAsset(Map<String, dynamic> body) async =>
       _asMap(await _request('POST', '/api/v1/assets', body: body));
 
+  Future<Map<String, dynamic>> getReferenceEquipmentCatalog() async =>
+      _asMap(await _request('GET', '/api/v1/reference-plant/catalog'));
+
   Future<Map<String, dynamic>> installReferencePlant({
     required String siteId,
     required List<String> familyCodes,
@@ -436,6 +497,7 @@ class PreventiveMaintenanceApiClient {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    bool allowDemoReauthentication = true,
   }) async {
     final uri = Uri.parse(baseUrl + path);
     if (!uri.hasScheme ||
@@ -481,6 +543,21 @@ class PreventiveMaintenanceApiClient {
           decoded = jsonDecode(responseText);
         } on FormatException {
           decoded = responseText;
+        }
+      }
+
+      if (response.statusCode == 401 &&
+          allowDemoReauthentication &&
+          DemoApiSession.canRefreshLocalDemo) {
+        final renewed = await DemoApiSession.refreshLocalDemoSession();
+        if (renewed) {
+          bearerToken = DemoApiSession.bearerToken;
+          return await _request(
+            method,
+            path,
+            body: body,
+            allowDemoReauthentication: false,
+          );
         }
       }
 
