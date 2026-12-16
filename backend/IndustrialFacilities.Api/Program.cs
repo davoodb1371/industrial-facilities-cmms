@@ -22,6 +22,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
 builder.Services.AddScoped<DevelopmentDemoSeeder>();
+builder.Services.AddScoped<PreventiveMaintenanceDueOrderService>();
+builder.Services.AddHostedService<PreventiveMaintenanceScheduler>();
 builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
