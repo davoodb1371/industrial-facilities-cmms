@@ -65,15 +65,21 @@ class DemoApiSession {
       final savedUrl =
           await _secureStorage.read(key: 'ifcmms.session.baseUrl');
       // Keep the selected API host even when the bearer token has expired or
-      // was rejected. This lets a mobile user re-authenticate to the same
-      // factory server after the app is restarted.
+      // was rejected, so a mobile user can sign in to the same factory server.
       if (savedUrl != null && savedUrl.trim().isNotEmpty) {
-        baseUrl = savedUrl.trim().replaceFirst(RegExp(r'/+
+        var normalizedUrl = savedUrl.trim();
+        while (normalizedUrl.endsWith('/')) {
+          normalizedUrl = normalizedUrl.substring(0, normalizedUrl.length - 1);
+        }
+        baseUrl = normalizedUrl;
+      }
+      if (savedToken == null || savedToken.trim().isEmpty) return false;
+      bearerToken = savedToken;
+      return true;
     } catch (_) {
       return false;
     }
   }
-
   static PreventiveMaintenanceApiClient get client =>
       PreventiveMaintenanceApiClient(
         baseUrl: baseUrl,
