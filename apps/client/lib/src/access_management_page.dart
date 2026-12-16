@@ -194,9 +194,21 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                               Expanded(child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('کاربر ' + _shortId(userId), style: const TextStyle(fontWeight: FontWeight.w900)),
+                                  Text(
+                                    (member['displayName'] ?? '').toString().trim().isEmpty
+                                        ? 'کاربر ' + _shortId(userId)
+                                        : member['displayName'].toString(),
+                                    style: const TextStyle(fontWeight: FontWeight.w900),
+                                  ),
                                   const SizedBox(height: 3),
-                                  Text(userId, style: const TextStyle(fontSize: 9, color: Color(0xFF82949B))),
+                                  Text(
+                                    [
+                                      userId,
+                                      if ((member['email'] ?? '').toString().trim().isNotEmpty)
+                                        member['email'].toString().trim(),
+                                    ].join(' • '),
+                                    style: const TextStyle(fontSize: 9, color: Color(0xFF82949B)),
+                                  ),
                                 ],
                               )),
                               Chip(
