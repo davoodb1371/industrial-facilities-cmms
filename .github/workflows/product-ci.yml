@@ -196,7 +196,8 @@ jobs:
         run: |
           $mainPath = "windows/runner/main.cpp"
           $mainSource = Get-Content -Raw $mainPath
-          $mainUpdated = [regex]::Replace($mainSource, 'window\.Create\(L"[^"]+"', 'window.Create(L"DABERIA"', 1)
+          $titlePattern = [regex]::new('window\.Create\(L"[^"]+"')
+          $mainUpdated = $titlePattern.Replace($mainSource, 'window.Create(L"DABERIA"', 1)
           if ($mainUpdated -eq $mainSource) {
             throw "Could not locate the Windows runner window title."
           }
@@ -205,8 +206,10 @@ jobs:
           $resourcePath = "windows/runner/Runner.rc"
           if (Test-Path $resourcePath) {
             $resourceSource = Get-Content -Raw $resourcePath
-            $resourceSource = [regex]::Replace($resourceSource, '(VALUE "FileDescription",\s*)"[^"]+"', '$1"DABERIA"', 1)
-            $resourceSource = [regex]::Replace($resourceSource, '(VALUE "ProductName",\s*)"[^"]+"', '$1"DABERIA"', 1)
+            $fileDescriptionPattern = [regex]::new('(VALUE "FileDescription",\s*)"[^"]+"')
+            $productNamePattern = [regex]::new('(VALUE "ProductName",\s*)"[^"]+"')
+            $resourceSource = $fileDescriptionPattern.Replace($resourceSource, '$1"DABERIA"', 1)
+            $resourceSource = $productNamePattern.Replace($resourceSource, '$1"DABERIA"', 1)
             Set-Content -Path $resourcePath -Value $resourceSource -Encoding utf8
           }
       - name: Resolve packages
