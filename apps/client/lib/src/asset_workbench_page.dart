@@ -1996,7 +1996,7 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
                 Row(
                   children: [
                     Expanded(child: Text('نیروی مسئول: ' + _lookup(order['assignedToDisplayName']), style: const TextStyle(fontSize: 9))),
-                    Expanded(child: Text('تاریخ صدور: ' + _displayDate(order['createdAtUtc']), style: const TextStyle(fontSize: 9))),
+                    Expanded(child: Text('تاریخ صدور: ' + _displayDate(order['requestedAtUtc']), style: const TextStyle(fontSize: 9))),
                   ],
                 ),
               ],
