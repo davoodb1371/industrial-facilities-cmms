@@ -170,12 +170,18 @@ class PreventiveMaintenanceApiClient {
       _getList('/api/v1/access/members');
 
   Future<Map<String, dynamic>> saveTenantMember(
-    String userId,
-    List<String> roleCodes,
-  ) async => _asMap(await _request(
+    String userId, {
+    required String displayName,
+    String? email,
+    required List<String> roleCodes,
+  }) async => _asMap(await _request(
         'PUT',
         '/api/v1/access/members/' + userId,
-        body: {'roleCodes': roleCodes},
+        body: {
+          'displayName': displayName,
+          'email': email,
+          'roleCodes': roleCodes,
+        },
       ));
 
   Future<void> revokeTenantMember(String userId) async {
