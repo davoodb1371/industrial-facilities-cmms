@@ -156,7 +156,7 @@ public static partial class FormManagementEndpoints
     {
         var template = await db.ControlledFormTemplates.AsNoTracking()
             .SingleOrDefaultAsync(
-                x => x.Id == request.TemplateId && x.TenantId == actor.TenantId && x.IsActive,
+                x => x.Id == request.TemplateId && x.TenantId == actor.TenantId,
                 cancellationToken);
         if (template is null) return Results.NotFound();
 
@@ -176,15 +176,20 @@ public static partial class FormManagementEndpoints
             if (!assetExists) return Invalid("assetId", "The asset must belong to the selected site and tenant.");
         }
 
+        WorkOrder? linkedWorkOrder = null;
         if (request.WorkOrderId.HasValue)
         {
-            var workOrderExists = await db.WorkOrders.AsNoTracking().AnyAsync(
+            linkedWorkOrder = await db.WorkOrders.AsNoTracking().SingleOrDefaultAsync(
                 x => x.Id == request.WorkOrderId.Value &&
                      x.TenantId == actor.TenantId &&
                      x.SiteId == request.SiteId,
                 cancellationToken);
-            if (!workOrderExists) return Invalid("workOrderId", "The work order must belong to the selected site and tenant.");
+            if (linkedWorkOrder is null)
+                return Invalid("workOrderId", "The work order must belong to the selected site and tenant.");
         }
+
+        if (!template.IsActive && linkedWorkOrder?.FormTemplateId != template.Id)
+            return Invalid("templateId", "قالب غیرفعال فقط برای تکمیل دستورکاری مجاز است که همین نسخه فرم از ابتدا به آن متصل شده باشد.");
 
         using var schemaDocument = JsonDocument.Parse(template.SchemaJson);
         if (!SpecificationSchemaValidator.TryValidateValues(
