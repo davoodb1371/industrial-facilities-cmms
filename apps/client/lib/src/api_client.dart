@@ -85,6 +85,14 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssets() =>
       _getList('/api/v1/preventive-maintenance/assets');
 
+  Future<Map<String, dynamic>> installStandardMaintenanceForAsset(
+    String assetId,
+  ) async => _asMap(await _request(
+        'POST',
+        '/api/v1/reference-plant/assets/' + assetId + '/install-maintenance',
+        body: const {},
+      ));
+
   Future<List<Map<String, dynamic>>> listSites() =>
       _getList('/api/v1/sites');
 
