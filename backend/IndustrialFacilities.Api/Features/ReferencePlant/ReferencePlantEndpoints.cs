@@ -14,6 +14,9 @@ public static class ReferencePlantEndpoints
 
     public static IEndpointRouteBuilder MapReferencePlantEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/v1/reference-plant/catalog", GetReferenceCatalog)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("ListReferenceEquipmentCatalog");
         endpoints.MapPost("/api/v1/reference-plant/install", InstallAsync)
             .RequireAuthorization(AuthenticationPolicies.AssetWrite)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
@@ -24,6 +27,82 @@ public static class ReferencePlantEndpoints
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallAssetMaintenanceLibrary");
         return endpoints;
+    }
+
+    private static IResult GetReferenceCatalog()
+    {
+        var families = FamilyDefinitions.Select(family => new
+        {
+            code = family.Code,
+            name = family.Name,
+            description = family.Description,
+            types = TypeDefinitions
+                .Where(type => string.Equals(
+                    type.FamilyCode,
+                    family.Code,
+                    StringComparison.OrdinalIgnoreCase))
+                .Select(type =>
+                {
+                    var equipment = AssetDefinitions.FirstOrDefault(asset =>
+                        string.Equals(asset.FamilyCode, family.Code, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(asset.TypeCode, type.Code, StringComparison.OrdinalIgnoreCase));
+                    var cadences = equipment is null
+                        ? Array.Empty<ReferenceCadence>()
+                        : GetCadences(equipment).ToArray();
+                    var requiredFormCodes = cadences
+                        .Select(cadence => cadence.FormCode)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    var forms = GetFormDefinitions([type])
+                        .Where(form => requiredFormCodes.Contains(form.Code))
+                        .GroupBy(form => form.Code, StringComparer.OrdinalIgnoreCase)
+                        .Select(group => group.First())
+                        .ToArray();
+
+                    return new
+                    {
+                        code = type.Code,
+                        name = type.Name,
+                        description = type.Description,
+                        fields = type.Fields.Select(field => new
+                        {
+                            code = field.Code,
+                            label = field.Label,
+                            dataType = field.DataType,
+                            required = false,
+                            options = field.Options
+                        }),
+                        hasStandardMaintenance = cadences.Length > 0 && forms.Length > 0,
+                        dailyOperatorRound = equipment?.DailyRound ?? false,
+                        overhaulEngineeringReview = equipment?.OverhaulReview ?? false,
+                        suggestedMaintenance = cadences.Select(cadence => new
+                        {
+                            code = cadence.Code,
+                            title = cadence.Title,
+                            frequency = cadence.Frequency,
+                            intervalValue = cadence.IntervalValue,
+                            formCode = cadence.FormCode,
+                            isOverhaulReview = cadence.IsOverhaulReview
+                        }),
+                        suggestedForms = forms.Select(form => new
+                        {
+                            code = form.Code,
+                            title = form.Title,
+                            category = form.Category,
+                            description = form.Description
+                        }),
+                        reviewNote = "این موارد پیشنهاد کتابخانه مرجع هستند، نه دستورالعمل تأییدشده سازنده. تناوب، حدود پذیرش، قطعات، ابزار، صلاحیت اجراکننده و الزامات قانونی باید با مدل/سریال OEM و شرایط همین سایت تطبیق و توسط مسئول فنی تأیید شوند."
+                    };
+                })
+                .ToArray()
+        }).ToArray();
+
+        return Results.Ok(new
+        {
+            families,
+            source = "DABERIA reference equipment and maintenance catalog",
+            note = "این فهرست فقط نوع‌ها و الگوهای مرجع را نمایش می‌دهد؛ هیچ تجهیز، برنامه PM، فرم یا دستورکاری ایجاد نمی‌کند."
+        });
     }
 
     private static async Task<IResult> InstallAssetMaintenanceLibraryAsync(
