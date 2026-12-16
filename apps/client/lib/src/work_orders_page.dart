@@ -1042,11 +1042,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                         icon: const Icon(Icons.receipt_long_outlined, size: 17),
                                                         label: const Text('چاپ گزارش اجرا'),
                                                       ),
-                                                    if (status == 'open' && _assignees.isNotEmpty)
+                                                    if ((status == 'open' || status == 'assigned') && _assignees.isNotEmpty)
                                                       OutlinedButton.icon(
                                                         onPressed: _loading ? null : () => _assign(order),
                                                         icon: const Icon(Icons.person_add_alt_1, size: 16),
-                                                        label: const Text('ارجاع به تکنسین'),
+                                                        label: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارجاع به تکنسین'),
                                                       ),
                                                     if (status == 'assigned')
                                                       FilledButton.tonalIcon(
