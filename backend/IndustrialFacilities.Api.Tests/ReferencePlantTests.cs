@@ -226,12 +226,18 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.True(compressor.GetProperty("hasStandardMaintenance").GetBoolean());
         Assert.True(compressor.GetProperty("dailyOperatorRound").GetBoolean());
         Assert.True(compressor.GetProperty("overhaulEngineeringReview").GetBoolean());
-        Assert.Contains(
-            compressor.GetProperty("fields").EnumerateArray(),
-            field => field.GetProperty("code").GetString() == "capacityM3Min");
-        Assert.Contains(
-            compressor.GetProperty("fields").EnumerateArray(),
-            field => field.GetProperty("code").GetString() == "workingPressureBar");
+        var capacityField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "capacityM3Min");
+        Assert.True(capacityField.GetProperty("required").GetBoolean());
+        var pressureField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "workingPressureBar");
+        Assert.True(pressureField.GetProperty("required").GetBoolean());
+        var powerField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "motorPowerKw");
+        Assert.True(powerField.GetProperty("required").GetBoolean());
+        var oilField = compressor.GetProperty("fields").EnumerateArray()
+            .Single(field => field.GetProperty("code").GetString() == "oilType");
+        Assert.False(oilField.GetProperty("required").GetBoolean());
         Assert.Contains(
             compressor.GetProperty("suggestedMaintenance").EnumerateArray(),
             cadence => cadence.GetProperty("code").GetString() == "M");
