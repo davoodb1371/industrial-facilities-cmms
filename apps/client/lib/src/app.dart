@@ -647,7 +647,7 @@ class _AppHomePageState extends State<AppHomePage> {
             SizedBox(width: 9),
             Expanded(
               child: Text(
-                'IFCMMS  •  سامانه مدیریت دارایی و نگهداری تأسیسات صنعتی',
+                'DABERIA  •  دابریا | مهندسی دارایی و نگهداری',
                 style: TextStyle(
                   color: Color(0xFF607D88),
                   fontSize: 10,
