@@ -129,6 +129,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
       _selectSection(_referenceSection);
     } else if (page is FormsDocumentsPage) {
       _selectSection(_formsSection);
+    } else {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => page),
+      );
+      if (mounted) await _loadDashboard();
     }
   }
 
