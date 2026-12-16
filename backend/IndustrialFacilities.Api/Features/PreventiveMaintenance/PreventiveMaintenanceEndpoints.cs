@@ -191,6 +191,13 @@ public static class PreventiveMaintenanceEndpoints
         if (!plan.IsActive) return Results.Conflict(new { error = "برنامه غیرفعال است و دستورکار نمی‌گیرد." });
         if (plan.Version != request.ExpectedVersion)
             return Results.Conflict(new { error = "برنامه توسط کاربر دیگری تغییر کرده است؛ فهرست را تازه‌سازی کنید." });
+        if (!plan.FormTemplateId.HasValue)
+            return Results.Conflict(new { error = "قبل از صدور دستورکار، یک چک‌لیست اجرایی به برنامه متصل کنید." });
+        var hasActiveChecklist = await db.ControlledFormTemplates.AsNoTracking().AnyAsync(
+            x => x.Id == plan.FormTemplateId.Value && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (!hasActiveChecklist)
+            return Results.Conflict(new { error = "نسخه فعال چک‌لیست این برنامه پیدا نشد؛ ابتدا آن را بازبینی و ذخیره کنید." });
 
         var dueOn = request.DueOn ?? plan.NextDueOn;
         if (dueOn != plan.NextDueOn)
