@@ -600,15 +600,6 @@ Future<String> requestDevelopmentToken({
     client.close(force: true);
   }
 }
-), '');
-      }
-      if (savedToken == null || savedToken.trim().isEmpty) return false;
-      bearerToken = savedToken;
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
 
   static PreventiveMaintenanceApiClient get client =>
       PreventiveMaintenanceApiClient(
