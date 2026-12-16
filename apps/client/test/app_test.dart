@@ -62,7 +62,7 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
 
-    expect(find.text('گزارش‌های مدیریتی و شاخص‌ها'), findsOneWidget);
+    expect(find.text('گزارش عملیات نگهداری'), findsOneWidget);
     expect(find.text('ورود دمو و محاسبه شاخص‌ها'), findsOneWidget);
   });
 
