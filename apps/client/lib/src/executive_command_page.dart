@@ -64,6 +64,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     setState(() {
       _hasSession = false;
       _connected = false;
+      _activeSection = _dashboardSection;
       _assets = [];
       _orders = [];
       _duePlans = [];
