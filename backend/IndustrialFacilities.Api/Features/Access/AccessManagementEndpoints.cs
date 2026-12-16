@@ -1,6 +1,7 @@
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Security;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
 namespace IndustrialFacilities.Api.Features.Access;
@@ -38,6 +39,8 @@ public static class AccessManagementEndpoints
 
         return Results.Ok(memberships.Select(member => new TenantMemberResponse(
             member.UserId,
+            member.DisplayName,
+            member.Email,
             member.IsActive && member.RevokedAtUtc == null,
             rolesByMembership.GetValueOrDefault(member.Id, Array.Empty<string>()),
             member.CreatedAtUtc,
@@ -52,8 +55,21 @@ public static class AccessManagementEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (userId == Guid.Empty || request.RoleCodes is null || request.RoleCodes.Length == 0)
-            return Invalid("roles", "شناسه کاربر و حداقل یک نقش باید مشخص شود.");
+        var displayName = request.DisplayName?.Trim();
+        var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant();
+        if (userId == Guid.Empty || string.IsNullOrWhiteSpace(displayName) || displayName.Length > 160)
+            return Invalid("displayName", "شناسه کاربر و نام نمایشی معتبر الزامی است.");
+        if (email is { Length: > 254 } || (email is not null && !new EmailAddressAttribute().IsValid(email)))
+            return Invalid("email", "نشانی ایمیل واردشده معتبر نیست.");
+        if (request.RoleCodes is null || request.RoleCodes.Length == 0)
+            return Invalid("roles", "حداقل یک نقش باید انتخاب شود.");
+
+        var duplicateEmail = email is not null && await db.TenantMemberships.AsNoTracking().AnyAsync(
+            x => x.TenantId == actor.TenantId && x.UserId != userId &&
+                 x.IsActive && x.Email != null && x.Email.ToLower() == email,
+            cancellationToken);
+        if (duplicateEmail)
+            return Results.Conflict(new { error = "این ایمیل قبلاً به عضو دیگری در همین سازمان اختصاص یافته است." });
 
         var roles = request.RoleCodes.Select(x => x.Trim()).Distinct(StringComparer.Ordinal).ToArray();
         var unknown = roles.Where(x => !TenantRoleCodes.All.Contains(x)).ToArray();
@@ -70,6 +86,8 @@ public static class AccessManagementEndpoints
                 Id = Guid.NewGuid(),
                 TenantId = actor.TenantId,
                 UserId = userId,
+                DisplayName = displayName,
+                Email = email,
                 IsActive = true,
                 CreatedAtUtc = now,
                 CreatedByUserId = actor.UserId,
@@ -81,6 +99,8 @@ public static class AccessManagementEndpoints
         {
             if (!membership.IsActive && roles.Contains(TenantRoleCodes.TenantAdmin) == false && userId == actor.UserId)
                 return Results.Conflict(new { error = "مدیر جاری نمی‌تواند دسترسی مدیریتی خودش را حذف کند." });
+            membership.DisplayName = displayName;
+            membership.Email = email;
             membership.IsActive = true;
             membership.RevokedAtUtc = null;
             membership.Version++;
@@ -124,7 +144,7 @@ public static class AccessManagementEndpoints
             Action = "RolesUpdated",
             OccurredAtUtc = now,
             CorrelationId = httpContext.TraceIdentifier,
-            DetailsJson = System.Text.Json.JsonSerializer.Serialize(new { userId, roles })
+            DetailsJson = System.Text.Json.JsonSerializer.Serialize(new { userId, displayName, email, roles })
         });
 
         try { await db.SaveChangesAsync(cancellationToken); }
@@ -134,7 +154,7 @@ public static class AccessManagementEndpoints
         }
 
         return Results.Ok(new TenantMemberResponse(
-            membership.UserId, membership.IsActive, roles, membership.CreatedAtUtc, membership.Version));
+            membership.UserId, membership.DisplayName, membership.Email, membership.IsActive, roles, membership.CreatedAtUtc, membership.Version));
     }
 
     private static async Task<IResult> RevokeMember(
@@ -191,10 +211,12 @@ public static class AccessManagementEndpoints
         Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
 }
 
-public sealed record UpsertTenantMemberRequest(string[] RoleCodes);
+public sealed record UpsertTenantMemberRequest(string DisplayName, string? Email, string[] RoleCodes);
 
 public sealed record TenantMemberResponse(
     Guid UserId,
+    string? DisplayName,
+    string? Email,
     bool IsActive,
     IReadOnlyList<string> RoleCodes,
     DateTimeOffset CreatedAtUtc,
