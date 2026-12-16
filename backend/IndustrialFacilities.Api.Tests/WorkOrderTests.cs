@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Domain.Enums;
+using IndustrialFacilities.Api.Domain.Entities;
+using Microsoft.Extensions.DependencyInjection;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Security;
 using Xunit;
@@ -369,4 +371,57 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.NotNull(result);
         return result;
     }
+    [Fact]
+    public async Task Technician_can_only_read_work_orders_assigned_to_their_own_user_id()
+    {
+        var assignedOrder = await CreateOrderAsync();
+        using (var assign = await _client.PostAsJsonAsync(
+            $"/api/v1/work-orders/{assignedOrder.Id}/assign",
+            new
+            {
+                assignedToUserId = ApiFactory.TestUser,
+                expectedVersion = assignedOrder.Version,
+                comment = "Assign to the first technician"
+            }))
+        {
+            Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+        }
+
+        var otherUserId = Guid.Parse("88888888-8888-4888-8888-888888888888");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+            var membershipId = Guid.NewGuid();
+            db.TenantMemberships.Add(new TenantMembership
+            {
+                Id = membershipId,
+                TenantId = ApiFactory.TenantA,
+                UserId = otherUserId,
+                DisplayName = "Technician Two",
+                IsActive = true,
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            });
+            db.TenantMembershipRoles.Add(new TenantMembershipRole
+            {
+                MembershipId = membershipId,
+                RoleCode = TenantRoleCodes.Technician,
+                AssignedAtUtc = DateTimeOffset.UtcNow,
+                AssignedByUserId = ApiFactory.TestUser
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var otherTechnician = _factory.CreateAuthenticatedClient(ApiFactory.TenantA, otherUserId);
+        using var hiddenDetails = await otherTechnician.GetAsync($"/api/v1/work-orders/{assignedOrder.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenDetails.StatusCode);
+        using var hiddenHistory = await otherTechnician.GetAsync($"/api/v1/work-orders/{assignedOrder.Id}/history");
+        Assert.Equal(HttpStatusCode.NotFound, hiddenHistory.StatusCode);
+        using var hiddenList = await otherTechnician.GetAsync("/api/v1/work-orders");
+        Assert.Equal(HttpStatusCode.OK, hiddenList.StatusCode);
+        var visible = await hiddenList.Content.ReadFromJsonAsync<List<WorkOrderResponse>>(JsonOptions);
+        Assert.NotNull(visible);
+        Assert.DoesNotContain(visible, item => item.Id == assignedOrder.Id);
+    }
+
+
 }
