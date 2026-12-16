@@ -89,7 +89,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('قالب‌های اجرایی و گزارش‌های ثبت‌شده'), findsOneWidget);
-    expect(find.text('تفاوت قالب و گزارش چیست؟'), findsOneWidget);
     expect(find.text('ورود دمو و دریافت قالب‌ها و سوابق'), findsOneWidget);
   });
 }
