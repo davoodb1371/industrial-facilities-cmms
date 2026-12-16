@@ -563,10 +563,10 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           child: ListView(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                             children: [
-                              Card(
-                                color: const Color(0xFFF2F7F7),
+                              const Card(
+                                color: Color(0xFFF2F7F7),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(14),
+                                  padding: EdgeInsets.all(14),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
