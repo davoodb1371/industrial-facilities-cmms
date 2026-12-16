@@ -292,6 +292,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 children: [
                   Text(
                     wide ? 'مرکز فرمان نگهداری و دارایی‌ها' : 'DABERIA | دابریا',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: _ink,
                       fontWeight: FontWeight.w900,
@@ -304,6 +306,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                     _lastUpdated == null
                         ? (wide ? 'نمای یکپارچه وضعیت تجهیزات و عملیات' : 'مرکز کنترل مهندسی نگهداری')
                         : 'آخرین دریافت اطلاعات: ' + _clock(_lastUpdated!),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: _muted, fontSize: 10),
                   ),
                 ],
