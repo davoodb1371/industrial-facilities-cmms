@@ -612,10 +612,29 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       _message('برای چاپ برگه کار، شناسنامه تجهیز این دستورکار در دسترس نیست.');
       return;
     }
+    Map<String, dynamic>? site;
+    for (final item in _sites) {
+      if (item['id'].toString() == order['siteId'].toString()) {
+        site = item;
+        break;
+      }
+    }
+    final assignedUserId = order['assignedToUserId']?.toString();
+    final printAsset = <String, dynamic>{
+      ...asset,
+      'siteName': site?['name'],
+      'siteCode': site?['code'],
+    };
+    final printOrder = <String, dynamic>{
+      ...order,
+      'assignedToDisplayName': assignedUserId == null || assignedUserId.isEmpty
+          ? 'تخصیص‌نیافته'
+          : _userLabel(assignedUserId),
+    };
     await showWorkOrderPrintPreview(
       context,
-      asset: asset,
-      order: order,
+      asset: printAsset,
+      order: printOrder,
       template: _templateFor(order),
     );
   }
