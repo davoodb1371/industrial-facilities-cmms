@@ -45,11 +45,26 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
   @override
   void initState() {
     super.initState();
+    DemoApiSession.sessionInvalidations.addListener(_onSessionInvalidated);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+  }
+
+  void _onSessionInvalidated() {
+    if (!mounted) return;
+    setState(() {
+      _api = null;
+      _connected = false;
+      _sites = [];
+      _siteId = null;
+      _lastResult = null;
+      _error = 'نشست ورود منقضی یا رد شد؛ دوباره وارد شوید.';
+      _token.clear();
+    });
   }
 
   @override
   void dispose() {
+    DemoApiSession.sessionInvalidations.removeListener(_onSessionInvalidated);
     _baseUrl.dispose();
     _username.dispose();
     _password.dispose();
