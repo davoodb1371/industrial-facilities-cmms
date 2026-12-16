@@ -16,6 +16,9 @@ public static class WorkOrderEndpoints
             .RequireAuthorization(AuthenticationPolicies.WorkOrderRead);
 
         group.MapGet("", ListAsync).WithName("ListWorkOrders");
+        group.MapGet("/assignees", ListAssigneesAsync)
+            .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
+            .WithName("ListWorkOrderAssignees");
         group.MapGet("/{id:guid}", GetAsync).WithName("GetWorkOrder");
         group.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetWorkOrderHistory");
         group.MapPost("", CreateAsync)
@@ -47,6 +50,7 @@ public static class WorkOrderEndpoints
         Guid? siteId,
         Guid? assetId,
         WorkOrderPriority? priority,
+        bool? assignedToMe,
         CancellationToken cancellationToken)
     {
         var query = db.WorkOrders.AsNoTracking().Where(x => x.TenantId == actor.TenantId);
@@ -54,11 +58,41 @@ public static class WorkOrderEndpoints
         if (siteId.HasValue) query = query.Where(x => x.SiteId == siteId.Value);
         if (assetId.HasValue) query = query.Where(x => x.AssetId == assetId.Value);
         if (priority.HasValue) query = query.Where(x => x.Priority == priority.Value);
+        if (assignedToMe == true) query = query.Where(x => x.AssignedToUserId == actor.UserId);
 
         var orders = await query.OrderByDescending(x => x.CreatedAtUtc)
             .Take(200)
             .ToListAsync(cancellationToken);
         return Results.Ok(orders.Select(ToResponse).ToList());
+    }
+
+    private static async Task<IResult> ListAssigneesAsync(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var assignableRoles = new[]
+        {
+            TenantRoleCodes.TenantAdmin,
+            TenantRoleCodes.AssetManager,
+            TenantRoleCodes.MaintenancePlanner,
+            TenantRoleCodes.Technician
+        };
+        var memberships = await db.TenantMemberships.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId && x.IsActive && x.RevokedAtUtc == null &&
+                db.TenantMembershipRoles.Any(role =>
+                    role.MembershipId == x.Id && assignableRoles.Contains(role.RoleCode)))
+            .OrderBy(x => x.UserId)
+            .Select(x => new { x.Id, x.UserId })
+            .ToListAsync(cancellationToken);
+        var ids = memberships.Select(x => x.Id).ToArray();
+        var roles = await db.TenantMembershipRoles.AsNoTracking()
+            .Where(x => ids.Contains(x.MembershipId) && assignableRoles.Contains(x.RoleCode))
+            .ToListAsync(cancellationToken);
+        var byMembership = roles.GroupBy(x => x.MembershipId)
+            .ToDictionary(x => x.Key, x => x.Select(item => item.RoleCode).OrderBy(item => item).ToArray());
+        return Results.Ok(memberships.Select(member =>
+            new WorkOrderAssigneeResponse(member.UserId, byMembership.GetValueOrDefault(member.Id, Array.Empty<string>()))));
     }
 
     private static async Task<IResult> GetAsync(
@@ -446,6 +480,7 @@ public sealed record CreateWorkOrderRequest(
     Guid? PreventiveMaintenancePlanId = null);
 
 public sealed record AssignWorkOrderRequest(Guid AssignedToUserId, int ExpectedVersion, string? Comment);
+public sealed record WorkOrderAssigneeResponse(Guid UserId, IReadOnlyList<string> RoleCodes);
 public sealed record ChangeWorkOrderVersionRequest(int ExpectedVersion, string? Comment);
 public sealed record CompleteWorkOrderRequest(int ExpectedVersion, string WorkPerformed, int ActualDurationMinutes, string? Comment);
 public sealed record WorkOrderStatusHistoryResponse(
