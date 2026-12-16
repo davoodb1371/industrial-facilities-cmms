@@ -48,14 +48,21 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
     final currentRoles = (member?['roleCodes'] as List? ?? const []).map((x) => x.toString()).toList();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _MemberRoleDialog(userId: member?['userId']?.toString(), roles: currentRoles),
+      builder: (_) => _MemberRoleDialog(
+        userId: member?['userId']?.toString(),
+        displayName: member?['displayName']?.toString(),
+        email: member?['email']?.toString(),
+        roles: currentRoles,
+      ),
     );
     if (result == null || !mounted) return;
     setState(() => _loading = true);
     try {
       await DemoApiSession.client.saveTenantMember(
         result['userId'] as String,
-        (result['roleCodes'] as List).map((x) => x.toString()).toList(),
+        displayName: result['displayName'] as String,
+        email: result['email'] as String?,
+        roleCodes: (result['roleCodes'] as List).map((x) => x.toString()).toList(),
       );
       await _load();
       _message('عضویت و نقش‌های کاربر ذخیره شد.');
@@ -236,8 +243,15 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
 }
 
 class _MemberRoleDialog extends StatefulWidget {
-  const _MemberRoleDialog({this.userId, required this.roles});
+  const _MemberRoleDialog({
+    this.userId,
+    this.displayName,
+    this.email,
+    required this.roles,
+  });
   final String? userId;
+  final String? displayName;
+  final String? email;
   final List<String> roles;
   @override
   State<_MemberRoleDialog> createState() => _MemberRoleDialogState();
@@ -245,6 +259,8 @@ class _MemberRoleDialog extends StatefulWidget {
 
 class _MemberRoleDialogState extends State<_MemberRoleDialog> {
   late final TextEditingController _userId;
+  late final TextEditingController _displayName;
+  late final TextEditingController _email;
   late final Set<String> _roles;
 
   static const _rolesCatalog = <(String, String, String)>[
@@ -259,12 +275,16 @@ class _MemberRoleDialogState extends State<_MemberRoleDialog> {
   void initState() {
     super.initState();
     _userId = TextEditingController(text: widget.userId ?? '');
+    _displayName = TextEditingController(text: widget.displayName ?? '');
+    _email = TextEditingController(text: widget.email ?? '');
     _roles = Set<String>.from(widget.roles);
   }
 
   @override
   void dispose() {
     _userId.dispose();
+    _displayName.dispose();
+    _email.dispose();
     super.dispose();
   }
 
@@ -284,6 +304,23 @@ class _MemberRoleDialogState extends State<_MemberRoleDialog> {
                     controller: _userId,
                     readOnly: widget.userId != null,
                     decoration: const InputDecoration(labelText: 'شناسه کاربر در سامانه ورود سازمان', hintText: 'UUID', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _displayName,
+                    decoration: const InputDecoration(
+                      labelText: 'نام و نام خانوادگی',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'ایمیل سازمانی (اختیاری)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   const Text('نقش‌های این عضو', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -308,12 +345,21 @@ class _MemberRoleDialogState extends State<_MemberRoleDialog> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
             FilledButton.icon(
-              onPressed: _userId.text.trim().isEmpty || _roles.isEmpty
+              onPressed: _userId.text.trim().isEmpty ||
+                      _displayName.text.trim().isEmpty ||
+                      _roles.isEmpty
                   ? null
                   : () {
                       final id = _userId.text.trim();
-                      if (id.isEmpty) return;
-                      Navigator.pop(context, {'userId': id, 'roleCodes': _roles.toList()});
+                      final name = _displayName.text.trim();
+                      final email = _email.text.trim();
+                      if (id.isEmpty || name.isEmpty) return;
+                      Navigator.pop(context, {
+                        'userId': id,
+                        'displayName': name,
+                        'email': email.isEmpty ? null : email,
+                        'roleCodes': _roles.toList(),
+                      });
                     },
               icon: const Icon(Icons.save_outlined),
               label: const Text('ذخیره دسترسی‌ها'),
