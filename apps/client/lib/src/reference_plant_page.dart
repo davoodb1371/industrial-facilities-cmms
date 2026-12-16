@@ -108,14 +108,22 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
   Future<void> _loadSites() async {
     final api = _api;
     if (api == null) return;
-    final sites = await api.listSites();
-    if (!mounted) return;
-    setState(() {
-      _sites = sites;
-      _connected = true;
-      _siteId = sites.isEmpty ? null : sites.first['id'].toString();
-      _error = null;
-    });
+    try {
+      final sites = await api.listSites();
+      if (!mounted) return;
+      setState(() {
+        _sites = sites;
+        _connected = true;
+        _siteId = sites.isEmpty ? null : sites.first['id'].toString();
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _connected = false;
+        _error = _friendlyError(error);
+      });
+    }
   }
 
   Future<void> _install() async {
