@@ -71,6 +71,30 @@ final industrialEquipmentStarterCatalog = <Map<String, dynamic>>[
         ],
       },
       {
+        'code': 'RECIPROCATING-COMPRESSOR',
+        'name': 'کمپرسور پیستونی / رفت‌وبرگشتی',
+        'description': 'کمپرسور جابه‌جایی مثبت پیستونی؛ برنامه سازنده باید بر اساس مدل و سیکل بار دریافت شود',
+        'fields': [
+          _f('capacityM3Min', 'ظرفیت نامی (m³/min)', 'decimal'),
+          _f('workingPressureBar', 'فشار کاری (bar)', 'decimal'),
+          _f('motorPowerKw', 'توان موتور (kW)', 'decimal'),
+          _f('numberOfStages', 'تعداد مراحل تراکم', 'integer', required: false),
+          _f('lubricationType', 'نوع روانکاری', 'text', required: false),
+        ],
+      },
+      {
+        'code': 'CENTRIFUGAL-COMPRESSOR',
+        'name': 'کمپرسور سانتریفیوژ',
+        'description': 'کمپرسور دینامیکی گریز از مرکز؛ برنامه سازنده باید با منحنی عملکرد و شرایط فرایندی تطبیق شود',
+        'fields': [
+          _f('capacityM3Min', 'ظرفیت نامی (m³/min)', 'decimal'),
+          _f('workingPressureBar', 'فشار خروجی/کاری (bar)', 'decimal'),
+          _f('motorPowerKw', 'توان موتور (kW)', 'decimal'),
+          _f('ratedSpeedRpm', 'سرعت نامی (rpm)', 'integer', required: false),
+          _f('numberOfStages', 'تعداد مراحل تراکم', 'integer', required: false),
+        ],
+      },
+      {
         'code': 'AIR-DRYER',
         'name': 'درایر هوای فشرده',
         'description': 'درایر تبریدی یا جذبی',
