@@ -457,7 +457,6 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         child: Text(title, style: const TextStyle(color: Color(0xFF7896A0), fontSize: 10, fontWeight: FontWeight.w800)),
       );
 
-  Widget _navItem(
   Widget _navItem(IconData icon, String title, {required VoidCallback onTap, bool selected = false, bool accent = false}) {
     final foreground = selected
         ? Colors.white
@@ -559,7 +558,6 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         onTap: () => Navigator.pop(sheetContext, section),
       );
 
-  Widget _dashboardBody(
   Widget _dashboardBody(double screenWidth) {
     final insights = _insights;
     final horizontal = screenWidth >= 1400 ? 34.0 : screenWidth >= 800 ? 24.0 : 14.0;
