@@ -842,7 +842,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               item['templateVersion'].toString() +
               '  •  ' +
               _formatSubmissionDate(item['submittedAtUtc']) +
-              (contextLabel.isEmpty ? '' : '\\n' + contextLabel),
+              (contextLabel.isEmpty ? '' : '\n' + contextLabel),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
@@ -886,7 +886,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت فرم‌ها'),
+                child: const Text('ورود دمو و دریافت قالب‌ها و سوابق'),
               ),
             ],
           ),
