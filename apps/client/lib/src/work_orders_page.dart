@@ -22,6 +22,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   List<Map<String, dynamic>> _templates = [];
   List<Map<String, dynamic>> _assignees = [];
   String _statusFilter = 'active';
+  String? _assetFilterId;
   bool _assignedToMe = false;
   bool _loading = false;
 
@@ -79,6 +80,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     try {
       final results = await Future.wait([
         api.listWorkOrders(
+          assetId: _assetFilterId,
           assignedToMe: _assignedToMe,
           includeClosed: _statusFilter == 'closed' || _statusFilter == 'all',
         ),
@@ -326,7 +328,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         assignedToUserId: result,
         expectedVersion: (order['version'] as num).toInt(),
       ),
-      'دستورکار به کاربر انتخاب‌شده ارجاع شد؛ با ورود او در فهرست «کارهای من» نمایش داده می‌شود.',
+      'دستورکار به نیروی انتخاب‌شده ارسال شد؛ پس از ورود او در فهرست «کارهای ارجاعی به من» دیده می‌شود و می‌تواند برگه و چک‌لیست را چاپ کند.',
     );
   }
 
@@ -877,15 +879,70 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 ),
               if (_api != null)
                 Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.assignment_turned_in_outlined, color: Color(0xFF176B70)),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('گردش کار کاغذی و سیستمی', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
+                                SizedBox(height: 4),
+                                Text(
+                                  'دستورکار را به نیروی دارای حساب فعال ارسال کن؛ او از «کارهای ارجاعی به من» برگه و چک‌لیست را چاپ می‌کند. پس از برگشت کاغذ، «ثبت فرم برگشتی» را بزن و مقادیر را به همان دستورکار وصل کن.',
+                                  style: TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF617780)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (_api != null)
+                Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      DropdownButtonFormField<String?>(
+                        initialValue: _assetFilterId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'فیلتر بر اساس تجهیز',
+                          prefixIcon: Icon(Icons.precision_manufacturing_outlined),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(value: null, child: Text('همه تجهیزات')),
+                          ..._assets.map((asset) => DropdownMenuItem<String?>(
+                            value: asset['id'].toString(),
+                            child: Text(
+                              asset['code'].toString() + ' — ' + asset['name'].toString(),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          )),
+                        ],
+                        onChanged: _loading ? null : (value) {
+                          setState(() => _assetFilterId = value);
+                          _load();
+                        },
+                      ),
+                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          _statusChip('active', 'کارهای باز'),
+                          _statusChip('active', 'کارهای جاری'),
                           _statusChip('open', 'صادرشده'),
                           _statusChip('assigned', 'ارجاع‌شده'),
                           _statusChip('inProgress', 'در حال اجرا'),
@@ -919,7 +976,20 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         child: Text('برای مدیریت درخواست‌ها به سرویس متصل شوید.'),
                       )
                     : visibleOrders.isEmpty
-                        ? const Center(child: Text('دستورکاری برای نمایش وجود ندارد.'))
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _assetFilterId != null
+                                    ? 'برای تجهیز انتخاب‌شده در این وضعیت دستورکاری وجود ندارد. فیلتر تجهیز یا وضعیت را تغییر بده.'
+                                    : _assignedToMe
+                                        ? 'فعلاً دستورکاری به حساب شما ارجاع نشده است.'
+                                        : 'در این فیلتر دستورکاری وجود ندارد. برای دیدن سوابق، «بسته‌شده» یا «همه» را انتخاب کن.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(height: 1.7, color: Color(0xFF71858E)),
+                              ),
+                            ),
+                          )
                         : RefreshIndicator(
                             onRefresh: _load,
                             child: ListView.separated(
@@ -1028,15 +1098,15 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                     OutlinedButton.icon(
                                                       onPressed: _loading ? null : () => _printOrder(order),
                                                       icon: const Icon(Icons.print_outlined, size: 17),
-                                                      label: const Text('چاپ برگه کار'),
+                                                      label: const Text('چاپ برگه کار و چک‌لیست'),
                                                     ),
-                                                    if (status == 'inProgress' && _templateFor(order) != null)
+                                                    if ((status == 'assigned' || status == 'inProgress') && _templateFor(order) != null)
                                                       FilledButton.tonalIcon(
                                                         onPressed: _loading ? null : () => _fillLinkedForm(order),
                                                         icon: const Icon(Icons.fact_check_outlined, size: 17),
                                                         label: const Text('ثبت فرم برگشتی'),
                                                       ),
-                                                    if ((status == 'inProgress' || status == 'completed') && _templateFor(order) != null)
+                                                    if ((status == 'assigned' || status == 'inProgress' || status == 'completed') && _templateFor(order) != null)
                                                       TextButton.icon(
                                                         onPressed: _loading ? null : () => _printReturnedForm(order),
                                                         icon: const Icon(Icons.receipt_long_outlined, size: 17),
@@ -1046,7 +1116,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                       OutlinedButton.icon(
                                                         onPressed: _loading ? null : () => _assign(order),
                                                         icon: const Icon(Icons.person_add_alt_1, size: 16),
-                                                        label: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارجاع به تکنسین'),
+                                                        label: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارسال به نیروی اجرایی'),
                                                       ),
                                                     if (status == 'assigned')
                                                       FilledButton.tonalIcon(
