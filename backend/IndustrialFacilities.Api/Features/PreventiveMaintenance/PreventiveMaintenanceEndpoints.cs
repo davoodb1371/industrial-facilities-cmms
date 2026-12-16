@@ -248,8 +248,9 @@ public static class PreventiveMaintenanceEndpoints
         RequestActor actor,
         CancellationToken cancellationToken)
     {
+        string? schemaError = null;
         if (request.Schema.ValueKind != JsonValueKind.Object ||
-            !SpecificationSchemaValidator.TryValidateSchema(request.Schema, out var schemaError))
+            !SpecificationSchemaValidator.TryValidateSchema(request.Schema, out schemaError))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
