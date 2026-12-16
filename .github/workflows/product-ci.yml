@@ -79,12 +79,12 @@ jobs:
           dart format lib test
           dart format --output=none --set-exit-if-changed lib test
       - name: Archive formatted Flutter sources
-        run: tar -czf /tmp/ifcmms-formatted-client.tar.gz lib test
+        run: tar -czf /tmp/daberia-client-source.tar.gz lib test
       - name: Upload formatted Flutter sources
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ifcmms-formatted-client-source
-          path: /tmp/ifcmms-formatted-client.tar.gz
+          name: daberia-client-source
+          path: /tmp/daberia-client-source.tar.gz
           if-no-files-found: error
           retention-days: 7
       - name: Analyze
@@ -166,7 +166,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: if-cmms-android-debug
+          name: daberia-android-debug
           path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -309,7 +309,7 @@ jobs:
       - name: Upload Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: if-cmms-windows-x64-poc
+          name: daberia-windows-x64
           path: apps/client/build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 14
