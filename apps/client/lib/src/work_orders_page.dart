@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'asset_workbench_page.dart';
 
 class WorkOrdersPage extends StatefulWidget {
   const WorkOrdersPage({super.key, this.typeFilter});
@@ -18,6 +19,10 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _templates = [];
+  List<Map<String, dynamic>> _assignees = [];
+  String _statusFilter = 'active';
+  bool _assignedToMe = false;
   bool _loading = false;
 
   @override
@@ -73,15 +78,24 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (mounted) setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        api.listWorkOrders(),
+        api.listWorkOrders(assignedToMe: _assignedToMe),
         api.listSites(),
         api.listAssetRegistry(),
+        api.listFormTemplates(),
       ]);
+      List<Map<String, dynamic>> assignees = [];
+      try {
+        assignees = await api.listWorkOrderAssignees();
+      } on ApiException catch (error) {
+        if (error.statusCode != 403) rethrow;
+      }
       if (!mounted) return;
       setState(() {
         _orders = results[0];
         _sites = results[1];
         _assets = results[2];
+        _templates = results[3];
+        _assignees = assignees;
       });
     } catch (error) {
       _message(_errorText(error));
@@ -252,14 +266,71 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Future<void> _assign(Map<String, dynamic> order) async {
     final api = _api;
     if (api == null) return;
+    if (_assignees.isEmpty) {
+      _message('هیچ عضو فعال با نقش اجرایی برای ارجاع پیدا نشد. ابتدا در بخش «دسترسی کاربران» عضو و نقش او را تعریف کنید.');
+      return;
+    }
+    var selectedUserId = order['assignedToUserId']?.toString();
+    if (!_assignees.any((item) => item['userId'].toString() == selectedUserId)) {
+      selectedUserId = _assignees.first['userId'].toString();
+    }
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('ارجاع دستورکار به نیروی اجرایی'),
+          content: SizedBox(
+            width: 460,
+            child: DropdownButtonFormField<String>(
+              initialValue: selectedUserId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'کاربر / تکنسین'),
+              items: _assignees.map((member) {
+                final id = member['userId'].toString();
+                final roles = (member['roleCodes'] as List? ?? const []).map((x) => _roleLabel(x.toString())).join('، ');
+                return DropdownMenuItem(
+                  value: id,
+                  child: Text(_userLabel(id) + ' — ' + roles, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              onChanged: (value) => setDialogState(() => selectedUserId = value),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+            FilledButton.icon(
+              onPressed: selectedUserId == null ? null : () => Navigator.pop(dialogContext, selectedUserId),
+              icon: const Icon(Icons.send_rounded),
+              label: const Text('ارجاع و ارسال به کاربر'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
     await _runAction(
       () => api.assignWorkOrder(
         order['id'].toString(),
-        assignedToUserId: DemoApiSession.demoUserId,
+        assignedToUserId: result,
         expectedVersion: (order['version'] as num).toInt(),
       ),
-      'دستورکار به مدیر نمونه ارجاع شد.',
+      'دستورکار به کاربر انتخاب‌شده ارجاع شد؛ با ورود او در فهرست «کارهای من» نمایش داده می‌شود.',
     );
+  }
+
+  String _userLabel(String id) => id.length > 12
+      ? 'کاربر ' + id.substring(0, 8) + '…' + id.substring(id.length - 4)
+      : id;
+
+  String _roleLabel(String role) {
+    switch (role) {
+      case 'TenantAdmin': return 'مدیر سازمان';
+      case 'AssetManager': return 'مدیر دارایی';
+      case 'AssetViewer': return 'مشاهده‌گر';
+      case 'MaintenancePlanner': return 'برنامه‌ریز نگهداری';
+      case 'Technician': return 'تکنسین';
+      default: return role;
+    }
   }
 
   Future<void> _start(Map<String, dynamic> order) async {
