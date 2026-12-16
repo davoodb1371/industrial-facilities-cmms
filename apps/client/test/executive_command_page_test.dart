@@ -20,4 +20,35 @@ void main() {
     expect(find.text('اتصال به محیط کاری برقرار نیست'), findsOneWidget);
     expect(find.text('ورود دمو / اتصال به سرور'), findsOneWidget);
   });
+  testWidgets('mobile navigation follows the maintenance workflow and exposes secondary sections', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: ExecutiveCommandPage()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('خانه'), findsOneWidget);
+    expect(find.text('تجهیزات'), findsOneWidget);
+    expect(find.text('برنامه PM'), findsOneWidget);
+    expect(find.text('دستورکار'), findsOneWidget);
+    expect(find.text('بیشتر'), findsOneWidget);
+
+    await tester.tap(find.text('برنامه PM'));
+    await tester.pumpAndSettle();
+    expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
+
+    await tester.tap(find.text('بیشتر'));
+    await tester.pumpAndSettle();
+    expect(find.text('گزارش عملیات'), findsOneWidget);
+    expect(find.text('فرم‌ها و مدارک'), findsOneWidget);
+
+    await tester.tap(find.text('گزارش عملیات'));
+    await tester.pumpAndSettle();
+    expect(find.text('گزارش عملیات نگهداری'), findsOneWidget);
+  });
+
 }
