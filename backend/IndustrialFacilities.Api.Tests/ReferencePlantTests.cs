@@ -220,8 +220,22 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         var families = document.RootElement.GetProperty("families");
         var airFamily = families.EnumerateArray()
             .Single(family => family.GetProperty("code").GetString() == "AIR");
-        var compressor = airFamily.GetProperty("types").EnumerateArray()
+        var compressorTypes = airFamily.GetProperty("types");
+        var compressor = compressorTypes.EnumerateArray()
             .Single(type => type.GetProperty("code").GetString() == "SCREW-COMPRESSOR");
+        var pistonCompressor = compressorTypes.EnumerateArray()
+            .Single(type => type.GetProperty("code").GetString() == "RECIPROCATING-COMPRESSOR");
+        var centrifugalCompressor = compressorTypes.EnumerateArray()
+            .Single(type => type.GetProperty("code").GetString() == "CENTRIFUGAL-COMPRESSOR");
+
+        Assert.False(pistonCompressor.GetProperty("hasStandardMaintenance").GetBoolean());
+        Assert.False(centrifugalCompressor.GetProperty("hasStandardMaintenance").GetBoolean());
+        Assert.Contains(
+            pistonCompressor.GetProperty("fields").EnumerateArray(),
+            field => field.GetProperty("code").GetString() == "numberOfStages");
+        Assert.Contains(
+            centrifugalCompressor.GetProperty("fields").EnumerateArray(),
+            field => field.GetProperty("code").GetString() == "ratedSpeedRpm");
 
         Assert.True(compressor.GetProperty("hasStandardMaintenance").GetBoolean());
         Assert.True(compressor.GetProperty("dailyOperatorRound").GetBoolean());
