@@ -1204,7 +1204,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         label: const Text('همه دستورکارها', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
       ),
       child: queue.isEmpty
-          ? _emptyMessage('در داده‌های دریافتی دستورکار اولویت‌دار بازی وجود ندارد.', Icons.assignment_turned_in_outlined)
+          ? _emptyMessage('در داده‌های دریافتی دستورکار اولویت‌دار برای نمایش وجود ندارد.', Icons.assignment_turned_in_outlined)
           : Column(children: queue.take(7).map((order) => _workOrderQueueTile(order)).toList(growable: false)),
     );
   }
