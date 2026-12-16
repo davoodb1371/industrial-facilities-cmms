@@ -223,7 +223,12 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   color: const Color(0xFF123C49),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.factory_rounded, color: Colors.white, size: 22),
+                child: const Center(
+                  child: Text(
+                    'D',
+                    style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -1),
+                  ),
+                ),
               ),
               const SizedBox(width: 11),
             ],
@@ -232,20 +237,21 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'مرکز فرمان نگهداری و دارایی‌ها',
+                  Text(
+                    wide ? 'مرکز فرمان نگهداری و دارایی‌ها' : 'DABERIA | دابریا',
                     style: const TextStyle(
                       color: _ink,
                       fontWeight: FontWeight.w900,
-                      fontSize: 15,
+                      fontSize: 14,
+                      letterSpacing: .25,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     _lastUpdated == null
-                        ? 'نمای یکپارچه وضعیت تجهیزات و عملیات'
+                        ? (wide ? 'نمای یکپارچه وضعیت تجهیزات و عملیات' : 'مرکز کنترل مهندسی نگهداری')
                         : 'آخرین دریافت اطلاعات: ' + _clock(_lastUpdated!),
-                    style: const TextStyle(color: _muted, fontSize: 10.5),
+                    style: const TextStyle(color: _muted, fontSize: 10),
                   ),
                 ],
               ),
@@ -346,10 +352,10 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('IFCMMS', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                        Text('DABERIA', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         SizedBox(height: 3),
                         Text(
-                          'INDUSTRIAL INTELLIGENCE',
+                          'دابریا | مهندسی نگهداری و دارایی',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: Color(0xFF9AB3BC), fontSize: 8, letterSpacing: .7),
@@ -509,7 +515,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 rightFlex: 5,
               ),
               const SizedBox(height: 18),
-              _reliabilityPanel(insights),
+              _engineeringWorkQueue(),
               const SizedBox(height: 18),
               _assistantBanner(insights),
               const SizedBox(height: 19),
@@ -551,7 +557,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       children: [
                         Expanded(flex: 7, child: _introText(insights)),
                         const SizedBox(width: 22),
-                        Expanded(flex: 4, child: _readinessGauge(insights)),
+                        Expanded(flex: 4, child: _shiftSnapshot(insights)),
                       ],
                     )
                   : Column(
@@ -559,7 +565,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                       children: [
                         _introText(insights),
                         const SizedBox(height: 16),
-                        _readinessGauge(insights),
+                        _shiftSnapshot(insights),
                       ],
                     ),
             ),
@@ -580,17 +586,17 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               children: [
                 Icon(Icons.radar_rounded, color: Color(0xFF8DE5D2), size: 15),
                 SizedBox(width: 7),
-                Text('دید عملیاتی و تصمیم‌یار نگهداری', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                Text('DABERIA  •  دابریا', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          const Text('کارخانه را با داده اداره کن،\nنه با حدس و پیگیری دستی.', style: TextStyle(color: Colors.white, fontSize: 25, height: 1.35, fontWeight: FontWeight.w900)),
+          const Text('مرکز کنترل مهندسی دارایی\nو اجرای نگهداری کارخانه', style: TextStyle(color: Colors.white, fontSize: 25, height: 1.35, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           Text(
             insights.totalAssets == 0
-                ? 'پس از ثبت دارایی‌ها، این صفحه ریسک تجهیزات، اولویت کارها و موعدهای نگهداری را از روی داده واقعی سایت جمع‌بندی می‌کند.'
-                : 'از میان ' + insights.totalAssets.toString() + ' تجهیز فعال، موارد پرریسک و کارهای نیازمند تصمیم را جدا کرده‌ام.',
+                ? 'پرونده تجهیز، برنامه PM، دستورکار، بازرسی و شواهد اجرایی را در یک گردش‌کار مهندسی به هم متصل کن.'
+                : 'اطلاعات ' + insights.totalAssets.toString() + ' تجهیز با صف دستورکارها، برنامه‌های سررسید و کنترل‌های اجرایی یکپارچه شده است.',
             style: const TextStyle(color: Color(0xFFD4E5E5), fontSize: 11.5, height: 1.8),
           ),
           const SizedBox(height: 15),
@@ -618,61 +624,51 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         ),
       );
 
-  Widget _readinessGauge(MaintenanceInsightSnapshot insights) {
-    final base = insights.totalAssets == 0
-        ? 0
-        : ((insights.totalAssets - insights.highRiskCount) / insights.totalAssets * 100).round().clamp(0, 100);
-    final value = insights.totalAssets == 0 ? 0 : base;
+  Widget _shiftSnapshot(MaintenanceInsightSnapshot insights) {
+    final controls = [
+      ('دستورکار بحرانی / اضطراری', insights.criticalOpenOrders.length, Icons.priority_high_rounded),
+      ('PM عقب‌افتاده', insights.overduePlans.length, Icons.event_busy_rounded),
+      ('دستورکار بدون مسئول', insights.unassignedOrders.length, Icons.person_off_outlined),
+      ('شناسنامه ناقص تجهیز', insights.incompleteAssets.length, Icons.assignment_late_outlined),
+    ];
     return Container(
       padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(17), border: Border.all(color: Colors.white.withValues(alpha: .14))),
-      child: Row(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.white.withValues(alpha: .14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 83,
-            height: 83,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  height: 80,
-                  width: 80,
-                  child: CircularProgressIndicator(
-                    value: value / 100,
-                    strokeWidth: 7,
-                    backgroundColor: Colors.white.withValues(alpha: .15),
-                    valueColor: const AlwaysStoppedAnimation(Color(0xFF7EE0C9)),
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
+          Row(
+            children: [
+              const Expanded(
+                child: Text('کنترل شروع شیفت', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(color: const Color(0xFF7EE0C9).withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
+                child: const Text('داده عملیاتی', style: TextStyle(color: Color(0xFFBDEBE0), fontSize: 8, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          ...controls.map((item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
                   children: [
-                    Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900, height: 1)),
-                    const Text('از ۱۰۰', style: TextStyle(color: Color(0xFFC0D9D9), fontSize: 8)),
+                    Icon(item.$3, size: 16, color: const Color(0xFF9EDFD2)),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(item.$1, style: const TextStyle(color: Color(0xFFE0EEEE), fontSize: 9.5, fontWeight: FontWeight.w600))),
+                    Text(item.$2.toString(), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('سهم تجهیزات خارج از ریسک بالا', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                const SizedBox(height: 5),
-                Text(
-                  insights.totalAssets == 0
-                      ? 'داده کافی نیست'
-                      : insights.highRiskCount == 0
-                          ? 'ریسک بالا شناسایی نشد'
-                          : insights.highRiskCount.toString() + ' تجهیز نیازمند بازبینی',
-                  style: const TextStyle(color: Color(0xFFD5E9E8), fontSize: 10, height: 1.6),
-                ),
-                const SizedBox(height: 7),
-                const Text('محاسبه غربالگری از بحرانیّت، دستورکار و PM', style: TextStyle(color: Color(0xFFB1CECE), fontSize: 8.5, height: 1.5)),
-              ],
-            ),
+              )),
+          const SizedBox(height: 7),
+          const Text(
+            'مقادیر از دستورکارها، برنامه‌های PM و شناسنامه‌های دریافت‌شده استخراج شده‌اند.',
+            style: TextStyle(color: Color(0xFFB1CECE), fontSize: 8.5, height: 1.6),
           ),
         ],
       ),
@@ -682,7 +678,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _metricCards(MaintenanceInsightSnapshot insights, double width) {
     final metrics = [
       _Metric('تجهیزات فعال', insights.totalAssets.toString(), 'در بانک دارایی', Icons.precision_manufacturing_rounded, const Color(0xFF16877F), () => _open(const AssetRegistryPage())),
-      _Metric('ریسک بالا / بحرانی', insights.highRiskCount.toString(), 'نیازمند بازبینی مهندسی', Icons.warning_amber_rounded, const Color(0xFFCC754D), () => _open(const AssetRegistryPage())),
+      _Metric('تجهیزات اولویت‌دار', insights.highRiskCount.toString(), 'نیازمند بازبینی فنی', Icons.warning_amber_rounded, const Color(0xFFCC754D), () => _open(const AssetRegistryPage())),
       _Metric('دستورکارهای باز', insights.totalOpenOrders.toString(), insights.unassignedOrders.length.toString() + ' مورد بدون مسئول', Icons.assignment_late_rounded, const Color(0xFF4F7DB7), () => _open(const WorkOrdersPage())),
       _Metric('برنامه‌های سررسید', insights.duePlanCount.toString(), insights.overduePlans.length.toString() + ' مورد عقب‌افتاده', Icons.event_repeat_rounded, const Color(0xFF8B70B8), () => _open(const PreventiveMaintenancePage())),
     ];
@@ -982,8 +978,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
       );
 
   Widget _riskPanel(MaintenanceInsightSnapshot insights) => _panel(
-        title: 'پرونده ریسک تجهیزات',
-        subtitle: 'رتبه‌بندی غربالگری؛ انتخاب هر تجهیز برای بررسی پرونده',
+        title: 'فهرست تجهیزات نیازمند بازبینی',
+        subtitle: 'اولویت بررسی بر پایه بحرانیّت ثبت‌شده، دستورکار و PM',
         trailing: TextButton(
           onPressed: () => _open(const AssetRegistryPage()),
           child: const Text('همه تجهیزات', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
@@ -993,139 +989,6 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             : Column(
                 children: insights.risks.take(5).map((risk) => _riskTile(risk)).toList(growable: false),
               ),
-      );
-
-  Widget _reliabilityPanel(MaintenanceInsightSnapshot insights) {
-    final average = insights.averageRecordedRepairMinutes;
-    final averageLabel = average == null
-        ? 'قابل محاسبه نیست'
-        : (average / 60).toStringAsFixed(1) + ' ساعت';
-    return _panel(
-      title: 'قابلیت اطمینان و کیفیت شاخص‌ها',
-      subtitle: 'محاسبه فقط از زمان‌های واقعی ثبت‌شده؛ بدون تخمین داده مفقود',
-      trailing: _smallTag(
-        average == null ? 'داده ناکافی' : 'نمونه محدود',
-        const Color(0xFF8A713D),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _reliabilityDatum(
-                title: 'میانگین مدت واقعی تعمیر',
-                value: averageLabel,
-                detail: average == null
-                    ? 'دستورکار اصلاحی/اضطراری خاتمه‌یافته با مدت معتبر موجود نیست.'
-                    : 'بر پایه ' +
-                        insights.completedBreakdownOrdersWithDuration.length.toString() +
-                        ' دستورکار خاتمه‌یافته در نمونه دریافت‌شده.',
-                accent: const Color(0xFF16877F),
-              ),
-              _reliabilityDatum(
-                title: 'MTBF',
-                value: 'قابل محاسبه نیست',
-                detail: 'ساعت کارکرد تجمعی یا زمان در سرویس تجهیز ثبت نشده است.',
-                accent: const Color(0xFF587FB2),
-              ),
-              _reliabilityDatum(
-                title: 'Availability',
-                value: 'قابل محاسبه نیست',
-                detail: 'زمان توقف برنامه‌ای، اضطراری و انتظارها تفکیک نشده‌اند.',
-                accent: const Color(0xFF9A7545),
-              ),
-              _reliabilityDatum(
-                title: 'مدت تعمیر ثبت‌نشده',
-                value: insights.completedBreakdownOrdersWithoutDuration.toString(),
-                detail: 'از ' +
-                    insights.completedBreakdownOrders.length.toString() +
-                    ' دستورکار اصلاحی/اضطراری خاتمه‌یافته در ۲۰۰ رکورد اخیر.',
-                accent: const Color(0xFFB36B55),
-              ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F6F7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.science_outlined,
-                  color: Color(0xFF587782),
-                  size: 16,
-                ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'میانگین بالا فقط میانگین ActualDurationMinutes ثبت‌شده است؛ تا زمانی که مرز شروع/پایان تعمیر فعال و تفکیک زمان انتظار تصویب نشود، آن را MTTR رسمی تلقی نکن. MTBF و Availability تا تکمیل داده‌های کارکرد و توقف نمایش عددی ندارند.',
-                    style: TextStyle(
-                      color: Color(0xFF657A83),
-                      fontSize: 9,
-                      height: 1.75,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _reliabilityDatum({
-    required String title,
-    required String value,
-    required String detail,
-    required Color accent,
-  }) =>
-      Container(
-        width: 205,
-        constraints: const BoxConstraints(minHeight: 116),
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFAFCFD),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: accent.withValues(alpha: .22)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: TextStyle(
-                color: accent,
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              detail,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 8.5,
-                height: 1.6,
-              ),
-            ),
-          ],
-        ),
       );
 
   Widget _riskTile(AssetRiskAssessment risk) {
@@ -1142,16 +1005,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             padding: const EdgeInsets.all(11),
             child: Row(
               children: [
-                SizedBox(
+                Container(
                   width: 42,
                   height: 42,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CircularProgressIndicator(value: risk.score / 100, strokeWidth: 4, backgroundColor: const Color(0xFFE8EDF0), valueColor: AlwaysStoppedAnimation(color)),
-                      Text(risk.score.toString(), style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
-                    ],
-                  ),
+                  decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.precision_manufacturing_rounded, color: color, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1195,13 +1053,13 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 Row(
                   children: [
                     Expanded(child: Text(risk.assetName, style: const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900))),
-                    _smallTag('ریسک ' + risk.level + ' • ' + risk.score.toString() + '/۱۰۰', _riskColor(risk.level)),
+                    _smallTag('اولویت ' + risk.level, _riskColor(risk.level)),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text('شناسه تجهیز: ' + risk.assetCode, style: const TextStyle(color: _muted, fontSize: 10)),
                 const SizedBox(height: 17),
-                const Text('علت‌های محاسبه‌شده', style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w900)),
+                const Text('شواهد ثبت‌شده برای بازبینی', style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 9),
                 ...factors.map((factor) => Padding(
                       padding: const EdgeInsets.only(bottom: 7),
@@ -1311,6 +1169,145 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     );
   }
 
+  Widget _engineeringWorkQueue() {
+    final now = DateTime.now();
+    final queue = _orders.where((order) {
+      final status = (order['status'] ?? '').toString();
+      if (status == 'completed' || status == 'cancelled') return false;
+      final priority = (order['priority'] ?? '').toString();
+      final type = (order['workOrderType'] ?? '').toString();
+      final due = DateTime.tryParse((order['dueAtUtc'] ?? '').toString())?.toLocal();
+      final overdue = due != null && due.isBefore(now);
+      return priority == 'critical' || priority == 'high' || type == 'emergency' || overdue;
+    }).toList()
+      ..sort((a, b) {
+        int rank(Map<String, dynamic> order) {
+          if (order['priority'] == 'critical' || order['workOrderType'] == 'emergency') return 0;
+          if (order['priority'] == 'high') return 1;
+          final due = DateTime.tryParse((order['dueAtUtc'] ?? '').toString());
+          if (due != null && due.isBefore(DateTime.now().toUtc())) return 2;
+          return 3;
+        }
+        final priorityCompare = rank(a).compareTo(rank(b));
+        if (priorityCompare != 0) return priorityCompare;
+        final aDue = DateTime.tryParse((a['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        final bDue = DateTime.tryParse((b['dueAtUtc'] ?? '').toString()) ?? DateTime(9999);
+        return aDue.compareTo(bDue);
+      });
+
+    return _panel(
+      title: 'صف اقدام مهندسی',
+      subtitle: 'دستورکارهای بحرانی، اضطراری، اولویت بالا و سررسیدگذشته از داده واقعی سامانه',
+      trailing: TextButton.icon(
+        onPressed: () => _open(const WorkOrdersPage()),
+        icon: const Icon(Icons.open_in_new_rounded, size: 15),
+        label: const Text('همه دستورکارها', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
+      ),
+      child: queue.isEmpty
+          ? _emptyMessage('در داده‌های دریافتی دستورکار اولویت‌دار بازی وجود ندارد.', Icons.assignment_turned_in_outlined)
+          : Column(children: queue.take(7).map((order) => _workOrderQueueTile(order)).toList(growable: false)),
+    );
+  }
+
+  Widget _workOrderQueueTile(Map<String, dynamic> order) {
+    final priority = (order['priority'] ?? '').toString();
+    final status = (order['status'] ?? '').toString();
+    final type = (order['workOrderType'] ?? '').toString();
+    final due = DateTime.tryParse((order['dueAtUtc'] ?? '').toString())?.toLocal();
+    final overdue = due != null && due.isBefore(DateTime.now());
+    final color = overdue || priority == 'critical' || type == 'emergency'
+        ? const Color(0xFFB95C52)
+        : priority == 'high'
+            ? const Color(0xFFD18B32)
+            : const Color(0xFF4779B9);
+    final assetId = (order['assetId'] ?? '').toString();
+    final dueLabel = due == null
+        ? 'بدون موعد ثبت‌شده'
+        : 'موعد ' + due.year.toString() + '/' + due.month.toString().padLeft(2, '0') + '/' + due.day.toString().padLeft(2, '0');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: const Color(0xFFFAFBFC),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: () => _open(const WorkOrdersPage()),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(width: 4, height: 48, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((order['title'] ?? 'بدون عنوان').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 10.5, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(
+                        (order['workOrderNumber'] ?? 'بدون شماره').toString() +
+                            '  •  ' + _workOrderTypeLabel(type) +
+                            (assetId.isEmpty ? '' : '  •  تجهیز ' + assetId.substring(0, assetId.length > 8 ? 8 : assetId.length)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _muted, fontSize: 8.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(dueLabel, style: TextStyle(color: overdue ? color : _muted, fontSize: 8.5, fontWeight: overdue ? FontWeight.w800 : FontWeight.w500)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _smallTag(_workOrderPriorityLabel(priority), color),
+                    const SizedBox(height: 5),
+                    _smallTag(_workOrderStatusLabel(status), const Color(0xFF587B89)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _workOrderTypeLabel(String type) {
+    switch (type) {
+      case 'corrective': return 'اصلاحی';
+      case 'preventive': return 'پیشگیرانه';
+      case 'inspection': return 'بازرسی';
+      case 'emergency': return 'اضطراری';
+      case 'overhaul': return 'اورهال';
+      default: return type.isEmpty ? 'نامشخص' : type;
+    }
+  }
+
+  String _workOrderPriorityLabel(String priority) {
+    switch (priority) {
+      case 'critical': return 'بحرانی';
+      case 'high': return 'بالا';
+      case 'medium': return 'متوسط';
+      case 'low': return 'پایین';
+      default: return priority.isEmpty ? 'نامشخص' : priority;
+    }
+  }
+
+  String _workOrderStatusLabel(String status) {
+    switch (status) {
+      case 'open': return 'باز';
+      case 'assigned': return 'ارجاع‌شده';
+      case 'inProgress': return 'در حال اجرا';
+      case 'onHold': return 'متوقف';
+      case 'completed': return 'تکمیل';
+      case 'cancelled': return 'لغو';
+      default: return status.isEmpty ? 'نامشخص' : status;
+    }
+  }
+
   Widget _assistantBanner(MaintenanceInsightSnapshot insights) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -1400,7 +1397,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             SizedBox(width: 9),
             Expanded(
               child: Text(
-                'مبنای امتیاز ریسک در این نسخه: بحرانیّت ثبت‌شده تجهیز + دستورکارهای باز/اضطراری + PMهای سررسیدشده. این غربالگری قابل‌توضیح است، نه پیش‌بینی خرابی مبتنی بر سنسور؛ برای تحلیل قابلیت اطمینان واقعی، سوابق خرابی، زمان کارکرد و داده‌های وضعیت باید کامل شوند.',
+                'مبنای اولویت بازبینی: بحرانیّت ثبت‌شده تجهیز، دستورکارهای باز یا اضطراری و PMهای عقب‌افتاده است. این فهرست جایگزین بازرسی، اندازه‌گیری یا تشخیص مسئول فنی نیست؛ قرائت سنسوری یا نتیجه فنیِ ثبت‌نشده در آن ساخته نمی‌شود.',
                 style: TextStyle(color: Color(0xFF607780), fontSize: 9, height: 1.7),
               ),
             ),
