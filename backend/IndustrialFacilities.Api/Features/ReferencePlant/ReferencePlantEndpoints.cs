@@ -20,7 +20,6 @@ public static class ReferencePlantEndpoints
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallReferencePlant");
         endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-maintenance", InstallAssetMaintenanceLibraryAsync)
-            .RequireAuthorization(AuthenticationPolicies.AssetWrite)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallAssetMaintenanceLibrary");
