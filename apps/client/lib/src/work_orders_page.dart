@@ -313,7 +313,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
             FilledButton.icon(
               onPressed: selectedUserId == null ? null : () => Navigator.pop(dialogContext, selectedUserId),
               icon: const Icon(Icons.send_rounded),
-              label: const Text('ارجاع و ارسال به کاربر'),
+              label: const Text('ارجاع به کاربر'),
             ),
           ],
         ),
@@ -1042,7 +1042,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                         icon: const Icon(Icons.receipt_long_outlined, size: 17),
                                                         label: const Text('چاپ گزارش اجرا'),
                                                       ),
-                                                    if (status == 'open')
+                                                    if (status == 'open' && _assignees.isNotEmpty)
                                                       OutlinedButton.icon(
                                                         onPressed: _loading ? null : () => _assign(order),
                                                         icon: const Icon(Icons.person_add_alt_1, size: 16),
@@ -1102,7 +1102,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         label: Text(label, style: const TextStyle(fontSize: 10)),
         selected: _statusFilter == value,
         onSelected: (selected) {
-          if (selected) setState(() => _statusFilter = value);
+          if (!selected) return;
+          setState(() {
+            _statusFilter = value;
+            _loading = true;
+          });
+          _load();
         },
         visualDensity: VisualDensity.compact,
       );
