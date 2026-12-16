@@ -133,6 +133,34 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
         !_isGenerateCommand(q);
   }
 
+  String _suggestWorkOrderTitle(String command) {
+    var title = command.trim();
+    const removablePhrases = [
+      'لطفاً',
+      'لطفا',
+      'یک دستورکار',
+      'دستورکار جدید',
+      'دستورکار',
+      'ثبت کن',
+      'ایجاد کن',
+      'بساز',
+      'لطفاً ایجاد',
+      'برای',
+    ];
+    for (final phrase in removablePhrases) {
+      title = title.replaceAll(phrase, ' ');
+    }
+    title = title.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (title.startsWith('اصلاحی')) {
+      title = title.replaceFirst('اصلاحی', 'تعمیر اصلاحی');
+    }
+    if (title.startsWith('پیشگیرانه')) {
+      title = title.replaceFirst('پیشگیرانه', 'نگهداری پیشگیرانه');
+    }
+    if (title.isEmpty) title = 'بررسی و رسیدگی به درخواست تعمیراتی';
+    return title.length > 180 ? title.substring(0, 180) : title;
+  }
+
   Future<void> _confirmCreateWorkOrder(String command) async {
     if (DemoApiSession.bearerToken.isEmpty ||
         DemoApiSession.offlineReadOnlyMode) {
@@ -185,7 +213,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
       }
     }
 
-    final title = TextEditingController();
+    final title = TextEditingController(text: _suggestWorkOrderTitle(command));
     final description = TextEditingController(text: command);
     var type = q.contains('اضطراری') || q.contains('emergency')
         ? 'emergency'
@@ -197,7 +225,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
                     ? 'preventive'
                     : 'corrective';
     var priority = q.contains('اولویت بحرانی') || q.contains('بحرانی') ||
-            q.contains('critical')
+            q.contains('critical') || q.contains('اضطراری') || q.contains('فوری')
         ? 'critical'
         : q.contains('اولویت زیاد') || q.contains('اولویت بالا') ||
                 q.contains('زیاد') || q.contains('high')
