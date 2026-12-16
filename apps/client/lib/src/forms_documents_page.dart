@@ -1585,7 +1585,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                     ),
                     ...widget.assets
                         .where((item) => item['siteId'].toString() == _siteId &&
-                            (_assetId == null || item['assetId']?.toString() == _assetId))
+                            (_assetId == null || item['id']?.toString() == _assetId))
                         .map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(
