@@ -369,8 +369,8 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(nextActive ? 'فعال‌سازی برنامه نگهداری' : 'غیرفعال‌سازی برنامه نگهداری'),
         content: Text(nextActive
-            ? 'برنامه «\${plan['title']}» دوباره وارد چرخه زمان‌بندی می‌شود.'
-            : 'برنامه «\${plan['title']}» از چرخه برنامه‌ریزی و تولید خودکار خارج می‌شود. سوابق و دستورکارهای قبلی حذف نخواهند شد.'),
+            ? 'برنامه «${plan['title']}» دوباره وارد چرخه زمان‌بندی می‌شود.'
+            : 'برنامه «${plan['title']}» از چرخه برنامه‌ریزی و تولید خودکار خارج می‌شود. سوابق و دستورکارهای قبلی حذف نخواهند شد.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بازگشت')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(nextActive ? 'فعال‌سازی' : 'غیرفعال‌سازی')),
