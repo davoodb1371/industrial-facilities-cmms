@@ -614,7 +614,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
               elevation: .7,
               shadowColor: const Color(0x120D3142),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(17),
+                borderRadius: const BorderRadius.all(Radius.circular(17)),
                 side: BorderSide(color: accent.withValues(alpha: .20)),
               ),
               child: ListTile(
