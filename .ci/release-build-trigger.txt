@@ -1,0 +1,4 @@
+DABERIA binary build request
+Source commit: efe01ef00f7d94c898f46ba1127f2c982e332a12
+Purpose: produce Windows x64 demo package and Android debug APK from the release branch.
+This file does not change application source code.
