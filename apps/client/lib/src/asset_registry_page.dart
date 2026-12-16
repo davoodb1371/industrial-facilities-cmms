@@ -991,11 +991,16 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     for (final type in matches)
                       Card(
                         clipBehavior: Clip.antiAlias,
-                        child: RadioListTile<String>(
-                          value: _referenceEquipmentIdentity(type),
-                          groupValue: selectedIdentity,
-                          onChanged: (value) => setDialogState(
-                            () => selectedIdentity = value,
+                        child: ListTile(
+                          selected: selectedIdentity == _referenceEquipmentIdentity(type),
+                          onTap: () => setDialogState(
+                            () => selectedIdentity = _referenceEquipmentIdentity(type),
+                          ),
+                          leading: Icon(
+                            selectedIdentity == _referenceEquipmentIdentity(type)
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            color: const Color(0xFF287B69),
                           ),
                           title: Text(
                             type['name'].toString(),
