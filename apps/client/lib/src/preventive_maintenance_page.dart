@@ -178,6 +178,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   Future<void> _issuePlan(Map<String, dynamic> plan) async {
     final client = _api;
     if (client == null || DemoApiSession.offlineReadOnlyMode) return;
+    if (plan['formTemplateId'] == null || _checklistCount(plan) == 0) {
+      _showMessage('قبل از صدور، یک چک‌لیست فعال و دارای فعالیت به برنامه متصل کنید.');
+      return;
+    }
     final dueOn = plan['nextDueOn'].toString();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -882,7 +886,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   String _frequency = 'months';
   String? _assetId;
   String? _formTemplateId;
-  bool _autoGenerate = false;
   bool _isActive = true;
 
   bool get _isEditing => widget.plan != null;
@@ -917,7 +920,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     if (_assetId == null && widget.assets.isNotEmpty) {
       _assetId = widget.assets.first['id'].toString();
     }
-    _autoGenerate = false;
     _isActive = plan?['isActive'] as bool? ?? true;
   }
 
