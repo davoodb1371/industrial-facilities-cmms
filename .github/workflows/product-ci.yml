@@ -109,6 +109,29 @@ jobs:
           cache: true
       - name: Generate Android runner
         run: flutter create --platforms=android --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Prefer Google-hosted Maven Central mirror
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\\n'
+          settings = Path("android/settings.gradle.kts")
+          settings_text = settings.read_text(encoding="utf-8")
+          marker = "    repositories {\\n"
+          if settings_text.count(marker) != 1:
+              raise SystemExit("Unexpected Android settings.gradle.kts repository layout")
+          settings_text = settings_text.replace(marker, marker + mirror, 1)
+          settings.write_text(settings_text, encoding="utf-8")
+
+          build = Path("android/build.gradle.kts")
+          build_text = build.read_text(encoding="utf-8")
+          if build_text.count(marker) != 1:
+              raise SystemExit("Unexpected Android build.gradle.kts repository layout")
+          build_text = build_text.replace(marker, marker + mirror, 1)
+          build.write_text(build_text, encoding="utf-8")
+          print("Google-hosted Maven Central mirror added before Maven Central in plugin and dependency repositories.")
+          PY
       - name: Resolve packages
         run: flutter pub get
       - name: Build debug APK with Maven Central retry
