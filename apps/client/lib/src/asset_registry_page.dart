@@ -1488,6 +1488,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                       ? null
                       : () {
                           if (code.text.trim().isEmpty || name.text.trim().isEmpty) {
+                            _message('کد و نام تجهیز برای ایجاد شناسنامه الزامی است.');
                             return;
                           }
                           final specifications = <String, dynamic>{};
@@ -1505,17 +1506,33 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                             } else {
                               final raw = specificationControllers[fieldCode]?.text.trim() ?? '';
                               if (raw.isEmpty) {
-                                if (field['required'] == true) return;
+                                if (field['required'] == true) {
+                                  _message(
+                                    'فیلد الزامی «' +
+                                        field['label'].toString() +
+                                        '» را از روی پلاک یا مدرک فنی وارد کنید.',
+                                  );
+                                  return;
+                                }
                                 continue;
                               }
                               if (dataType == 'decimal') {
                                 value = double.tryParse(raw.replaceAll(',', '.'));
-                                if (value == null) return;
+                                if (value == null || !(value as double).isFinite) {
+                                  _message('فیلد «' + field['label'].toString() + '» باید عدد معتبر باشد.');
+                                  return;
+                                }
                               } else if (dataType == 'integer') {
                                 value = int.tryParse(raw);
-                                if (value == null) return;
+                                if (value == null) {
+                                  _message('فیلد «' + field['label'].toString() + '» باید عدد صحیح باشد.');
+                                  return;
+                                }
                               } else if (dataType == 'date') {
-                                if (DateTime.tryParse(raw) == null) return;
+                                if (DateTime.tryParse(raw) == null || raw.length != 10) {
+                                  _message('تاریخ «' + field['label'].toString() + '» باید به‌صورت YYYY-MM-DD باشد.');
+                                  return;
+                                }
                                 value = raw;
                               } else {
                                 value = raw;
