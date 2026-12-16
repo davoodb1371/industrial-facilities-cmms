@@ -78,7 +78,10 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (mounted) setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        api.listWorkOrders(assignedToMe: _assignedToMe),
+        api.listWorkOrders(
+          assignedToMe: _assignedToMe,
+          includeClosed: _statusFilter == 'closed' || _statusFilter == 'all',
+        ),
         api.listSites(),
         api.listAssetRegistry(),
         api.listFormTemplates(includeInactive: true),
