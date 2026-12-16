@@ -37,7 +37,15 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     _baseUrlController.text = DemoApiSession.baseUrl;
     _tokenController.text = DemoApiSession.bearerToken;
-    await _initializeConnection(DemoApiSession.bearerToken);
+    try {
+      await _initializeConnection(DemoApiSession.bearerToken);
+    } catch (error) {
+      if (!mounted) return;
+      if (error is ApiException && error.statusCode == 401) {
+        _tokenController.clear();
+      }
+      _showMessage(_friendlyError(error));
+    }
   }
 
   @override
@@ -484,9 +492,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
 
   String _friendlyError(Object error) {
     if (error is ApiException && error.statusCode == 401) {
+      if (error.message.contains('نشست')) return error.message;
       return error.message.contains('نام کاربری')
           ? error.message
-          : 'توکن معتبر نیست یا منقضی شده است (401).';
+          : 'توکن معتبر نیست یا منقضی شده است (401). دوباره وارد شوید.';
     }
     if (error is ApiException && error.statusCode == 403) {
       return 'کاربر برای این عملیات در مستأجر جاری مجوز ندارد (403).';
