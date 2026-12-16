@@ -153,4 +153,62 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+    [Fact]
+    public async Task Standard_maintenance_library_is_attached_to_the_selected_existing_compressor_without_creating_sample_assets()
+    {
+        using var seed = await _client.PostAsJsonAsync(
+            "/api/v1/reference-plant/install",
+            new
+            {
+                siteId = ApiFactory.SiteA,
+                familyCodes = new[] { "AIR" },
+                includeMaintenancePlans = false,
+                includeForms = false
+            });
+        Assert.Equal(HttpStatusCode.OK, seed.StatusCode);
+
+        using var beforeAssetsResponse = await _client.GetAsync("/api/v1/assets?siteId=" + ApiFactory.SiteA);
+        using var beforeAssetsDocument = JsonDocument.Parse(await beforeAssetsResponse.Content.ReadAsStringAsync());
+        var compressor = beforeAssetsDocument.RootElement.EnumerateArray()
+            .Single(x => x.GetProperty("code").GetString() == "AC-001");
+        var compressorId = compressor.GetProperty("id").GetGuid();
+        var assetCountBefore = beforeAssetsDocument.RootElement.GetArrayLength();
+
+        using var install = await _client.PostAsJsonAsync(
+            "/api/v1/reference-plant/assets/" + compressorId + "/install-maintenance",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, install.StatusCode);
+        using var installDocument = JsonDocument.Parse(await install.Content.ReadAsStringAsync());
+        var result = installDocument.RootElement;
+        Assert.Equal(compressorId, result.GetProperty("assetId").GetGuid());
+        Assert.Equal("AC-001", result.GetProperty("assetCode").GetString());
+        Assert.True(result.GetProperty("plansCreated").GetInt32() > 0);
+        Assert.True(result.GetProperty("formsCreated").GetInt32() > 0);
+
+        using var afterAssetsResponse = await _client.GetAsync("/api/v1/assets?siteId=" + ApiFactory.SiteA);
+        using var afterAssetsDocument = JsonDocument.Parse(await afterAssetsResponse.Content.ReadAsStringAsync());
+        Assert.Equal(assetCountBefore, afterAssetsDocument.RootElement.GetArrayLength());
+
+        using var plansResponse = await _client.GetAsync("/api/v1/preventive-maintenance/plans");
+        using var plansDocument = JsonDocument.Parse(await plansResponse.Content.ReadAsStringAsync());
+        var compressorPlans = plansDocument.RootElement.EnumerateArray()
+            .Where(x => x.GetProperty("assetId").GetGuid() == compressorId)
+            .ToList();
+        Assert.Equal(result.GetProperty("plansCreated").GetInt32(), compressorPlans.Count);
+        Assert.All(compressorPlans, plan =>
+        {
+            Assert.True(plan.GetProperty("formTemplateId").ValueKind == JsonValueKind.String);
+            Assert.False(plan.GetProperty("autoGenerateWorkOrder").GetBoolean());
+        });
+
+        using var secondInstall = await _client.PostAsJsonAsync(
+            "/api/v1/reference-plant/assets/" + compressorId + "/install-maintenance",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, secondInstall.StatusCode);
+        using var secondDocument = JsonDocument.Parse(await secondInstall.Content.ReadAsStringAsync());
+        Assert.Equal(0, secondDocument.RootElement.GetProperty("plansCreated").GetInt32());
+        Assert.Equal(0, secondDocument.RootElement.GetProperty("formsCreated").GetInt32());
+    }
+
+
 }
