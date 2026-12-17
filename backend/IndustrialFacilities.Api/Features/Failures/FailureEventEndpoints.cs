@@ -120,7 +120,8 @@ public static class FailureEventEndpoints
             errors["consequenceCode"] = ["کد پیامد خرابی الزامی است و باید حداکثر ۴۰ نویسه باشد."];
         if (string.IsNullOrWhiteSpace(request.ActionTaken) || request.ActionTaken.Trim().Length > 2000)
             errors["actionTaken"] = ["شرح اقدام اصلاحی الزامی است و باید حداکثر ۲۰۰۰ نویسه باشد."];
-        if (!DowntimeCategories.Contains(request.DowntimeCategory.Trim().ToLowerInvariant()))
+        if (string.IsNullOrWhiteSpace(request.DowntimeCategory) ||
+            !DowntimeCategories.Contains(request.DowntimeCategory.Trim().ToLowerInvariant()))
             errors["downtimeCategory"] = ["دسته زمان توقف معتبر نیست."];
         if (request.StartedAtUtc == default)
             errors["startedAtUtc"] = ["زمان شروع خرابی الزامی است."];
