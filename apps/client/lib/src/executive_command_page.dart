@@ -1704,7 +1704,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   TextButton.icon(
                     onPressed: _authBusy
                         ? null
-                        : () => _open(const PreventiveMaintenancePage()),
+                        : () => Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PreventiveMaintenancePage(),
+                              ),
+                            ),
                     icon: const Icon(Icons.science_outlined),
                     label: const Text('ورود به محیط آزمایشی محلی'),
                   ),
