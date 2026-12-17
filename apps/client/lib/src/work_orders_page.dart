@@ -26,6 +26,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   bool _assignedToMe = false;
   bool _overdueOnly = false;
   bool _loading = false;
+  int _offlinePendingCount = 0;
+  int _offlineBlockedCount = 0;
 
   @override
   void initState() {
@@ -79,6 +81,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
+      var syncSummary = const OfflineSyncSummary();
+      try {
+        syncSummary = await api.syncPendingOfflineOperations();
+      } catch (_) {
+        // Keep cached work orders visible when the secure outbox cannot be read.
+      }
       final results = await Future.wait([
         api.listWorkOrders(
           assetId: _assetFilterId,
@@ -102,6 +110,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         _assets = results[2];
         _templates = results[3];
         _assignees = assignees;
+        _offlinePendingCount = syncSummary.pendingCount;
+        _offlineBlockedCount = syncSummary.blockedCount;
       });
     } catch (error) {
       _message(_errorText(error));
@@ -700,9 +710,17 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   ) async {
     setState(() => _loading = true);
     try {
-      await action();
+      final result = await action();
       await _load();
-      _message(successMessage);
+      if (result['queuedOffline'] == true) {
+        _message(_offlineBlockedCount > 0
+            ? 'عملیات روی دستگاه ذخیره شد؛ یک تعارض نیازمند بررسی وجود دارد.'
+            : _offlinePendingCount > 0
+                ? 'عملیات روی دستگاه ذخیره شد؛ هنوز به سرور ارسال نشده است.'
+                : 'عملیات ذخیره محلی و سپس همگام‌سازی شد.');
+      } else {
+        _message(successMessage);
+      }
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -914,6 +932,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               if (_api == null) _connectionPanel(),
               if (_loading) const LinearProgressIndicator(),
               if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
+              if (_offlinePendingCount > 0 || _offlineBlockedCount > 0)
+                _offlineOutboxBanner(),
               if (_api != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
