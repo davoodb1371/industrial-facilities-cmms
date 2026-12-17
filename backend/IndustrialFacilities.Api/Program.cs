@@ -191,6 +191,7 @@ static X509Certificate2 LoadOpenIddictCertificate(
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedEmail = true;
         options.Password.RequiredLength = 12;
         options.Password.RequiredUniqueChars = 3;
         options.Password.RequireDigit = true;
