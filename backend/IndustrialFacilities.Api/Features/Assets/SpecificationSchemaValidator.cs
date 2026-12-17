@@ -157,7 +157,7 @@ public static partial class SpecificationSchemaValidator
                     !noteDefinition.TryGetProperty("conditionalOnValue", out var noteCondition) ||
                     noteCondition.ValueKind != JsonValueKind.String ||
                     requiredFor.GetArrayLength() != 1 ||
-                    noteCondition.GetString() != requiredFor[0].GetString()
+                    noteCondition.GetString() != requiredFor[0].GetString())
                 {
                     error = $"Inspection field '{code}' references an invalid note field or noteRequiredFor option.";
                     return false;
