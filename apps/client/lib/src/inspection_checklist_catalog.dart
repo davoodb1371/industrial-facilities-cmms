@@ -380,7 +380,7 @@ class InspectionChecklistCatalog {
     String acceptanceCriteria,
     String severity,
   ) {
-    final noteCode = '\${code}Finding';
+    final noteCode = code + 'Finding';
     return [
       {
         'code': code,
