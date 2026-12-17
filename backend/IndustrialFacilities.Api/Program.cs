@@ -9,6 +9,7 @@ using IndustrialFacilities.Api.Features.Intelligence;
 using IndustrialFacilities.Api.Features.PreventiveMaintenance;
 using IndustrialFacilities.Api.Features.ReferencePlant;
 using IndustrialFacilities.Api.Features.WorkOrders;
+using IndustrialFacilities.Api.Infrastructure;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -192,6 +193,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<RequestIdempotencyMiddleware>();
 
 app.MapGet("/health/live", () =>
     Results.Ok(new
