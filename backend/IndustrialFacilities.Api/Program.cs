@@ -118,6 +118,7 @@ if (openIddictServerEnabled)
     openIddictBuilder.AddValidation(options =>
     {
         options.UseLocalServer();
+        options.AddAudiences("daberia-api");
         options.UseAspNetCore();
     });
 
