@@ -199,6 +199,92 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
     }
 
     [Fact]
+    public async Task Equipment_scoped_checklist_rejects_missing_or_mismatched_asset()
+    {
+        using var familyResponse = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "ROT", name = "Rotating equipment" });
+        Assert.Equal(HttpStatusCode.Created, familyResponse.StatusCode);
+        using var familyDocument = JsonDocument.Parse(
+            await familyResponse.Content.ReadAsStringAsync());
+        var familyId = familyDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var typeResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/asset-families/{familyId}/types",
+            new
+            {
+                code = "CENTRIFUGAL-PUMP",
+                name = "Centrifugal pump",
+                specificationSchema = new { fields = Array.Empty<object>() }
+            });
+        Assert.Equal(HttpStatusCode.Created, typeResponse.StatusCode);
+        using var typeDocument = JsonDocument.Parse(
+            await typeResponse.Content.ReadAsStringAsync());
+        var assetTypeId = typeDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var assetResponse = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-INS-001",
+                name = "Inspection test pump",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                manufacturer = "Test OEM",
+                model = "CP-1",
+                status = "inService",
+                criticality = "high",
+                specifications = new { }
+            });
+        Assert.Equal(HttpStatusCode.Created, assetResponse.StatusCode);
+        using var assetDocument = JsonDocument.Parse(
+            await assetResponse.Content.ReadAsStringAsync());
+        var assetId = assetDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var templateResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/templates",
+            new
+            {
+                code = "INSPECTION-SCREW-COMPRESSOR",
+                title = "Screw compressor inspection",
+                category = "inspection",
+                schema = new
+                {
+                    kind = "inspection-checklist",
+                    applicableAssetTypeCodes = new[] { "SCREW-COMPRESSOR" },
+                    fields = Array.Empty<object>()
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, templateResponse.StatusCode);
+        var template = await templateResponse.Content.ReadFromJsonAsync<FormTemplateResponse>(JsonOptions);
+        Assert.NotNull(template);
+
+        using var missingAsset = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId = (Guid?)null,
+                values = new { }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, missingAsset.StatusCode);
+
+        using var mismatchedAsset = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId,
+                workOrderId = (Guid?)null,
+                values = new { }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchedAsset.StatusCode);
+    }
+
+    [Fact]
     public async Task Form_submissions_can_be_filtered_by_linked_work_order()
     {
         var template = await CreateTemplateAsync("WO-CHECKLIST");
