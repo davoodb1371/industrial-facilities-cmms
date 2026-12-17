@@ -123,6 +123,50 @@ jobs:
               raise SystemExit("Android manifest application label was not found exactly once.")
           path.write_text(updated, encoding="utf-8")
           PY
+      - name: Configure Android OIDC callback and secure app backup
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+
+          if 'android:allowBackup="' not in source:
+              source, count = re.subn(r'<application\\b', '<application android:allowBackup="false"', source, count=1)
+              if count != 1:
+                  raise SystemExit("Android application node was not found exactly once.")
+          else:
+              source = re.sub(r'android:allowBackup="[^"]+"', 'android:allowBackup="false"', source, count=1)
+
+          activity_pattern = re.compile(r'<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>')
+          activity_match = activity_pattern.search(source)
+          if activity_match is None:
+              raise SystemExit("Flutter MainActivity declaration was not found.")
+          activity_end = source.find("</activity>", activity_match.end())
+          if activity_end < 0:
+              raise SystemExit("Flutter MainActivity closing tag was not found.")
+          if "android.intent.action.VIEW" not in source:
+              callback = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="com.ifcmms.daberia" />
+                  </intent-filter>
+          '''
+              source = source[:activity_end] + callback + source[activity_end:]
+          manifest.write_text(source, encoding="utf-8")
+
+          gradle = Path("android/app/build.gradle.kts")
+          build = gradle.read_text(encoding="utf-8")
+          build, count = re.subn(r'minSdk = flutter\\.minSdkVersion', 'minSdk = 23', build, count=1)
+          if count != 1 and 'minSdk = 23' not in build:
+              raise SystemExit("Could not set Android minSdk to 23 for secure storage.")
+          gradle.write_text(build, encoding="utf-8")
+          print("DABERIA OIDC redirect registered; Android backup disabled; minSdk set to 23.")
+          PY
       - name: Prefer Google-hosted Maven Central mirror
         shell: bash
         run: |
@@ -215,7 +259,7 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
       - name: Build Windows desktop
-        run: flutter build windows --release
+        run: flutter build windows --release --dart-define=DABERIA_ENABLE_LOCAL_DEMO=true
       - name: Bundle Microsoft Visual C++ runtime libraries
         shell: pwsh
         run: |
