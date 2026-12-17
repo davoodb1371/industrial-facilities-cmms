@@ -397,6 +397,7 @@ class _MemberRoleDialogState extends State<_MemberRoleDialog> {
                   ],
                   TextField(
                     controller: _displayName,
+                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'نام و نام خانوادگی',
                       border: OutlineInputBorder(),
@@ -405,9 +406,10 @@ class _MemberRoleDialogState extends State<_MemberRoleDialog> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _email,
+                    onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                      labelText: widget.userId == null ? 'ایمیل سازمانی' : 'ایمیل سازمانی',
+                      labelText: widget.userId == null ? 'ایمیل سازمانی (اجباری)' : 'ایمیل سازمانی',
                       border: OutlineInputBorder(),
                     ),
                   ),
