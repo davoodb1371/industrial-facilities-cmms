@@ -2018,6 +2018,60 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
   Map<String, dynamic> get _schema =>
       widget.template['schema'] as Map<String, dynamic>? ?? const {};
 
+  Set<String> get _applicableAssetTypeCodes {
+    final raw = _schema['applicableAssetTypeCodes'];
+    if (raw is! List) return <String>{};
+    return raw
+        .map((value) => value.toString().trim().toUpperCase())
+        .where((value) => value.isNotEmpty)
+        .toSet();
+  }
+
+  String? _assetTypeCodeForId(Object? assetTypeId) {
+    if (assetTypeId == null) return null;
+    for (final type in widget.assetTypes) {
+      if (type['id'].toString() == assetTypeId.toString()) {
+        return type['code']?.toString().toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  bool _isCompatibleAsset(Map<String, dynamic> asset) {
+    if (_applicableAssetTypeCodes.isEmpty) return true;
+    final typeCode = _assetTypeCodeForId(asset['assetTypeId']);
+    return typeCode != null && _applicableAssetTypeCodes.contains(typeCode);
+  }
+
+  bool _isCompatibleAssetId(Object? assetId) {
+    if (assetId == null) return _applicableAssetTypeCodes.isEmpty;
+    for (final asset in widget.assets) {
+      if (asset['id'].toString() == assetId.toString()) {
+        return _isCompatibleAsset(asset);
+      }
+    }
+    return false;
+  }
+
+  List<Map<String, dynamic>> get _compatibleAssetsForSite =>
+      widget.assets
+          .where((asset) =>
+              asset['siteId'].toString() == _siteId &&
+              _isCompatibleAsset(asset))
+          .toList(growable: false);
+
+  String get _applicableAssetTypeLabel {
+    final labels = _applicableAssetTypeCodes.map((code) {
+      for (final type in widget.assetTypes) {
+        if (type['code']?.toString().toUpperCase() == code) {
+          return type['name']?.toString() ?? code;
+        }
+      }
+      return code;
+    }).toList();
+    return labels.join('، ');
+  }
+
   List<Map<String, dynamic>> get _fields {
     final items = _schema['fields'] as List? ?? const [];
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
@@ -2315,6 +2369,17 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
   }
 
   void _submit() {
+    if (_applicableAssetTypeCodes.isNotEmpty) {
+      if (_assetId == null || !_isCompatibleAssetId(_assetId)) {
+        _message(
+          'این چک‌لیست فقط برای «' +
+              _applicableAssetTypeLabel +
+              '» است؛ ابتدا تجهیز هم‌نوع را انتخاب کنید.',
+        );
+        return;
+      }
+    }
+
     final values = <String, dynamic>{};
     for (final field in _fields) {
       if (!_isVisible(field)) continue;
@@ -2501,25 +2566,31 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   initialValue: _assetId,
-                  decoration: const InputDecoration(
-                    labelText: 'تجهیز مربوط به این گزارش',
+                  decoration: InputDecoration(
+                    labelText: _applicableAssetTypeCodes.isEmpty
+                        ? 'تجهیز مربوط به این گزارش'
+                        : 'تجهیز مربوط به این بازرسی *',
+                    helperText: _applicableAssetTypeCodes.isEmpty
+                        ? 'در صورت نیاز، گزارش را به تجهیز مشخصی متصل کنید.'
+                        : 'این چک‌لیست فقط برای: ' + _applicableAssetTypeLabel,
                   ),
                   items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('بدون انتخاب تجهیز'),
+                    if (_applicableAssetTypeCodes.isEmpty)
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('بدون انتخاب تجهیز'),
+                      ),
+                    ..._compatibleAssetsForSite.map(
+                      (item) => DropdownMenuItem<String?>(
+                        value: item['id'].toString(),
+                        child: Text(
+                          item['code'].toString() +
+                              ' - ' +
+                              item['name'].toString(),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                    ...widget.assets
-                        .where((item) => item['siteId'].toString() == _siteId)
-                        .map((item) => DropdownMenuItem<String?>(
-                              value: item['id'].toString(),
-                              child: Text(
-                                item['code'].toString() +
-                                    ' - ' +
-                                    item['name'].toString(),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            )),
                   ],
                   onChanged: (value) => setState(() {
                     _assetId = value;
@@ -2538,10 +2609,14 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                       child: Text('بدون اتصال به دستورکار'),
                     ),
                     ...widget.workOrders
-                        .where((item) =>
-                            item['siteId'].toString() == _siteId &&
-                            (_assetId == null ||
-                                item['assetId']?.toString() == _assetId))
+                        .where((item) {
+                          final sameSite = item['siteId'].toString() == _siteId;
+                          final sameAsset = _assetId == null ||
+                              item['assetId']?.toString() == _assetId;
+                          final compatibleAsset = _applicableAssetTypeCodes.isEmpty ||
+                              _isCompatibleAssetId(item['assetId']);
+                          return sameSite && sameAsset && compatibleAsset;
+                        })
                         .map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(
