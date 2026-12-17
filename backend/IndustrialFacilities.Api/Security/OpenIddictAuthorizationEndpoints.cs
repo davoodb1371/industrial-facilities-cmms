@@ -594,6 +594,11 @@ public static class OpenIddictAuthorizationEndpoints
             await db.SaveChangesAsync(context.RequestAborted);
         }
 
+        // Recovery codes are credentials. Prevent intermediary/browser caches and
+        // suppress Referer propagation while the one-time values are rendered.
+        context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
+        context.Response.Headers.Pragma = "no-cache";
+        context.Response.Headers.ReferrerPolicy = "no-referrer";
         var encodedCodes = string.Join(
             string.Empty,
             (recoveryCodes ?? Enumerable.Empty<string>())
@@ -623,6 +628,9 @@ public static class OpenIddictAuthorizationEndpoints
         string key,
         string? error)
     {
+        context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
+        context.Response.Headers.Pragma = "no-cache";
+        context.Response.Headers.ReferrerPolicy = "no-referrer";
         var tokens = antiforgery.GetAndStoreTokens(context);
         var email = WebUtility.HtmlEncode(user.Email ?? user.UserName ?? "account");
         var encodedKey = WebUtility.HtmlEncode(key);
