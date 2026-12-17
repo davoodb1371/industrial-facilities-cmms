@@ -239,7 +239,8 @@ public static class OpenIddictAuthorizationEndpoints
 
     private static bool IsSafeAuthorizationReturnUrl(string? value) =>
         !string.IsNullOrWhiteSpace(value) &&
-        value.StartsWith("/connect/authorize", StringComparison.Ordinal) &&
+        (string.Equals(value, "/connect/authorize", StringComparison.Ordinal) ||
+         value.StartsWith("/connect/authorize?", StringComparison.Ordinal)) &&
         !value.StartsWith("//", StringComparison.Ordinal) &&
-        !value.Contains('\', StringComparison.Ordinal);
+        value.IndexOf((char)92) < 0;
 }
