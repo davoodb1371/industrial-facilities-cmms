@@ -15,7 +15,7 @@ public sealed class RequestIdempotencyMiddleware(RequestDelegate next)
 {
     private const int MaximumRequestBytes = 1024 * 1024;
     private const int MaximumResponseBytes = 1024 * 1024;
-    private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
+    private static readonly TimeSpan Retention = TimeSpan.FromDays(30);
 
     public async Task InvokeAsync(
         HttpContext context,
