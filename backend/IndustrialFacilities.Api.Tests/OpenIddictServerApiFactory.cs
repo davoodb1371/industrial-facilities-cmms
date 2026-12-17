@@ -9,6 +9,9 @@ public sealed class OpenIddictServerApiFactory : ApiFactory
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("OpenIddict:ServerEnabled", "true");
+        builder.UseSetting("Authentication:Authority", "https://localhost/");
+        builder.UseSetting("Authentication:Audience", "daberia-api");
         base.ConfigureWebHost(builder);
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
