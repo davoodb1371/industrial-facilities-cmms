@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -488,6 +489,11 @@ class PreventiveMaintenanceApiClient {
     }
   }
 
+  String _newIdempotencyKey() {
+    final random = math.Random.secure();
+    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+  }
+
   Map<String, dynamic> _asMap(Object? value) {
     if (value is Map) return Map<String, dynamic>.from(value);
     throw const FormatException('پاسخ سرور در قالب شیء JSON نیست.');
@@ -497,8 +503,14 @@ class PreventiveMaintenanceApiClient {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    String? idempotencyKey,
     bool allowDemoReauthentication = true,
   }) async {
+    final isMutation = method.toUpperCase() != 'GET' &&
+        method.toUpperCase() != 'HEAD';
+    final operationKey = isMutation
+        ? (idempotencyKey ?? _newIdempotencyKey())
+        : null;
     final uri = Uri.parse(baseUrl + path);
     if (!uri.hasScheme ||
         (uri.scheme != 'http' && uri.scheme != 'https') ||
@@ -522,6 +534,9 @@ class PreventiveMaintenanceApiClient {
         HttpHeaders.authorizationHeader,
         'Bearer ' + bearerToken.trim(),
       );
+      if (operationKey != null) {
+        request.headers.set('Idempotency-Key', operationKey);
+      }
       if (body != null) {
         request.headers.set(
           HttpHeaders.contentTypeHeader,
@@ -556,6 +571,7 @@ class PreventiveMaintenanceApiClient {
             method,
             path,
             body: body,
+            idempotencyKey: operationKey,
             allowDemoReauthentication: false,
           );
         }
