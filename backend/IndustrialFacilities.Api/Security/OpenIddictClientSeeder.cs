@@ -58,7 +58,11 @@ public static class OpenIddictClientSeeder
         descriptor.RedirectUris.Add(clientId == "daberia-android"
             ? new Uri("daberia://oauth2redirect")
             : new Uri("http://127.0.0.1/oauth2redirect"));
+        descriptor.PostLogoutRedirectUris.Add(clientId == "daberia-android"
+            ? new Uri("daberia://oauth2logout")
+            : new Uri("http://127.0.0.1/oauth2logout"));
         descriptor.Permissions.Add(Permissions.Endpoints.Authorization);
+        descriptor.Permissions.Add(Permissions.Endpoints.EndSession);
         descriptor.Permissions.Add(Permissions.Endpoints.Token);
         descriptor.Permissions.Add(Permissions.Endpoints.Revocation);
         descriptor.Permissions.Add(Permissions.GrantTypes.AuthorizationCode);
