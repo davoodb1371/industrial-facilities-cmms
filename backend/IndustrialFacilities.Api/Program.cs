@@ -12,6 +12,7 @@ using IndustrialFacilities.Api.Features.PreventiveMaintenance;
 using IndustrialFacilities.Api.Features.ReferencePlant;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Features.MeterReadings;
+using IndustrialFacilities.Api.Features.Failures;
 using IndustrialFacilities.Api.Infrastructure;
 using IndustrialFacilities.Api.Security;
 using OpenIddict.EntityFrameworkCore;
@@ -387,6 +388,7 @@ app.MapGet("/api/v1/info", () =>
 
 app.MapAssetRegistryEndpoints();
 app.MapAssetMeterReadingEndpoints();
+app.MapFailureEventEndpoints();
 app.MapAccessManagementEndpoints();
 app.MapWorkOrderEndpoints();
 app.MapFormManagementEndpoints();
