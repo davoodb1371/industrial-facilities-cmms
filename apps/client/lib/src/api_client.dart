@@ -81,11 +81,66 @@ class DemoApiSession {
     }
   }
 
+  static const bool localDemoAllowed = bool.fromEnvironment(
+    'DABERIA_ENABLE_LOCAL_DEMO',
+    defaultValue: false,
+  );
+
   static Future<void> configureOidc({
     required String apiUrl,
     required String issuer,
   }) async {
-    final normalizedApiUrl = apiUrl.trim().replaceFirst(RegExp(r'/+    if (bearerToken.isNotEmpty) return true;
+    final normalizedApiUrl = apiUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final apiUri = Uri.tryParse(normalizedApiUrl);
+    final isLoopback = apiUri != null &&
+        (apiUri.host == 'localhost' ||
+            apiUri.host == '127.0.0.1' ||
+            apiUri.host == '::1');
+    if (apiUri == null ||
+        !apiUri.isAbsolute ||
+        apiUri.host.isEmpty ||
+        apiUri.userInfo.isNotEmpty ||
+        (apiUri.scheme != 'https' && !(apiUri.scheme == 'http' && isLoopback))) {
+      throw const FormatException(
+        'نشانی API باید HTTPS باشد؛ HTTP فقط برای localhost مجاز است.',
+      );
+    }
+
+    baseUrl = normalizedApiUrl;
+    bearerToken = '';
+    offlineReadOnlyMode = false;
+    localDemoMode = false;
+    oidcMode = true;
+    _legacyLocalDemoCandidate = false;
+
+    await _secureStorage.write(
+      key: 'ifcmms.session.baseUrl',
+      value: baseUrl,
+    );
+    await _secureStorage.write(key: _authModeKey, value: _oidcAuthMode);
+    await _secureStorage.delete(key: 'ifcmms.session.bearerToken');
+    await DaberiaOidcAuthService.instance.persistIssuer(issuer);
+  }
+
+  static Future<void> signOutOidc() async {
+    try {
+      await DaberiaOidcAuthService.instance.logout();
+    } finally {
+      await DaberiaOidcAuthService.instance.clearLocalSession();
+      await DaberiaOidcAuthService.instance.dispose();
+      bearerToken = '';
+      oidcMode = false;
+      localDemoMode = false;
+      offlineReadOnlyMode = false;
+      _legacyLocalDemoCandidate = false;
+      await _secureStorage.delete(key: _authModeKey);
+      await _secureStorage.delete(key: 'ifcmms.session.bearerToken');
+      await _secureStorage.delete(key: 'ifcmms.session.baseUrl');
+    }
+  }
+
+  static Future<bool> restoreSession() async {
+    if (bearerToken.isNotEmpty) return true;
     try {
       final savedUrl = await _secureStorage.read(key: 'ifcmms.session.baseUrl');
       final savedAuthMode = await _secureStorage.read(key: _authModeKey);
@@ -93,23 +148,30 @@ class DemoApiSession {
       if (savedUrl != null && savedUrl.trim().isNotEmpty) {
         baseUrl = savedUrl.trim().replaceFirst(RegExp(r'/+$'), '');
       }
-      localDemoMode = savedAuthMode == _localDemoAuthMode;
+
+      localDemoMode = localDemoAllowed && savedAuthMode == _localDemoAuthMode;
       oidcMode = savedAuthMode == _oidcAuthMode;
+
       if (oidcMode) {
         final issuer = await DaberiaOidcAuthService.readSavedIssuer();
         if (issuer == null || issuer.isEmpty) return false;
         await DaberiaOidcAuthService.instance.initialize(issuer);
         try {
-          bearerToken = (await DaberiaOidcAuthService.instance.getAccessToken()) ?? '';
+          bearerToken =
+              (await DaberiaOidcAuthService.instance.getAccessToken()) ?? '';
         } catch (_) {
-          bearerToken = DaberiaOidcAuthService.instance.cachedAccessToken ?? '';
+          bearerToken =
+              DaberiaOidcAuthService.instance.cachedAccessToken ?? '';
         }
         return bearerToken.isNotEmpty;
       }
-      _legacyLocalDemoCandidate = savedAuthMode == null &&
+
+      _legacyLocalDemoCandidate = localDemoAllowed &&
+          savedAuthMode == null &&
           savedToken != null &&
           _isBundledWindowsApi(baseUrl) &&
           _looksLikeLegacyDemoToken(savedToken);
+
       if (localDemoMode) return await refreshLocalDemoSession();
       if (savedToken == null || savedToken.trim().isEmpty) return false;
       bearerToken = savedToken;
@@ -117,12 +179,14 @@ class DemoApiSession {
     } catch (_) {
       bearerToken = '';
       localDemoMode = false;
+      oidcMode = false;
       _legacyLocalDemoCandidate = false;
       return false;
     }
   }
 
-  static bool get canRefreshLocalDemo => localDemoMode || _legacyLocalDemoCandidate;
+  static bool get canRefreshLocalDemo =>
+      localDemoAllowed && (localDemoMode || _legacyLocalDemoCandidate);
 
   static bool _isBundledWindowsApi(String url) {
     if (!Platform.isWindows) return false;
@@ -150,7 +214,7 @@ class DemoApiSession {
   }
 
   static Future<bool> refreshLocalDemoSession() async {
-    if (!canRefreshLocalDemo) return false;
+    if (!localDemoAllowed || !canRefreshLocalDemo) return false;
     try {
       final token = await requestDevelopmentToken(baseUrl: baseUrl, username: _demoUsername, password: _demoPassword);
       bearerToken = token;
