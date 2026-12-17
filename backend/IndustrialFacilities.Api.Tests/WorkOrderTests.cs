@@ -425,4 +425,68 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
 
+    [Fact]
+    public async Task Repeating_same_mutation_key_replays_original_work_order_without_duplicate()
+    {
+        var key = "wo-create-" + Guid.NewGuid().ToString("N");
+        var number = "WO-IDEM-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        using var firstRequest = CreateIdempotentWorkOrderRequest(key, number, "First work order title");
+        using var firstResponse = await _client.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(first);
+
+        using var retryRequest = CreateIdempotentWorkOrderRequest(key, number, "First work order title");
+        using var retryResponse = await _client.SendAsync(retryRequest);
+        Assert.Equal(HttpStatusCode.Created, retryResponse.StatusCode);
+        Assert.True(retryResponse.Headers.Contains("Idempotency-Replayed"));
+        var replayed = await retryResponse.Content.ReadFromJsonAsync<WorkOrderResponse>(JsonOptions);
+        Assert.NotNull(replayed);
+        Assert.Equal(first.Id, replayed.Id);
+
+        using var listResponse = await _client.GetAsync("/api/v1/work-orders");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        var orders = await listResponse.Content.ReadFromJsonAsync<List<WorkOrderResponse>>(JsonOptions);
+        Assert.NotNull(orders);
+        Assert.Single(orders.Where(order => order.WorkOrderNumber == number));
+    }
+
+    [Fact]
+    public async Task Reusing_mutation_key_with_different_payload_returns_conflict()
+    {
+        var key = "wo-create-" + Guid.NewGuid().ToString("N");
+        var number = "WO-IDEM-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        using var firstRequest = CreateIdempotentWorkOrderRequest(key, number, "Original title");
+        using var firstResponse = await _client.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+
+        using var changedRequest = CreateIdempotentWorkOrderRequest(key, number, "Changed title");
+        using var changedResponse = await _client.SendAsync(changedRequest);
+        Assert.Equal(HttpStatusCode.Conflict, changedResponse.StatusCode);
+    }
+
+    private static HttpRequestMessage CreateIdempotentWorkOrderRequest(
+        string key,
+        string number,
+        string title)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/work-orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                workOrderNumber = number,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                title,
+                description = "Create request with idempotency protection",
+                workOrderType = "corrective",
+                priority = "high",
+                scheduledStartAtUtc = (DateTimeOffset?)null,
+                dueAtUtc = (DateTimeOffset?)null
+            })
+        };
+        request.Headers.Add("Idempotency-Key", key);
+        return request;
+    }
+
 }
