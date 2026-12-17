@@ -41,7 +41,7 @@ public sealed class OpenIddictRegistrationSeeder(
             redirectUri: configuration["Identity:Oidc:AndroidRedirectUri"]
                 ?? "com.ifcmms.industrial_facilities_cmms:/oauth2redirect",
             postLogoutRedirectUri: configuration["Identity:Oidc:AndroidPostLogoutRedirectUri"]
-                ?? "com.ifcmms.industrial_facilities_cmms:/logout",
+                ?? "com.ifcmms.daberia:/logout",
             cancellationToken);
 
         await RegisterPublicClientAsync(
