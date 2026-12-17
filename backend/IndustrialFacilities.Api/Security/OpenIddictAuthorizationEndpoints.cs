@@ -24,6 +24,10 @@ public static class OpenIddictAuthorizationEndpoints
         endpoints.MapPost("/account/login", LoginAsync);
         endpoints.MapPost("/account/logout", LogoutAsync);
         endpoints.MapMethods(
+            "/connect/endsession",
+            [HttpMethods.Get, HttpMethods.Post],
+            EndSessionAsync);
+        endpoints.MapMethods(
             "/connect/authorize",
             [HttpMethods.Get, HttpMethods.Post],
             AuthorizeAsync);
@@ -135,6 +139,23 @@ public static class OpenIddictAuthorizationEndpoints
 
         await signInManager.SignOutAsync();
         return Results.Redirect("/account/login");
+    }
+
+    private static async Task<IResult> EndSessionAsync(
+        HttpContext context,
+        SignInManager<ApplicationUser> signInManager)
+    {
+        var request = context.GetOpenIddictServerRequest()
+            ?? throw new InvalidOperationException("The OpenID Connect end-session request is missing.");
+
+        await signInManager.SignOutAsync();
+
+        return Results.SignOut(
+            properties: new AuthenticationProperties
+            {
+                RedirectUri = request.PostLogoutRedirectUri
+            },
+            authenticationSchemes: [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
     }
 
     private static async Task<IResult> AuthorizeAsync(
