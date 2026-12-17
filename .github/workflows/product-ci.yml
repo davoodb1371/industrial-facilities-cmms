@@ -128,25 +128,39 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
 
-          if 'android:allowBackup="' not in source:
-              source, count = re.subn(r'<application\\b', '<application android:allowBackup="false"', source, count=1)
-              if count != 1:
-                  raise SystemExit("Android application node was not found exactly once.")
+          application_start = source.find("<application")
+          application_end = source.find(">", application_start)
+          if application_start < 0 or application_end < 0:
+              raise SystemExit("Android application node was not found.")
+          application_tag = source[application_start:application_end]
+          if 'android:allowBackup="' not in application_tag:
+              source = (
+                  source[:application_end]
+                  + ' android:allowBackup="false"'
+                  + source[application_end:]
+              )
           else:
-              source = re.sub(r'android:allowBackup="[^"]+"', 'android:allowBackup="false"', source, count=1)
+              before, after = source[:application_end], source[application_end:]
+              import re
+              before = re.sub(
+                  r'android:allowBackup="[^"]+"',
+                  'android:allowBackup="false"',
+                  before,
+                  count=1,
+              )
+              source = before + after
 
-          activity_pattern = re.compile(r'<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>')
-          activity_match = activity_pattern.search(source)
-          if activity_match is None:
+          main_activity_name = source.find("MainActivity")
+          if main_activity_name < 0:
               raise SystemExit("Flutter MainActivity declaration was not found.")
-          activity_end = source.find("</activity>", activity_match.end())
-          if activity_end < 0:
-              raise SystemExit("Flutter MainActivity closing tag was not found.")
+          activity_start = source.rfind("<activity", 0, main_activity_name)
+          activity_end = source.find("</activity>", main_activity_name)
+          if activity_start < 0 or activity_end < 0:
+              raise SystemExit("Flutter MainActivity element was not found.")
           if "android.intent.action.VIEW" not in source:
               callback = '''
                   <intent-filter>
@@ -161,8 +175,10 @@ jobs:
 
           gradle = Path("android/app/build.gradle.kts")
           build = gradle.read_text(encoding="utf-8")
-          build, count = re.subn(r'minSdk = flutter\\.minSdkVersion', 'minSdk = 23', build, count=1)
-          if count != 1 and 'minSdk = 23' not in build:
+          marker = "minSdk = flutter.minSdkVersion"
+          if marker in build:
+              build = build.replace(marker, "minSdk = 23", 1)
+          elif "minSdk = 23" not in build:
               raise SystemExit("Could not set Android minSdk to 23 for secure storage.")
           gradle.write_text(build, encoding="utf-8")
           print("DABERIA OIDC redirect registered; Android backup disabled; minSdk set to 23.")
