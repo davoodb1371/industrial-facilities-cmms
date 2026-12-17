@@ -371,7 +371,14 @@ public static class OpenIddictAuthorizationEndpoints
             user.Id.ToString("D"),
             context.RequestAborted))
         {
-            await authorizations.TryRevokeAsync(authorization, context.RequestAborted);
+            if (!await authorizations.TryRevokeAsync(authorization, context.RequestAborted))
+            {
+                await transaction.RollbackAsync(context.RequestAborted);
+                return Results.Conflict(new
+                {
+                    error = "نشست‌های قبلی به‌طور کامل لغو نشدند؛ تغییر رمز ذخیره نشد. دوباره تلاش کنید."
+                });
+            }
         }
 
         var now = DateTimeOffset.UtcNow;
