@@ -26,6 +26,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
   List<Map<String, dynamic>> _submissions = [];
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _assetTypes = [];
   List<Map<String, dynamic>> _orders = [];
   bool _loading = false;
   int _offlinePendingCount = 0;
@@ -96,12 +97,31 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         api.listAssetRegistry(),
         api.listWorkOrders(),
       ]);
+
+      var assetTypes = <Map<String, dynamic>>[];
+      try {
+        final families = await api.listAssetFamilies();
+        final typeLists = await Future.wait(
+          families.map(
+            (family) => api.listAssetTypes(family['id'].toString()),
+          ),
+        );
+        for (var index = 0; index < typeLists.length; index++) {
+          assetTypes.addAll(typeLists[index].map(
+            (type) => {...type, 'familyCode': families[index]['code']},
+          ));
+        }
+      } catch (_) {
+        // Asset-specific checklists remain safely blocked until types can be resolved.
+      }
+
       if (!mounted) return;
       setState(() {
         _templates = results[0];
         _submissions = results[1];
         _sites = results[2];
         _assets = results[3];
+        _assetTypes = assetTypes;
         _orders = results[4];
         _offlinePendingCount = syncSummary.pendingCount;
         _offlineBlockedCount = syncSummary.blockedCount;
@@ -631,6 +651,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         template: template,
         sites: _sites,
         assets: _assets,
+        assetTypes: _assetTypes,
         workOrders: _orders,
       ),
     );
@@ -1973,12 +1994,14 @@ class _FormSubmissionDialog extends StatefulWidget {
     required this.template,
     required this.sites,
     required this.assets,
+    required this.assetTypes,
     required this.workOrders,
   });
 
   final Map<String, dynamic> template;
   final List<Map<String, dynamic>> sites;
   final List<Map<String, dynamic>> assets;
+  final List<Map<String, dynamic>> assetTypes;
   final List<Map<String, dynamic>> workOrders;
 
   @override
