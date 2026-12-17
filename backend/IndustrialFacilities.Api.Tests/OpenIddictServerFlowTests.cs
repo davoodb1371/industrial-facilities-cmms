@@ -9,6 +9,9 @@ using System.Text.RegularExpressions;
 using IndustrialFacilities.Api.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using OpenIddict.Abstractions;
+using System.Security.Claims;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 using IndustrialFacilities.Api.Security;
 using Xunit;
 
@@ -491,6 +494,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     [Fact]
     public async Task Password_recovery_sends_generic_response_and_consumes_one_time_token()
     {
+        await SeedClientsAsync();
         const string email = "reset.technician@factory.example";
         const string oldPassword = "Daberia-Old-2026!";
         const string newPassword = "Daberia-New-2026!";
@@ -507,6 +511,33 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             };
             var created = await users.CreateAsync(user, oldPassword);
             Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
+        }
+
+        string authorizationId;
+        using (var grantScope = _factory.Services.CreateScope())
+        {
+            var applications = grantScope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+            var authorizations = grantScope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var application = await applications.FindByClientIdAsync("daberia-android");
+            Assert.NotNull(application);
+            var applicationId = await applications.GetIdAsync(application);
+            Assert.False(string.IsNullOrWhiteSpace(applicationId));
+            var principal = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, ApiFactory.TestUser.ToString("D"))],
+                "password-reset-test"));
+            var descriptor = new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = applicationId,
+                Principal = principal,
+                Subject = ApiFactory.TestUser.ToString("D"),
+                Status = Statuses.Valid,
+                Type = AuthorizationTypes.Permanent
+            };
+            descriptor.Scopes.Add(Scopes.OpenId);
+            descriptor.Scopes.Add("daberia-api");
+            var authorization = await authorizations.CreateAsync(descriptor);
+            authorizationId = (await authorizations.GetIdAsync(authorization))!;
+            Assert.False(string.IsNullOrWhiteSpace(authorizationId));
         }
 
         using var client = CreateHttpsClient();
@@ -569,6 +600,14 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             Assert.NotNull(user);
             Assert.True(await users.CheckPasswordAsync(user, newPassword));
             Assert.False(await users.CheckPasswordAsync(user, oldPassword));
+        }
+
+        using (var grantVerifyScope = _factory.Services.CreateScope())
+        {
+            var authorizations = grantVerifyScope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var authorization = await authorizations.FindByIdAsync(authorizationId);
+            Assert.NotNull(authorization);
+            Assert.Equal(Statuses.Revoked, await authorizations.GetStatusAsync(authorization));
         }
 
         using var replayResponse = await client.PostAsync("/account/password/reset", resetForm);
