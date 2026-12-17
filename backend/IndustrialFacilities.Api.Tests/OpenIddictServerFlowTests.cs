@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -143,6 +145,99 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         using var response = await client.GetAsync(authorizationUrl);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Mfa_enabled_account_requires_valid_authenticator_code_before_authorization()
+    {
+        await SeedClientsAsync();
+
+        const string email = "mfa.technician@factory.example";
+        const string password = "Daberia-Mfa-2026!";
+        const string authenticatorKey = "JBSWY3DPEHPK3PXP";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                Id = ApiFactory.TestUser,
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true
+            };
+            var created = await users.CreateAsync(user, password);
+            Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
+
+            var keyResult = await users.SetAuthenticatorKeyAsync(user, authenticatorKey);
+            Assert.True(keyResult.Succeeded);
+            var mfaResult = await users.SetTwoFactorEnabledAsync(user, true);
+            Assert.True(mfaResult.Succeeded);
+        }
+
+        using var client = CreateHttpsClient();
+        const string redirectUri = "daberia://oauth2redirect";
+        var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
+        var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        var authorizationParameters = new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["response_type"] = "code",
+            ["redirect_uri"] = redirectUri,
+            ["scope"] = "openid profile email offline_access daberia-api",
+            ["state"] = "mfa-required",
+            ["code_challenge"] = challenge,
+            ["code_challenge_method"] = "S256"
+        };
+        using var authorizationForm = new FormUrlEncodedContent(authorizationParameters);
+        var authorizationPath = "/connect/authorize?" + await authorizationForm.ReadAsStringAsync();
+
+        using var loginPage = await client.GetAsync(
+            "/account/login?returnUrl=" + Uri.EscapeDataString(authorizationPath));
+        Assert.Equal(HttpStatusCode.OK, loginPage.StatusCode);
+        var loginHtml = await loginPage.Content.ReadAsStringAsync();
+        var loginToken = Regex.Match(
+            loginHtml,
+            "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
+        Assert.True(loginToken.Success);
+
+        using var loginForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = loginToken.Groups[1].Value,
+            ["returnUrl"] = authorizationPath,
+            ["email"] = email,
+            ["password"] = password,
+            ["organizationCode"] = "TENANT-A"
+        });
+        using var loginResponse = await client.PostAsync("/account/login", loginForm);
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        var challengeHtml = await loginResponse.Content.ReadAsStringAsync();
+        Assert.Contains("تأیید دومرحله‌ای", challengeHtml, StringComparison.Ordinal);
+
+        // A password-only session must not authorize the native client.
+        using var unauthorizedAuthorization = await client.GetAsync(authorizationPath);
+        Assert.Equal(HttpStatusCode.Redirect, unauthorizedAuthorization.StatusCode);
+        Assert.StartsWith(
+            "/account/login?returnUrl=",
+            unauthorizedAuthorization.Headers.Location?.OriginalString,
+            StringComparison.Ordinal);
+
+        var challengeToken = Regex.Match(
+            challengeHtml,
+            "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
+        Assert.True(challengeToken.Success);
+        using var secondFactorForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = challengeToken.Groups[1].Value,
+            ["returnUrl"] = authorizationPath,
+            ["organizationCode"] = "TENANT-A",
+            ["code"] = GenerateTotp(authenticatorKey, DateTimeOffset.UtcNow)
+        });
+        using var secondFactorResponse = await client.PostAsync("/account/two-factor", secondFactorForm);
+        Assert.Equal(HttpStatusCode.Redirect, secondFactorResponse.StatusCode);
+
+        using var authorizedResponse = await client.GetAsync(authorizationPath);
+        Assert.Equal(HttpStatusCode.Redirect, authorizedResponse.StatusCode);
+        Assert.Equal("daberia", authorizedResponse.Headers.Location?.Scheme);
     }
 
     [Fact]
@@ -295,6 +390,36 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         protectedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var protectedResponse = await client.SendAsync(protectedRequest);
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
+    }
+
+    private static string GenerateTotp(string base32Secret, DateTimeOffset timestamp)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bytes = new List<byte>();
+        var buffer = 0;
+        var bitsLeft = 0;
+        foreach (var character in base32Secret.TrimEnd('=').ToUpperInvariant())
+        {
+            var value = alphabet.IndexOf(character);
+            if (value < 0) throw new ArgumentException("Invalid Base32 test secret.", nameof(base32Secret));
+            buffer = (buffer << 5) | value;
+            bitsLeft += 5;
+            if (bitsLeft >= 8)
+            {
+                bitsLeft -= 8;
+                bytes.Add((byte)(buffer >> bitsLeft));
+            }
+        }
+
+        Span<byte> counter = stackalloc byte[8];
+        BinaryPrimitives.WriteInt64BigEndian(counter, timestamp.ToUnixTimeSeconds() / 30);
+        var hash = HMACSHA1.HashData(bytes.ToArray(), counter);
+        var offset = hash[^1] & 0x0F;
+        var binary = ((hash[offset] & 0x7F) << 24) |
+                     (hash[offset + 1] << 16) |
+                     (hash[offset + 2] << 8) |
+                     hash[offset + 3];
+        return (binary % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
     }
 
     private static string Base64Url(byte[] value) =>
