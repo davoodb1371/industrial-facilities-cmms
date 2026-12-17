@@ -33,12 +33,21 @@ void main() {
 
     test('same key with changed request is rejected', () async {
       await queue.enqueue(_operation('key-1', DateTime.utc(2026, 12, 17)));
-      final changed = _operation('key-1', DateTime.utc(2026, 12, 17))
-          .copyWith(lastError: 'different metadata');
+      final original = _operation('key-1', DateTime.utc(2026, 12, 17));
+      final changed = OfflineQueueOperation(
+        idempotencyKey: original.idempotencyKey,
+        sessionScope: original.sessionScope,
+        method: original.method,
+        path: original.path,
+        body: {'expectedVersion': 5, 'comment': 'Changed request'},
+        category: original.category,
+        resourceId: original.resourceId,
+        createdAtUtc: original.createdAtUtc,
+      );
 
       // The persisted request data remains immutable under a reused key.
-      expect(
-        () => queue.enqueue(changed.copyWith(status: OfflineQueueStatus.failed)),
+      await expectLater(
+        queue.enqueue(changed),
         throwsA(isA<StateError>()),
       );
     });
