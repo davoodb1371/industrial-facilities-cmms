@@ -200,7 +200,7 @@ builder.Services
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
 
         var developmentSigningKey = builder.Configuration["Authentication:DevelopmentSigningKey"];
-        if (builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(developmentSigningKey))
+        if (builder.Environment.IsDevelopment() && !openIddictServerEnabled && !string.IsNullOrWhiteSpace(developmentSigningKey))
         {
             byte[] keyBytes;
             try
