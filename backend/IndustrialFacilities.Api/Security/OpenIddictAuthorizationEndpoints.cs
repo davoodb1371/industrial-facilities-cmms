@@ -804,6 +804,11 @@ public static class OpenIddictAuthorizationEndpoints
         if (!authentication.Succeeded || authentication.Principal is null)
             return Results.Unauthorized();
 
+        // This app's default authentication scheme is OpenIddict validation.
+        // MFA account pages use the Identity application cookie explicitly, so
+        // bind antiforgery tokens to that authenticated principal.
+        context.User = authentication.Principal;
+
         var user = await users.GetUserAsync(authentication.Principal);
         if (user is null)
             return Results.Unauthorized();
@@ -859,6 +864,14 @@ public static class OpenIddictAuthorizationEndpoints
         if (!context.Request.HasFormContentType)
             return Results.BadRequest("A form-encoded MFA setup request is required.");
 
+        var authentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (!authentication.Succeeded || authentication.Principal is null)
+            return Results.Unauthorized();
+
+        // Validate antiforgery against the same Identity principal that owns
+        // the MFA application cookie, not the default OpenIddict scheme.
+        context.User = authentication.Principal;
+
         try
         {
             await antiforgery.ValidateRequestAsync(context);
@@ -884,10 +897,6 @@ public static class OpenIddictAuthorizationEndpoints
             return Results.BadRequest(
                 "The MFA setup form expired. Reload the page and try again." + diagnostic);
         }
-
-        var authentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
-        if (!authentication.Succeeded || authentication.Principal is null)
-            return Results.Unauthorized();
 
         var user = await users.GetUserAsync(authentication.Principal);
         if (user is null)
