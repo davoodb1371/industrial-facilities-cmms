@@ -60,6 +60,10 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             root.GetProperty("revocation_endpoint").GetString(),
             StringComparison.Ordinal);
         Assert.Contains(
+            "https://localhost/connect/endsession",
+            root.GetProperty("end_session_endpoint").GetString(),
+            StringComparison.Ordinal);
+        Assert.Contains(
             "code",
             root.GetProperty("response_types_supported").EnumerateArray().Select(value => value.GetString()));
         Assert.Contains(
