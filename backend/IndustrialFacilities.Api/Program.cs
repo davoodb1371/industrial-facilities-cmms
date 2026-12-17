@@ -81,6 +81,8 @@ if (openIddictServerEnabled)
     openIddictBuilder.AddServer(options =>
     {
         options.SetIssuer(issuer)
+            .SetConfigurationEndpointUris("/.well-known/openid-configuration")
+            .SetJsonWebKeySetEndpointUris("/.well-known/jwks")
             .SetAuthorizationEndpointUris("/connect/authorize")
             .SetTokenEndpointUris("/connect/token")
             .AllowAuthorizationCodeFlow()

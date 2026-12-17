@@ -12,6 +12,7 @@ namespace IndustrialFacilities.Api.Tests;
 
 public class ApiFactory : WebApplicationFactory<Program>
 {
+    protected virtual bool OpenIddictServerEnabledForTests => false;
     public static readonly Guid TenantA = Guid.Parse("11111111-1111-4111-8111-111111111111");
     public static readonly Guid TenantB = Guid.Parse("22222222-2222-4222-8222-222222222222");
     public static readonly Guid SiteA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
@@ -36,7 +37,7 @@ public class ApiFactory : WebApplicationFactory<Program>
                 // The hosted scheduler is disabled in integration tests; tests control DB setup explicitly.
                 ["PreventiveMaintenance:SchedulerEnabled"] = "false",
                 ["Idempotency:CleanupEnabled"] = "false",
-                ["OpenIddict:ServerEnabled"] = "false",
+                ["OpenIddict:ServerEnabled"] = OpenIddictServerEnabledForTests.ToString(),
                 ["DevelopmentAuth:Username"] = "demo-admin",
                 ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
                 ["DevelopmentAuth:UserId"] = "99999999-9999-4999-8999-999999999999",

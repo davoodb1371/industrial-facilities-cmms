@@ -26,6 +26,7 @@ public sealed class OpenIddictPersistenceTests : IClassFixture<ApiFactory>, IAsy
         {
             var descriptor = new OpenIddictApplicationDescriptor
             {
+                ApplicationType = ApplicationTypes.Native,
                 ClientId = clientId,
                 ClientType = ClientTypes.Public,
                 ConsentType = ConsentTypes.Explicit,
@@ -33,7 +34,9 @@ public sealed class OpenIddictPersistenceTests : IClassFixture<ApiFactory>, IAsy
                     ? "DABERIA Android"
                     : "DABERIA Windows"
             };
-            descriptor.RedirectUris.Add(new Uri("daberia://oauth2redirect"));
+            descriptor.RedirectUris.Add(clientId == "daberia-android"
+                ? new Uri("daberia://oauth2redirect")
+                : new Uri("http://127.0.0.1/oauth2redirect"));
             descriptor.Permissions.Add(Permissions.Endpoints.Authorization);
             descriptor.Permissions.Add(Permissions.Endpoints.Token);
             descriptor.Permissions.Add(Permissions.GrantTypes.AuthorizationCode);
@@ -54,6 +57,12 @@ public sealed class OpenIddictPersistenceTests : IClassFixture<ApiFactory>, IAsy
             Assert.Contains(
                 Requirements.Features.ProofKeyForCodeExchange,
                 await manager.GetRequirementsAsync(application));
+            if (clientId == "daberia-windows")
+            {
+                Assert.True(await manager.ValidateRedirectUriAsync(
+                    application,
+                    "http://127.0.0.1:43127/oauth2redirect"));
+            }
         }
     }
 

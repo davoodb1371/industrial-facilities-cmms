@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using IndustrialFacilities.Api.Security;
 using Xunit;
 
@@ -52,7 +53,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     [Fact]
     public async Task Authorization_request_requires_pkce_and_redirects_unauthenticated_user_to_tenant_login()
     {
-        await OpenIddictClientSeeder.SeedAsync(_factory.Services);
+        await SeedClientsAsync();
         using var client = CreateHttpsClient();
 
         var query = new Dictionary<string, string>
@@ -81,7 +82,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     [Fact]
     public async Task Authorization_request_without_pkce_challenge_is_rejected()
     {
-        await OpenIddictClientSeeder.SeedAsync(_factory.Services);
+        await SeedClientsAsync();
         using var client = CreateHttpsClient();
 
         var query = new Dictionary<string, string>
@@ -98,6 +99,12 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         using var response = await client.GetAsync(authorizationUrl);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private async Task SeedClientsAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        await OpenIddictClientSeeder.SeedAsync(scope.ServiceProvider);
     }
 
     private HttpClient CreateHttpsClient() =>
