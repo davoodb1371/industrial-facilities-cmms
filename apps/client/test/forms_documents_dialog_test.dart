@@ -37,12 +37,12 @@ void main() {
             },
             {
               'code': 'leakageFinding',
-              'label': 'شرح عدم‌انطباق و اقدام پیشنهادی',
+              'label': 'شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی',
               'dataType': 'text',
               'required': false,
               'section': 'visual',
               'conditionalOnField': 'leakage',
-              'conditionalOnValue': 'نامطلوب',
+              'conditionalOnValues': ['نامطلوب', 'قابل اعمال نیست'],
               'conditionalRequired': true,
             },
             {
@@ -104,11 +104,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('شرح عدم‌انطباق باید محل'),
+        find.textContaining('در حالت مردود، محل و وضعیت عیب'),
         findsOneWidget,
       );
       expect(
-        find.text('شرح عدم‌انطباق و اقدام پیشنهادی'),
+        find.text('شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'نامرتبط'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی'),
         findsOneWidget,
       );
     },

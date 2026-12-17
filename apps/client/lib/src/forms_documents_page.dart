@@ -713,13 +713,20 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       final noteCode = draft.noteField ??
                           generatedFindingCode(fieldCode);
                       definition['noteField'] = noteCode;
-                      definition['noteRequiredFor'] = const ['نامطلوب'];
+                      definition['noteRequiredFor'] =
+                          const ['نامطلوب', 'قابل اعمال نیست'];
                     }
                     if (draft.conditionalOnField != null) {
                       definition['conditionalOnField'] =
                           draft.conditionalOnField;
-                      definition['conditionalOnValue'] =
-                          draft.conditionalOnValue;
+                      if (draft.conditionalOnValues?.isNotEmpty == true) {
+                        definition['conditionalOnValues'] =
+                            draft.conditionalOnValues;
+                      } else if (draft.conditionalOnValue != null) {
+                        // Preserve the single-value contract for older templates.
+                        definition['conditionalOnValue'] =
+                            draft.conditionalOnValue;
+                      }
                       definition['conditionalRequired'] =
                           draft.conditionalRequired;
                     }
@@ -743,14 +750,18 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       }
                       schemaFields.add({
                         'code': noteCode,
-                        'label': 'شرح عدم‌انطباق / اقدام پیشنهادی برای ' +
+                        'label': 'شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی برای ' +
                             draft.label.text.trim(),
                         'dataType': 'text',
                         'required': false,
                         if (draft.section.text.trim().isNotEmpty)
                           'section': draft.section.text.trim(),
+                        'instruction': 'در حالت مردود، محل و وضعیت عیب و اقدام پیشنهادی را ثبت کنید؛ در حالت نامرتبط، علت فنی عدم کاربرد این آیتم را بنویسید.',
                         'conditionalOnField': fieldCode,
-                        'conditionalOnValue': 'نامطلوب',
+                        'conditionalOnValues': const [
+                          'نامطلوب',
+                          'قابل اعمال نیست',
+                        ],
                         'conditionalRequired': true,
                       });
                     }
@@ -3742,6 +3753,7 @@ class _FormFieldDraft {
     this.noteRequiredFor = const ['نامطلوب'],
     this.conditionalOnField,
     this.conditionalOnValue,
+    this.conditionalOnValues,
     this.conditionalRequired = false,
   }) : dataType = dataTypeValue,
        required = requiredValue {
@@ -3767,6 +3779,10 @@ class _FormFieldDraft {
           .toList(),
       conditionalOnField: definition['conditionalOnField']?.toString(),
       conditionalOnValue: definition['conditionalOnValue']?.toString(),
+      conditionalOnValues:
+          (definition['conditionalOnValues'] as List?)
+              ?.map((value) => value.toString())
+              .toList(),
       conditionalRequired: definition['conditionalRequired'] == true,
     );
     draft.section.text = definition['section']?.toString() ?? '';
@@ -3792,6 +3808,7 @@ class _FormFieldDraft {
   List<String> noteRequiredFor;
   String? conditionalOnField;
   String? conditionalOnValue;
+  List<String>? conditionalOnValues;
   bool conditionalRequired;
 
   void dispose() {
