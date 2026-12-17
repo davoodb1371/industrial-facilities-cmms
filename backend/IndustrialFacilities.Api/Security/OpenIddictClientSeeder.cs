@@ -45,8 +45,7 @@ public static class OpenIddictClientSeeder
         string displayName,
         CancellationToken cancellationToken)
     {
-        if (await manager.FindByClientIdAsync(clientId, cancellationToken) is not null)
-            return;
+        var existing = await manager.FindByClientIdAsync(clientId, cancellationToken);
 
         var descriptor = new OpenIddictApplicationDescriptor
         {
@@ -61,6 +60,7 @@ public static class OpenIddictClientSeeder
             : new Uri("http://127.0.0.1/oauth2redirect"));
         descriptor.Permissions.Add(Permissions.Endpoints.Authorization);
         descriptor.Permissions.Add(Permissions.Endpoints.Token);
+        descriptor.Permissions.Add(Permissions.Endpoints.Revocation);
         descriptor.Permissions.Add(Permissions.GrantTypes.AuthorizationCode);
         descriptor.Permissions.Add(Permissions.GrantTypes.RefreshToken);
         descriptor.Permissions.Add(Permissions.ResponseTypes.Code);
@@ -70,6 +70,9 @@ public static class OpenIddictClientSeeder
         descriptor.Permissions.Add(Permissions.Prefixes.Scope + Scopes.OfflineAccess);
         descriptor.Requirements.Add(Requirements.Features.ProofKeyForCodeExchange);
 
-        await manager.CreateAsync(descriptor, cancellationToken);
+        if (existing is null)
+            await manager.CreateAsync(descriptor, cancellationToken);
+        else
+            await manager.UpdateAsync(existing, descriptor, cancellationToken);
     }
 }
