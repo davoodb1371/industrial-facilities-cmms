@@ -7,6 +7,7 @@ using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Security;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using OpenIddict.Abstractions;
 
 namespace IndustrialFacilities.Api.Features.Access;
 
@@ -378,6 +379,7 @@ public static class AccessManagementEndpoints
     private static async Task<IResult> RevokeMember(
         Guid userId,
         FacilitiesDbContext db,
+        IOpenIddictAuthorizationManager authorizations,
         RequestActor actor,
         HttpContext httpContext,
         CancellationToken cancellationToken)
@@ -406,8 +408,31 @@ public static class AccessManagementEndpoints
                 return Results.Conflict(new { error = "لغو دسترسی آخرین مدیر مجاز نیست." });
         }
 
+        // OpenIddict authorization records are linked to the global Identity subject,
+        // not to a tenant membership row. Revoke every grant for this account so an
+        // old refresh token cannot become usable again if the membership is reactivated.
+        // This intentionally signs the user out of all tenants on all clients.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var revokedAuthorizationCount = 0;
+        await foreach (var authorization in authorizations.FindBySubjectAsync(
+            userId.ToString("D"),
+            cancellationToken))
+        {
+            if (!await authorizations.TryRevokeAsync(authorization, cancellationToken))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.Conflict(new
+                {
+                    error = "نشست‌های فعال کاربر به‌طور کامل لغو نشدند؛ عملیات لغو عضویت انجام نشد."
+                });
+            }
+
+            revokedAuthorizationCount++;
+        }
+
+        var now = DateTimeOffset.UtcNow;
         membership.IsActive = false;
-        membership.RevokedAtUtc = DateTimeOffset.UtcNow;
+        membership.RevokedAtUtc = now;
         membership.Version++;
         db.AuditEvents.Add(new AuditEvent
         {
@@ -417,11 +442,16 @@ public static class AccessManagementEndpoints
             EntityType = "TenantMembership",
             EntityId = membership.Id,
             Action = "Revoked",
-            OccurredAtUtc = DateTimeOffset.UtcNow,
+            OccurredAtUtc = now,
             CorrelationId = httpContext.TraceIdentifier,
-            DetailsJson = System.Text.Json.JsonSerializer.Serialize(new { userId })
+            DetailsJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                userId,
+                revokedAuthorizationCount
+            })
         });
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Results.NoContent();
     }
 
