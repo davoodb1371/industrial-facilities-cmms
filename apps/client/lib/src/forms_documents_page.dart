@@ -2419,8 +2419,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     final code = field['code'].toString();
     final label = field['label'].toString();
     final type = field['dataType'].toString();
-    final required = field['required'] == true ||
-        (field['conditionalRequired'] == true && _isVisible(field));
+    final required = _isRequired(field);
     final isInspectionPoint = field['responseStyle'] == 'inspection-state';
     final unit = field['unit']?.toString();
     final instruction = field['instruction']?.toString() ?? '';
