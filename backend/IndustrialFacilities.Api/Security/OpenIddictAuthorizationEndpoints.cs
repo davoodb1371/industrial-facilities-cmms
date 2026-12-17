@@ -181,7 +181,7 @@ public static class OpenIddictAuthorizationEndpoints
         UserManager<ApplicationUser> users,
         IConfiguration configuration,
         ITransactionalEmailSender emailSender,
-        ILogger<OpenIddictAuthorizationEndpoints> logger)
+        ILogger logger)
     {
         if (!context.Request.HasFormContentType)
             return Results.BadRequest("A form-encoded password recovery request is required.");
