@@ -3584,6 +3584,9 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     final screen = MediaQuery.sizeOf(context);
     final compact = screen.width < 760;
     final maxHeight = (screen.height - 24).clamp(300.0, 960.0).toDouble();
+    final dialogWidth = (screen.width - (screen.width < 600 ? 12 : 44))
+        .clamp(280.0, 1180.0)
+        .toDouble();
     final minHeight = maxHeight < 520 ? maxHeight : 520.0;
 
     return Directionality(
@@ -3593,16 +3596,16 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
         constraints: const BoxConstraints(maxWidth: 1180),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 1180,
-            minWidth: screen.width < 600 ? 280 : 420,
-            minHeight: minHeight,
-            maxHeight: maxHeight,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: Material(
+        child: SizedBox(
+          width: dialogWidth,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: minHeight,
+              maxHeight: maxHeight,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Material(
               color: const Color(0xFFF4F7F8),
               child: Column(
                 children: [
@@ -3701,6 +3704,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                   _buildDialogFooter(compact),
                 ],
               ),
+            ),
             ),
           ),
         ),

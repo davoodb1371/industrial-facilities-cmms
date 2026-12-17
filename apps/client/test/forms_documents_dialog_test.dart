@@ -94,6 +94,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ثبت نتیجه بازرسی'), findsOneWidget);
+      expect(find.text('راهنمای نتیجه'), findsOneWidget);
       expect(find.text('قبول'), findsOneWidget);
       expect(find.text('مردود'), findsOneWidget);
       expect(find.text('نامرتبط'), findsOneWidget);
