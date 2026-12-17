@@ -68,6 +68,23 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     }
 
     [Fact]
+    public async Task Revocation_endpoint_accepts_public_native_client_and_returns_success_for_unknown_token()
+    {
+        await SeedClientsAsync();
+        using var client = CreateHttpsClient();
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["token"] = "not-a-valid-refresh-token",
+            ["token_type_hint"] = "refresh_token"
+        });
+
+        using var response = await client.PostAsync("/connect/revoke", content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Authorization_request_requires_pkce_and_redirects_unauthenticated_user_to_tenant_login()
     {
         await SeedClientsAsync();
