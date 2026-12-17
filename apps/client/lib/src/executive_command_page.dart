@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'oidc_auth_service.dart';
 import 'access_management_page.dart';
 import 'asset_registry_page.dart';
 import 'asset_workbench_page.dart';
@@ -31,6 +32,9 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   bool _loading = false;
   bool _connected = false;
   bool _hasSession = false;
+  bool _authBusy = false;
+  final TextEditingController _apiUrlController = TextEditingController();
+  final TextEditingController _issuerController = TextEditingController();
   DateTime? _lastUpdated;
 
   static const int _dashboardSection = 0;
@@ -60,6 +64,15 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Future<void> _restoreAndLoad() async {
     final restored = await DemoApiSession.restoreSession();
+    if (_apiUrlController.text.isEmpty &&
+        DemoApiSession.baseUrl != 'http://127.0.0.1:5080') {
+      _apiUrlController.text = DemoApiSession.baseUrl;
+    }
+    final savedIssuer = await DaberiaOidcAuthService.readSavedIssuer();
+    if (_issuerController.text.isEmpty && savedIssuer != null) {
+      _issuerController.text = savedIssuer;
+    }
+
     if (!mounted) return;
     if (!restored || DemoApiSession.bearerToken.isEmpty) {
       setState(() {
@@ -110,8 +123,70 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     }
   }
 
+  Future<void> _connectWithOidc() async {
+    if (_authBusy) return;
+    final apiUrl = _apiUrlController.text.trim();
+    final issuer = _issuerController.text.trim();
+    setState(() => _authBusy = true);
+    try {
+      await DemoApiSession.configureOidc(apiUrl: apiUrl, issuer: issuer);
+      await DaberiaOidcAuthService.instance.initialize(issuer);
+      await DaberiaOidcAuthService.instance.signIn();
+      final token = await DaberiaOidcAuthService.instance.getAccessToken(
+        minValidity: const Duration(seconds: 45),
+      );
+      if (token == null || token.isEmpty) {
+        throw StateError('ورود انجام شد اما توکن API دریافت نشد.');
+      }
+
+      DemoApiSession.bearerToken = token;
+      DemoApiSession.oidcMode = true;
+      if (!mounted) return;
+      setState(() {
+        _hasSession = true;
+        _connected = false;
+      });
+      await _loadDashboard();
+      _notify('ورود سازمانی انجام شد.');
+    } catch (error) {
+      if (mounted) _notify('ورود سازمانی ناموفق بود: $error');
+    } finally {
+      if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    if (_authBusy) return;
+    setState(() => _authBusy = true);
+    try {
+      await DemoApiSession.signOutOidc();
+      if (!mounted) return;
+      setState(() {
+        _hasSession = false;
+        _connected = false;
+        _assets = [];
+        _orders = [];
+        _duePlans = [];
+        _lastUpdated = null;
+        _activeSection = _dashboardSection;
+        _visitedSections
+          ..clear()
+          ..add(_dashboardSection);
+      });
+      _notify('از حساب سازمانی خارج شدید.');
+    } catch (error) {
+      if (mounted) _notify('خروج کامل نشد: $error');
+    } finally {
+      if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
   void _selectSection(int section) {
     if (section < _dashboardSection || section > _accessSection || !mounted) return;
+    if (!_hasSession && section != _dashboardSection) {
+      _notify('برای دسترسی به بخش‌های عملیاتی ابتدا با حساب سازمانی وارد شوید.');
+      return;
+    }
     setState(() {
       _activeSection = section;
       _visitedSections.add(section);
@@ -281,6 +356,14 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               ),
             ),
             _connectionPill(),
+            if (DemoApiSession.oidcMode) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'خروج از حساب سازمانی',
+                onPressed: _authBusy ? null : _signOut,
+                icon: const Icon(Icons.logout_rounded),
+              ),
+            ],
             if (wide) ...[
               const SizedBox(width: 10),
               FilledButton.tonalIcon(
@@ -1532,27 +1615,106 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 470),
+            constraints: const BoxConstraints(maxWidth: 520),
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _line),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFFE7F3F1), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.cloud_off_rounded, color: Color(0xFF167A78), size: 28)),
+                Center(
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE7F3F1),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Icon(
+                      Icons.verified_user_rounded,
+                      color: Color(0xFF167A78),
+                      size: 28,
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
-                const Text('اتصال به محیط کاری برقرار نیست', style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900)),
+                const Text(
+                  'ورود امن به محیط کاری',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                const Text('برای نمایش وضعیت واقعی کارخانه، نشست کاربری و ارتباط API باید فعال باشد. این صفحه داده نمونه تولید نمی‌کند.', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 11, height: 1.8)),
-                const SizedBox(height: 17),
-                FilledButton.icon(onPressed: _restoreAndLoad, icon: const Icon(Icons.refresh_rounded), label: const Text('بررسی دوباره اتصال')),
-                const SizedBox(height: 9),
-                OutlinedButton.icon(
-                  onPressed: () => _open(const PreventiveMaintenancePage()),
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('ورود دمو / اتصال به سرور'),
+                const Text(
+                  'با حساب سازمانی وارد شوید. احراز هویت در مرورگر امن سیستم انجام می‌شود و رمز عبور شما داخل دابریا دریافت یا ذخیره نمی‌شود.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _muted, fontSize: 11, height: 1.8),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _apiUrlController,
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'نشانی API کارخانه',
+                    hintText: 'https://cmms.example.com',
+                    helperText: 'نشانی سرویس عملیاتی که تجهیزات و دستورکارها در آن قرار دارند.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _issuerController,
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'نشانی صادرکننده هویت (OIDC)',
+                    hintText: 'https://identity.example.com',
+                    helperText: 'آدرس صادرکننده‌ای که مدیر سامانه برای سازمان پیکربندی کرده است.',
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: _authBusy ? null : _connectWithOidc,
+                  icon: _authBusy
+                      ? const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.open_in_browser_rounded),
+                  label: Text(_authBusy ? 'در حال برقراری نشست…' : 'ورود سازمانی با مرورگر امن'),
                 ),
                 const SizedBox(height: 9),
-                const Text('برای ورود دمو محلی یا اتصال با توکن عملیاتی، فرم اتصال در بخش برنامه PM در دسترس است.', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 9, height: 1.6)),
+                OutlinedButton.icon(
+                  onPressed: _authBusy ? null : _restoreAndLoad,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('بازیابی نشست ذخیره‌شده'),
+                ),
+                if (DemoApiSession.localDemoAllowed) ...[
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    onPressed: _authBusy
+                        ? null
+                        : () => _open(const PreventiveMaintenancePage()),
+                    icon: const Icon(Icons.science_outlined),
+                    label: const Text('ورود به محیط آزمایشی محلی'),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                const Text(
+                  'برای نصب سازمانی، مدیر IT باید صادرکننده OIDC و کلاینت‌های Android و Windows را ثبت کرده باشد. ارتباط غیرمحلی فقط با HTTPS مجاز است.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _muted, fontSize: 9, height: 1.7),
+                ),
               ],
             ),
           ),
@@ -1583,6 +1745,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   @override
   void dispose() {
+    _apiUrlController.dispose();
+    _issuerController.dispose();
     super.dispose();
   }
 }
