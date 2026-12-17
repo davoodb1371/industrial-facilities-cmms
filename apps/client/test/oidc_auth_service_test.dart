@@ -125,6 +125,65 @@ void main() {
     expect(request['token_type_hint'], 'refresh_token');
   });
 
+  test('Windows end-session uses a state-validated loopback callback', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final issuer = 'http://127.0.0.1:${server.port}/';
+    final endSessionRequest = Completer<Map<String, String>>();
+    final subscription = server.listen((request) async {
+      if (request.uri.path == '/.well-known/openid-configuration') {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'issuer': issuer,
+          'end_session_endpoint': issuer + 'connect/endsession',
+        }));
+      } else if (request.uri.path == '/connect/endsession') {
+        endSessionRequest.complete(request.uri.queryParameters);
+        final redirect = Uri.parse(
+          request.uri.queryParameters['post_logout_redirect_uri']!,
+        ).replace(queryParameters: {
+          'state': request.uri.queryParameters['state']!,
+        });
+        request.response.statusCode = HttpStatus.found;
+        request.response.headers.set(HttpHeaders.locationHeader, redirect.toString());
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+    addTearDown(() async {
+      await subscription.cancel();
+      await server.close(force: true);
+    });
+
+    await DaberiaOidcAuthService.endSessionWindows(
+      issuer,
+      'identity-token-for-logout',
+      launchExternal: (endSessionUri) async {
+        final browser = HttpClient();
+        try {
+          final logoutRequest = await browser.getUrl(endSessionUri);
+          final logoutResponse = await logoutRequest.close();
+          final callbackUrl = logoutResponse.headers.value(HttpHeaders.locationHeader);
+          expect(logoutResponse.statusCode, HttpStatus.found);
+          expect(callbackUrl, isNotNull);
+          final callbackRequest = await browser.getUrl(Uri.parse(callbackUrl!));
+          final callbackResponse = await callbackRequest.close();
+          expect(callbackResponse.statusCode, HttpStatus.ok);
+          await utf8.decoder.bind(callbackResponse).join();
+        } finally {
+          browser.close(force: true);
+        }
+        return true;
+      },
+    );
+
+    final request = await endSessionRequest.future;
+    expect(request['client_id'], 'daberia-windows');
+    expect(request['id_token_hint'], 'identity-token-for-logout');
+    expect(request['post_logout_redirect_uri'], contains('/oauth2logout'));
+    expect(request['state'], isNotEmpty);
+  });
+
   test('OIDC issuer refuses non-loopback plain HTTP', () async {
     await expectLater(
       DaberiaOidcAuthService.authorizeWindows(
