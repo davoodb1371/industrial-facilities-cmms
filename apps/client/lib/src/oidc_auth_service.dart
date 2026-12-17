@@ -48,6 +48,61 @@ class DaberiaOidcAuthService {
     throw UnsupportedError('ورود سازمانی فعلاً برای Android و Windows فعال است.');
   }
 
+  static Future<Map<String, String>> fetchSessionIdentity({
+    required String issuer,
+    required String accessToken,
+  }) async {
+    final normalizedIssuer = _normalizeIssuer(issuer);
+    _validateIssuer(normalizedIssuer);
+    if (accessToken.trim().isEmpty) {
+      throw const FormatException('نشست سازمانی فاقد access token معتبر است.');
+    }
+
+    final uri = Uri.parse(normalizedIssuer).resolve('/api/v1/session/me');
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client
+          .getUrl(uri)
+          .timeout(const Duration(seconds: 25));
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      request.headers.set(
+        HttpHeaders.authorizationHeader,
+        'Bearer ${accessToken.trim()}',
+      );
+
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+      final body = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException(
+          'دریافت هویت نشست ناموفق بود (${response.statusCode}).',
+          uri: uri,
+        );
+      }
+
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        throw const FormatException('پاسخ هویت نشست در قالب JSON معتبر نیست.');
+      }
+      final userId = decoded['userId']?.toString().trim() ?? '';
+      final tenantId = decoded['tenantId']?.toString().trim() ?? '';
+      if (userId.isEmpty || tenantId.isEmpty) {
+        throw const FormatException('شناسه کاربر یا سازمان در پاسخ نشست وجود ندارد.');
+      }
+      return <String, String>{
+        'userId': userId,
+        'tenantId': tenantId,
+      };
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   static Future<DaberiaOidcTokens> refresh({
     required String issuer,
     required String refreshToken,
