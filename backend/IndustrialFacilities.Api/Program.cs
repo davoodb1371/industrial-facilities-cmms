@@ -369,12 +369,26 @@ app.MapMaintenanceIntelligenceEndpoints();
 app.MapPreventiveMaintenanceEndpoints();
 app.MapReferencePlantEndpoints();
 app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
+if (openIddictServerEnabled)
+{
+    app.MapOpenIddictAuthorizationEndpoints();
+}
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
     await migrator.ApplyAsync();
+    return;
+}
+
+if (args.Contains("--seed-openiddict-clients", StringComparer.OrdinalIgnoreCase))
+{
+    if (!openIddictServerEnabled)
+        throw new InvalidOperationException("Set OpenIddict:ServerEnabled=true before seeding native clients.");
+
+    await using var scope = app.Services.CreateAsyncScope();
+    await OpenIddictClientSeeder.SeedAsync(scope.ServiceProvider);
     return;
 }
 
