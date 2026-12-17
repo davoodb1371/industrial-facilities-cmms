@@ -22,6 +22,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<WorkOrderStatusHistory> WorkOrderStatusHistories => Set<WorkOrderStatusHistory>();
     public DbSet<ControlledFormTemplate> ControlledFormTemplates => Set<ControlledFormTemplate>();
     public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -247,6 +248,23 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .HasPrincipalKey(x => new { x.Id, x.TenantId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<IdempotencyRecord>(entity =>
+        {
+            entity.ToTable("IdempotencyRecords");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Key).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength().IsRequired();
+            entity.Property(x => x.ResponseContentType).HasMaxLength(256);
+            entity.Property(x => x.ResponseLocation).HasMaxLength(2048);
+            entity.Property(x => x.ResponseBody).HasColumnType("bytea");
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.Key }).IsUnique();
+            entity.HasIndex(x => x.ExpiresAtUtc);
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<AuditEvent>(entity =>
         {
             entity.ToTable("AuditEvents");
