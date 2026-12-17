@@ -1,6 +1,5 @@
 using System.Net;
 using System.Security.Claims;
-using System.Text.Encodings.Web;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using Microsoft.AspNetCore.Antiforgery;
@@ -149,7 +148,7 @@ public static class OpenIddictAuthorizationEndpoints
             ? await users.FindByIdAsync(userId.ToString("D"))
             : null;
 
-        if (user is null || user.LockoutEnd > DateTimeOffset.UtcNow)
+        if (user is null || (user.LockoutEnd is { } lockoutEnd && lockoutEnd > DateTimeOffset.UtcNow))
         {
             return Results.Forbid(
                 authenticationSchemes: [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
