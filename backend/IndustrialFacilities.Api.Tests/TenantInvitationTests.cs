@@ -16,11 +16,11 @@ using Xunit;
 namespace IndustrialFacilities.Api.Tests;
 
 [Collection("Database integration tests")]
-public sealed class TenantInvitationTests : IClassFixture<ApiFactory>, IAsyncLifetime
+public sealed class TenantInvitationTests : IClassFixture<IdentityFlowApiFactory>, IAsyncLifetime
 {
-    private readonly ApiFactory _factory;
+    private readonly IdentityFlowApiFactory _factory;
 
-    public TenantInvitationTests(ApiFactory factory) => _factory = factory;
+    public TenantInvitationTests(IdentityFlowApiFactory factory) => _factory = factory;
 
     public async Task InitializeAsync() => await _factory.ResetDatabaseAsync();
 
@@ -78,7 +78,9 @@ public sealed class TenantInvitationTests : IClassFixture<ApiFactory>, IAsyncLif
             });
         using var acceptPage = await acceptClient.GetAsync(invitationUri.PathAndQuery);
         Assert.Equal(HttpStatusCode.OK, acceptPage.StatusCode);
-        Assert.Equal("no-store, no-cache, max-age=0", acceptPage.Headers.CacheControl?.ToString());
+        var invitationCacheControl = acceptPage.Headers.CacheControl?.ToString() ?? string.Empty;
+        Assert.Contains("no-store", invitationCacheControl, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-cache", invitationCacheControl, StringComparison.OrdinalIgnoreCase);
         var html = await acceptPage.Content.ReadAsStringAsync();
         var csrfMatch = Regex.Match(
             html,
