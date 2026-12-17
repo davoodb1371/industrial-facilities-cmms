@@ -250,6 +250,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     [Fact]
     public async Task Mfa_enrollment_is_antiforgery_protected_and_issues_single_use_recovery_codes()
     {
+        await SeedClientsAsync();
         const string email = "mfa.enrollment@factory.example";
         const string password = "Daberia-MfaEnroll-2026!";
 
@@ -288,6 +289,36 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         });
         using var loginResponse = await client.PostAsync("/account/login", loginForm);
         Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
+
+        string authorizationId;
+        using (var grantScope = _factory.Services.CreateScope())
+        {
+            var services = grantScope.ServiceProvider;
+            var applications = services.GetRequiredService<IOpenIddictApplicationManager>();
+            var application = await applications.FindByClientIdAsync("daberia-android");
+            Assert.NotNull(application);
+            var applicationId = await applications.GetIdAsync(application);
+
+            var authorizations = services.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var descriptor = new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = applicationId,
+                Principal = new ClaimsPrincipal(new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, ApiFactory.TestUser.ToString("D")),
+                    new Claim("tenant_id", ApiFactory.TenantA.ToString("D"))
+                ],
+                "pre-mfa-session")),
+                Subject = ApiFactory.TestUser.ToString("D"),
+                Status = Statuses.Valid,
+                Type = AuthorizationTypes.Permanent
+            };
+            descriptor.Scopes.Add(Scopes.OpenId);
+            descriptor.Scopes.Add("daberia-api");
+            var authorization = await authorizations.CreateAsync(descriptor);
+            authorizationId = (await authorizations.GetIdAsync(authorization))!;
+            Assert.False(string.IsNullOrWhiteSpace(authorizationId));
+        }
 
         using var setupPage = await client.GetAsync("/account/mfa/setup");
         Assert.Equal(HttpStatusCode.OK, setupPage.StatusCode);
@@ -329,7 +360,17 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             Assert.True(redeemed.Succeeded);
             var replayed = await users.RedeemTwoFactorRecoveryCodeAsync(user, recoveryCodes[0]);
             Assert.False(replayed.Succeeded);
+
+            var authorizations = verifyScope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var priorAuthorization = await authorizations.FindByIdAsync(authorizationId);
+            Assert.NotNull(priorAuthorization);
+            Assert.Equal(Statuses.Revoked, await authorizations.GetStatusAsync(priorAuthorization));
         }
+
+        // The current browser session is refreshed with the new security stamp,
+        // while all previously issued API grants are revoked.
+        using var renewedSetupPage = await client.GetAsync("/account/mfa/setup");
+        Assert.Equal(HttpStatusCode.OK, renewedSetupPage.StatusCode);
 
         using var auditScope = _factory.Services.CreateScope();
         var db = auditScope.ServiceProvider.GetRequiredService<IndustrialFacilities.Api.Data.FacilitiesDbContext>();
