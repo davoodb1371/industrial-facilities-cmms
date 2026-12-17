@@ -1276,6 +1276,40 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         visualDensity: VisualDensity.compact,
       );
 
+  Widget _offlineOutboxBanner() {
+    final parts = <String>[];
+    if (_offlinePendingCount > 0) {
+      parts.add('عملیات در انتظار ارسال: $_offlinePendingCount');
+    }
+    if (_offlineBlockedCount > 0) {
+      parts.add('عملیات متعارض/ناموفق: $_offlineBlockedCount');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: Card(
+        color: const Color(0xFFFFF4DE),
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.sync_problem, color: Color(0xFF9B6417)),
+          title: Text(
+            parts.join(' • '),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+          subtitle: const Text(
+            'تا زمان همگام‌سازی، وضعیت نهایی عملیات روی سرور تأیید نشده است.',
+            style: TextStyle(fontSize: 11),
+          ),
+          trailing: IconButton(
+            tooltip: 'تلاش دوباره برای همگام‌سازی',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.sync),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _offlineCacheBanner() => const Card(
         color: Color(0xFFFFF3CD),
         child: ListTile(
