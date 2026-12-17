@@ -9,6 +9,7 @@ class AccessManagementPage extends StatefulWidget {
 
 class _AccessManagementPageState extends State<AccessManagementPage> {
   List<Map<String, dynamic>> _members = [];
+  List<Map<String, dynamic>> _invitations = [];
   bool _loading = false;
 
   static const _roleChoices = <(String, String, String)>[
@@ -35,8 +36,15 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     setState(() => _loading = true);
     try {
-      final members = await DemoApiSession.client.listTenantMembers();
-      if (mounted) setState(() => _members = members);
+      final client = DemoApiSession.client;
+      final members = await client.listTenantMembers();
+      final invitations = await client.listTenantInvitations();
+      if (mounted) {
+        setState(() {
+          _members = members;
+          _invitations = invitations;
+        });
+      }
     } catch (error) {
       _message(error.toString());
     } finally {
@@ -58,14 +66,24 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
     if (result == null || !mounted) return;
     setState(() => _loading = true);
     try {
-      await DemoApiSession.client.saveTenantMember(
-        result['userId'] as String,
-        displayName: result['displayName'] as String,
-        email: result['email'] as String?,
-        roleCodes: (result['roleCodes'] as List).map((x) => x.toString()).toList(),
-      );
+      final roleCodes = (result['roleCodes'] as List).map((x) => x.toString()).toList();
+      if (member == null) {
+        await DemoApiSession.client.createTenantInvitation(
+          displayName: result['displayName'] as String,
+          email: result['email'] as String,
+          roleCodes: roleCodes,
+        );
+        _message('دعوت‌نامه به ایمیل گیرنده ارسال شد؛ پذیرش آن ۴۸ ساعت اعتبار دارد.');
+      } else {
+        await DemoApiSession.client.saveTenantMember(
+          result['userId'] as String,
+          displayName: result['displayName'] as String,
+          email: result['email'] as String?,
+          roleCodes: roleCodes,
+        );
+        _message('عضویت و نقش‌های کاربر ذخیره شد.');
+      }
       await _load();
-      _message('عضویت و نقش‌های کاربر ذخیره شد.');
     } catch (error) {
       _message(error.toString());
     } finally {
@@ -92,6 +110,32 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
       await DemoApiSession.client.revokeTenantMember(userId);
       await _load();
       _message('دسترسی کاربر لغو شد؛ سوابق قبلی حفظ شده‌اند.');
+    } catch (error) {
+      _message(error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _revokeInvitation(Map<String, dynamic> invitation) async {
+    final invitationId = invitation['id'].toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('لغو دعوت‌نامه'),
+        content: Text('پیوند دعوت برای ${invitation['email']} غیرفعال شود؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بازگشت')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('لغو دعوت')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await DemoApiSession.client.revokeTenantInvitation(invitationId);
+      await _load();
+      _message('دعوت‌نامه لغو شد.');
     } catch (error) {
       _message(error.toString());
     } finally {
@@ -131,7 +175,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _loading ? null : () => _editMember(),
             icon: const Icon(Icons.person_add_alt_1_rounded),
-            label: const Text('افزودن عضو سازمان'),
+            label: const Text('دعوت عضو سازمان'),
           ),
           body: SafeArea(
             child: ListView(
@@ -151,7 +195,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                         ]),
                         const SizedBox(height: 8),
                         const Text(
-                          'برای افزودن عضو جدید، شناسه کاربری او را از سامانه ورود سازمان دریافت کنید و سپس نقش مناسب را بدهید. این صفحه عضویت سازمانی را مدیریت می‌کند؛ حساب ورود یا ایمیل دعوت ایجاد نمی‌کند.',
+                          'برای عضو جدید، ایمیل و نقش را ثبت کنید. پیوند یک‌بارمصرف به ایمیل ارسال می‌شود؛ حساب ورود و عضویت سازمانی پس از پذیرش دعوت ساخته می‌شود.',
                           style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF617780)),
                         ),
                         const SizedBox(height: 10),
@@ -165,6 +209,27 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: Text('دعوت‌های در انتظار پذیرش (${_invitations.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF214653)))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (_invitations.isEmpty)
+                  const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('دعوت فعالی وجود ندارد.', textAlign: TextAlign.center))),
+                ..._invitations.map((invitation) => Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.mark_email_unread_outlined)),
+                    title: Text(invitation['email']?.toString() ?? ''),
+                    subtitle: Text('${invitation['displayName'] ?? ''} • انقضا: ${invitation['expiresAtUtc'] ?? ''}', style: const TextStyle(fontSize: 10)),
+                    trailing: IconButton(
+                      tooltip: 'لغو دعوت‌نامه',
+                      onPressed: _loading ? null : () => _revokeInvitation(invitation),
+                      icon: const Icon(Icons.cancel_outlined, color: Color(0xFFB05B52)),
+                    ),
+                  ),
+                )),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(child: Text('اعضای ثبت‌شده (${_members.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF214653)))),
