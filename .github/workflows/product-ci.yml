@@ -109,6 +109,26 @@ jobs:
           cache: true
       - name: Generate Android runner
         run: flutter create --platforms=android --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Configure AppAuth redirect scheme
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text(encoding="utf-8")
+          if 'appAuthRedirectScheme' not in source:
+              pattern = re.compile(r"(defaultConfig\s*\{)")
+              updated, count = pattern.subn(
+                  lambda match: match.group(1) + '\n        manifestPlaceholders["appAuthRedirectScheme"] = "daberia"',
+                  source,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit("Could not locate Android defaultConfig block for AppAuth redirect.")
+              path.write_text(updated, encoding="utf-8")
+          PY
       - name: Set DABERIA Android launcher name
         shell: bash
         run: |
