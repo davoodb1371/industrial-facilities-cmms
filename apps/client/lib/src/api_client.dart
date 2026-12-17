@@ -258,32 +258,59 @@ class DemoApiSession {
     }
   }
 
-  static Future<void> signOut() async {
-    bearerToken = '';
-    refreshToken = '';
-    identityToken = '';
-    oidcIssuer = '';
-    accessTokenExpiresAtUtc = null;
-    cacheUserId = '';
-    cacheTenantId = '';
-    localDemoMode = false;
-    oidcMode = false;
-    offlineReadOnlyMode = false;
-    _legacyLocalDemoCandidate = false;
+  static Future<bool> signOut() async {
+    final revokeOnServer = oidcMode && refreshToken.trim().isNotEmpty;
+    final previousRefreshToken = refreshToken;
+    final previousIssuer = oidcIssuer;
+    var serverRevoked = !revokeOnServer;
 
-    for (final key in <String>[
-      _authModeKey,
-      'ifcmms.session.baseUrl',
-      'ifcmms.session.bearerToken',
-      _refreshTokenKey,
-      _identityTokenKey,
-      _oidcIssuerKey,
-      _accessTokenExpiryKey,
-      _identityUserIdKey,
-      _identityTenantIdKey,
-    ]) {
-      await _secureStorage.delete(key: key);
+    try {
+      if (revokeOnServer) {
+        final clientId = Platform.isAndroid
+            ? DaberiaOidcAuthService.androidClientId
+            : Platform.isWindows
+                ? DaberiaOidcAuthService.windowsClientId
+                : '';
+        if (clientId.isEmpty) {
+          throw UnsupportedError('ابطال نشست برای این سیستم‌عامل پشتیبانی نمی‌شود.');
+        }
+        await DaberiaOidcAuthService.revokeRefreshToken(
+          issuer: previousIssuer,
+          refreshToken: previousRefreshToken,
+          clientId: clientId,
+        );
+        serverRevoked = true;
+      }
+    } catch (_) {
+      serverRevoked = false;
+    } finally {
+      bearerToken = '';
+      refreshToken = '';
+      identityToken = '';
+      oidcIssuer = '';
+      accessTokenExpiresAtUtc = null;
+      cacheUserId = '';
+      cacheTenantId = '';
+      localDemoMode = false;
+      oidcMode = false;
+      offlineReadOnlyMode = false;
+      _legacyLocalDemoCandidate = false;
+
+      for (final key in <String>[
+        _authModeKey,
+        'ifcmms.session.baseUrl',
+        'ifcmms.session.bearerToken',
+        _refreshTokenKey,
+        _identityTokenKey,
+        _oidcIssuerKey,
+        _accessTokenExpiryKey,
+        _identityUserIdKey,
+        _identityTenantIdKey,
+      ]) {
+        await _secureStorage.delete(key: key);
+      }
     }
+    return serverRevoked;
   }
 
   static bool _isBundledWindowsApi(String url) {
