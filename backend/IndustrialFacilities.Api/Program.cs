@@ -114,7 +114,6 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
-builder.Services.AddScoped<OpenIddictRegistrationSeeder>();
 builder.Services.AddScoped<IdentityBootstrapService>();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -271,6 +270,7 @@ if (oidcEnabled)
                 .EnableTokenEndpointPassthrough()
                 .EnableEndSessionEndpointPassthrough();
         });
+    builder.Services.AddScoped<OpenIddictRegistrationSeeder>();
 }
 
 builder.Services.AddAuthorization(options =>
