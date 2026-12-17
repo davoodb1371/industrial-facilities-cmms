@@ -389,6 +389,36 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetRegistry() =>
       _getList('/api/v1/assets');
 
+  Future<List<Map<String, dynamic>>> listAssetMeterReadings(
+    String assetId,
+  ) => _getList('/api/v1/assets/' + assetId + '/meter-readings');
+
+  Future<Map<String, dynamic>> createAssetMeterReading(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/meter-readings',
+        body: body,
+        allowOfflineQueue: true,
+      ));
+
+  Future<List<Map<String, dynamic>>> listAssetFailureEvents(
+    String assetId,
+  ) => _getList('/api/v1/assets/' + assetId + '/failure-events');
+
+  Future<Map<String, dynamic>> createAssetFailureEvent(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/failure-events',
+        body: body,
+        allowOfflineQueue: true,
+      ));
+
   Future<List<Map<String, dynamic>>> listWorkOrders({
     String? assetId,
     bool assignedToMe = false,
