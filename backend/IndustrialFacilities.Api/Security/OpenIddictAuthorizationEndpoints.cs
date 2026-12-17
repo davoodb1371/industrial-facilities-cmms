@@ -253,7 +253,6 @@ public static class OpenIddictAuthorizationEndpoints
     private static async Task<IResult> EnableMfaAsync(
         HttpContext context,
         UserManager<ApplicationUser> users,
-        SignInManager<ApplicationUser> signInManager,
         FacilitiesDbContext db,
         IAntiforgery antiforgery)
     {
@@ -305,7 +304,7 @@ public static class OpenIddictAuthorizationEndpoints
                 key,
                 "فعال‌سازی ورود دومرحله‌ای انجام نشد.");
 
-        var recoveryCodes = await signInManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+        var recoveryCodes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
         var tenantIdValue = authentication.Principal.FindFirstValue(TenantClaim);
         if (Guid.TryParse(tenantIdValue, out var tenantId))
         {
