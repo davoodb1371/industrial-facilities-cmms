@@ -181,8 +181,9 @@ public static class OpenIddictAuthorizationEndpoints
         UserManager<ApplicationUser> users,
         IConfiguration configuration,
         ITransactionalEmailSender emailSender,
-        ILogger logger)
+        ILoggerFactory loggerFactory)
     {
+        var logger = loggerFactory.CreateLogger("DABERIA.Identity.PasswordRecovery");
         if (!context.Request.HasFormContentType)
             return Results.BadRequest("A form-encoded password recovery request is required.");
 
