@@ -254,7 +254,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
 
         using var secondFactorResponse = await client.PostAsync("/account/two-factor", secondFactorForm);
         var secondFactorBody = await secondFactorResponse.Content.ReadAsStringAsync();
-        Assert.Equal(HttpStatusCode.Redirect, secondFactorResponse.StatusCode, secondFactorBody);
+        Assert.True(secondFactorResponse.StatusCode == HttpStatusCode.Redirect, secondFactorBody);
 
         using var authorizedResponse = await client.GetAsync(authorizationPath);
         Assert.Equal(HttpStatusCode.Redirect, authorizedResponse.StatusCode);
