@@ -65,8 +65,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             ["code_challenge"] = new string('A', 43),
             ["code_challenge_method"] = "S256"
         };
-        var authorizationUrl = "/connect/authorize?" + new FormUrlEncodedContent(query)
-            .ReadAsStringAsync().GetAwaiter().GetResult();
+        using var form = new FormUrlEncodedContent(query);
+        var authorizationUrl = "/connect/authorize?" + await form.ReadAsStringAsync();
 
         using var response = await client.GetAsync(authorizationUrl);
 
@@ -92,8 +92,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             ["scope"] = "openid daberia-api",
             ["state"] = "missing-pkce"
         };
-        var authorizationUrl = "/connect/authorize?" + new FormUrlEncodedContent(query)
-            .ReadAsStringAsync().GetAwaiter().GetResult();
+        using var form = new FormUrlEncodedContent(query);
+        var authorizationUrl = "/connect/authorize?" + await form.ReadAsStringAsync();
 
         using var response = await client.GetAsync(authorizationUrl);
 
