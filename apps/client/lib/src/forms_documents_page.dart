@@ -2680,7 +2680,12 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                           : 'تجهیز مربوط به این بازرسی *',
                       helperText: _applicableAssetTypeCodes.isEmpty
                           ? 'در صورت نیاز، گزارش را به تجهیز مشخصی متصل کنید.'
-                          : 'این چک‌لیست فقط برای: ' + _applicableAssetTypeLabel,
+                          : _compatibleAssetsForSite.isEmpty
+                              ? 'در این سایت تجهیز فعالی از نوع «' +
+                                  _applicableAssetTypeLabel +
+                                  '» پیدا نشد؛ ابتدا آن را در بانک تجهیزات تعریف کنید.'
+                              : 'این چک‌لیست فقط برای: ' +
+                                  _applicableAssetTypeLabel,
                     ),
                     items: [
                       if (_applicableAssetTypeCodes.isEmpty)
