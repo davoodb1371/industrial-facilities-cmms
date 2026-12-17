@@ -571,6 +571,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                 if (_api == null) _connectionPanel(),
                 if (_loading) const LinearProgressIndicator(),
               if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
+              if (_offlinePendingCount > 0 || _offlineBlockedCount > 0)
+                _offlineOutboxBanner(),
                 Expanded(
                   child: _api == null
                       ? const Center(
