@@ -232,35 +232,45 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
             Assert.NotNull(tenantBTemplate);
 
             var sharedKey = "tenant-scope-" + Guid.NewGuid().ToString("N");
-            using var tenantARequest = CreateIdempotentSubmissionRequest(sharedKey, tenantATemplate.Id, "pass");
+            using var tenantARequest = CreateIdempotentSubmissionRequest(sharedKey, tenantATemplate.Id, "pass", ApiFactory.SiteA);
             using var tenantAResponse = await _client.SendAsync(tenantARequest);
             Assert.Equal(HttpStatusCode.Created, tenantAResponse.StatusCode);
             var tenantAResult = await tenantAResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
             Assert.NotNull(tenantAResult);
 
-            using var tenantBRequest = CreateIdempotentSubmissionRequest(sharedKey, tenantBTemplate.Id, "pass");
+            using var tenantBRequest = CreateIdempotentSubmissionRequest(sharedKey, tenantBTemplate.Id, "pass", ApiFactory.SiteB);
             using var tenantBResponse = await tenantB.SendAsync(tenantBRequest);
             Assert.Equal(HttpStatusCode.Created, tenantBResponse.StatusCode);
             var tenantBResult = await tenantBResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
             Assert.NotNull(tenantBResult);
 
             Assert.NotEqual(tenantAResult.Id, tenantBResult.Id);
-            Assert.Equal(ApiFactory.TenantA, tenantAResult.TenantId);
-            Assert.Equal(ApiFactory.TenantB, tenantBResult.TenantId);
+
+            using var tenantAList = await _client.GetAsync("/api/v1/forms/submissions");
+            using var tenantBList = await tenantB.GetAsync("/api/v1/forms/submissions");
+            var tenantASubmissions = await tenantAList.Content.ReadFromJsonAsync<List<FormSubmissionResponse>>(JsonOptions);
+            var tenantBSubmissions = await tenantBList.Content.ReadFromJsonAsync<List<FormSubmissionResponse>>(JsonOptions);
+            Assert.NotNull(tenantASubmissions);
+            Assert.NotNull(tenantBSubmissions);
+            Assert.Contains(tenantASubmissions, item => item.Id == tenantAResult.Id);
+            Assert.DoesNotContain(tenantASubmissions, item => item.Id == tenantBResult.Id);
+            Assert.Contains(tenantBSubmissions, item => item.Id == tenantBResult.Id);
+            Assert.DoesNotContain(tenantBSubmissions, item => item.Id == tenantAResult.Id);
         }
     }
 
     private static HttpRequestMessage CreateIdempotentSubmissionRequest(
         string key,
         Guid templateId,
-        string result)
+        string result,
+        Guid siteId)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/forms/submissions")
         {
             Content = JsonContent.Create(new
             {
                 templateId,
-                siteId = ApiFactory.SiteA,
+                siteId,
                 assetId = (Guid?)null,
                 workOrderId = (Guid?)null,
                 values = new { result, notes = "Submitted once through the technician offline outbox" }
