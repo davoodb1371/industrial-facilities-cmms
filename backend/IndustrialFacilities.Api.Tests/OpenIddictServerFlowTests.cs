@@ -50,6 +50,10 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             root.GetProperty("token_endpoint").GetString(),
             StringComparison.Ordinal);
         Assert.Contains(
+            "https://localhost/connect/revoke",
+            root.GetProperty("revocation_endpoint").GetString(),
+            StringComparison.Ordinal);
+        Assert.Contains(
             "code",
             root.GetProperty("response_types_supported").EnumerateArray().Select(value => value.GetString()));
         Assert.Contains(
