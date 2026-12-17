@@ -293,7 +293,7 @@ public static class IdentityEndpoints
             .SetClaims(Claims.Role, roleCodes);
 
         identity.SetScopes(requestedScopes);
-        identity.SetResources(configuration["Authentication:Audience"]!);
+        identity.SetResources(new[] { configuration["Authentication:Audience"]! });
         identity.SetDestinations(GetDestinations);
 
         return Results.SignIn(
@@ -367,8 +367,18 @@ public static class IdentityEndpoints
             authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
-    private static async Task<IResult> EndSession(HttpContext context)
+    private static async Task<IResult> EndSession(
+        HttpContext context,
+        UserManager<ApplicationUser> users)
     {
+        var authentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (authentication.Principal is not null)
+        {
+            var user = await users.GetUserAsync(authentication.Principal);
+            if (user is not null)
+                await users.UpdateSecurityStampAsync(user);
+        }
+
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
         return Results.SignOut(
             authenticationSchemes: [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
@@ -376,7 +386,8 @@ public static class IdentityEndpoints
 
     private static async Task<IResult> Logout(
         HttpContext context,
-        IAntiforgery antiforgery)
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> users)
     {
         try
         {
@@ -385,6 +396,14 @@ public static class IdentityEndpoints
         catch (AntiforgeryValidationException)
         {
             return Results.BadRequest("درخواست خروج معتبر نیست.");
+        }
+
+        var authentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (authentication.Principal is not null)
+        {
+            var user = await users.GetUserAsync(authentication.Principal);
+            if (user is not null)
+                await users.UpdateSecurityStampAsync(user);
         }
 
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
@@ -499,10 +518,12 @@ public static class IdentityEndpoints
             """;
     }
 
-    private static bool IsAuthorizationReturnUrl(string? value) =>
-        IsLocalReturnUrl(value) &&
-        Uri.TryCreate(value, UriKind.Relative, out var uri) &&
-        uri.OriginalString.StartsWith("/connect/authorize", StringComparison.Ordinal);
+    private static bool IsAuthorizationReturnUrl(string? value)
+    {
+        if (!IsLocalReturnUrl(value)) return false;
+        var path = value!.Split('?', 2)[0];
+        return string.Equals(path, "/connect/authorize", StringComparison.Ordinal);
+    }
 
     private static bool IsLocalReturnUrl(string? value)
     {
@@ -529,7 +550,7 @@ public static class IdentityEndpoints
             .Where(pair => !string.Equals(pair.Key, "tenant_id", StringComparison.OrdinalIgnoreCase))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
-        return path + QueryString.Create(remaining).Add("tenant_id", tenantId);
+        return QueryHelpers.AddQueryString(path + QueryString.Create(remaining), "tenant_id", tenantId);
     }
 
     private sealed record TenantChoice(Guid TenantId, string TenantName);
