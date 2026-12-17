@@ -88,6 +88,43 @@ void main() {
     expect(tokens.expiresAtUtc.isAfter(DateTime.now().toUtc()), isTrue);
   });
 
+  test('refresh-token revocation uses the discovered endpoint for a public client', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final issuer = 'http://127.0.0.1:${server.port}/';
+    final revocationRequest = Completer<Map<String, String>>();
+    final subscription = server.listen((request) async {
+      if (request.uri.path == '/.well-known/openid-configuration') {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'issuer': issuer,
+          'revocation_endpoint': issuer + 'connect/revoke',
+        }));
+      } else if (request.uri.path == '/connect/revoke') {
+        final body = await utf8.decoder.bind(request).join();
+        revocationRequest.complete(Uri.splitQueryString(body));
+        request.response.statusCode = HttpStatus.ok;
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+    addTearDown(() async {
+      await subscription.cancel();
+      await server.close(force: true);
+    });
+
+    await DaberiaOidcAuthService.revokeRefreshToken(
+      issuer: issuer,
+      refreshToken: 'rotating-refresh-token',
+      clientId: 'daberia-windows',
+    );
+
+    final request = await revocationRequest.future;
+    expect(request['client_id'], 'daberia-windows');
+    expect(request['token'], 'rotating-refresh-token');
+    expect(request['token_type_hint'], 'refresh_token');
+  });
+
   test('OIDC issuer refuses non-loopback plain HTTP', () async {
     await expectLater(
       DaberiaOidcAuthService.authorizeWindows(
