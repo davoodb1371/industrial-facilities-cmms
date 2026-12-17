@@ -67,9 +67,13 @@ class OfflineQueueOperation {
 
   factory OfflineQueueOperation.fromJson(Map<String, dynamic> json) {
     final statusName = json['status']?.toString() ?? 'pending';
-    final parsedStatus = OfflineQueueStatus.values
-        .where((value) => value.name == statusName)
-        .firstOrNull;
+    OfflineQueueStatus? parsedStatus;
+    for (final candidate in OfflineQueueStatus.values) {
+      if (candidate.name == statusName) {
+        parsedStatus = candidate;
+        break;
+      }
+    }
     final status = parsedStatus == OfflineQueueStatus.syncing
         ? OfflineQueueStatus.pending
         : (parsedStatus ?? OfflineQueueStatus.pending);
