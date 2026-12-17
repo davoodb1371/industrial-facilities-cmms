@@ -155,8 +155,12 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
           child: AlertDialog(
             title: const Text('طراحی قالب اجرایی نسخه‌دار'),
             content: SizedBox(
-              width: 640,
-              height: 600,
+              width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                  .clamp(240.0, 640.0)
+                  .toDouble(),
+              height: (MediaQuery.sizeOf(dialogContext).height * .65)
+                  .clamp(260.0, 600.0)
+                  .toDouble(),
               child: ListView(
                 children: [
                   TextField(
@@ -2807,8 +2811,12 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
             overflow: TextOverflow.ellipsis,
           ),
           content: SizedBox(
-            width: 700,
-            height: 620,
+            width: (MediaQuery.sizeOf(context).width - 80)
+                .clamp(240.0, 700.0)
+                .toDouble(),
+            height: (MediaQuery.sizeOf(context).height * .62)
+                .clamp(260.0, 620.0)
+                .toDouble(),
             child: ListView(
               children: [
                 Container(
