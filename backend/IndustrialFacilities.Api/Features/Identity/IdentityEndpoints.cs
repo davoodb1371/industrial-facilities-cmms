@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using System.Collections.Immutable;
 using System.Text.Encodings.Web;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -290,7 +292,7 @@ public static class IdentityEndpoints
             .SetClaim(Claims.Email, user.Email)
             .SetClaim(TenantClaim, tenantId.ToString("D"))
             .SetClaim(SecurityStampClaim, user.SecurityStamp)
-            .SetClaims(Claims.Role, roleCodes);
+            .SetClaims(Claims.Role, roleCodes.ToImmutableArray());
 
         identity.SetScopes(requestedScopes);
         identity.SetResources(new[] { configuration["Authentication:Audience"]! });
@@ -351,7 +353,8 @@ public static class IdentityEndpoints
             return OpenIddictForbid(Errors.InvalidGrant, "نقش‌های این حساب در سازمان انتخاب‌شده لغو شده‌اند.");
 
         var identity = new ClaimsIdentity(
-            principal.Identity,
+            principal.Claims,
+            TokenValidationParameters.DefaultAuthenticationType,
             Claims.Name,
             Claims.Role);
 
@@ -359,7 +362,7 @@ public static class IdentityEndpoints
             .SetClaim(Claims.Name, user.UserName ?? user.Email)
             .SetClaim(Claims.Email, user.Email)
             .SetClaim(TenantClaim, tenantId.ToString("D"))
-            .SetClaims(Claims.Role, roleCodes)
+            .SetClaims(Claims.Role, roleCodes.ToImmutableArray())
             .SetDestinations(GetDestinations);
 
         return Results.SignIn(
