@@ -11,6 +11,11 @@ void main() {
           'screw-compressor',
           'centrifugal-pump',
           'electric-motor',
+          'gearbox',
+          'industrial-fan',
+          'reciprocating-compressor',
+          'air-dryer',
+          'air-receiver',
         ]),
       );
     });
@@ -76,6 +81,56 @@ void main() {
             .applicableAssetTypeCodes,
         ['ELECTRIC-MOTOR'],
       );
+    });
+
+
+    test('new specialist checklists match the equipment registry type codes', () {
+      const expected = <String, String>{
+        'gearbox': 'GEARBOX',
+        'industrial-fan': 'INDUSTRIAL-FAN',
+        'reciprocating-compressor': 'RECIPROCATING-COMPRESSOR',
+        'air-dryer': 'AIR-DRYER',
+        'air-receiver': 'AIR-RECEIVER',
+      };
+
+      for (final entry in expected.entries) {
+        final preset = InspectionChecklistCatalog.byId(entry.key);
+        expect(preset.applicableAssetTypeCodes, [entry.value]);
+        expect(preset.groups, isNotEmpty);
+        expect(preset.fields, isNotEmpty);
+      }
+    });
+
+    test('every new specialist checklist has documented inspection and measurement criteria', () {
+      for (final id in [
+        'gearbox',
+        'industrial-fan',
+        'reciprocating-compressor',
+        'air-dryer',
+        'air-receiver',
+      ]) {
+        final preset = InspectionChecklistCatalog.byId(id);
+        final inspectionPoints = preset.fields.where(
+          (field) => field['responseStyle'] == 'inspection-state',
+        );
+        final measurements = preset.fields.where(
+          (field) => field['responseStyle'] == 'measurement',
+        );
+
+        expect(inspectionPoints, isNotEmpty, reason: id);
+        for (final point in inspectionPoints) {
+          expect(point['instruction'], isNotEmpty, reason: point['code'].toString());
+          expect(point['acceptanceCriteria'], isNotEmpty, reason: point['code'].toString());
+          expect(point['severity'], isIn(['minor', 'major', 'critical']));
+        }
+
+        for (final measurement in measurements) {
+          expect(measurement['dataType'], 'decimal', reason: measurement['code'].toString());
+          expect(measurement['unit'], isNotEmpty, reason: measurement['code'].toString());
+          expect(measurement['instruction'], isNotEmpty, reason: measurement['code'].toString());
+          expect(measurement['acceptanceCriteria'], isNotEmpty, reason: measurement['code'].toString());
+        }
+      }
     });
 
     test('general checklist is explicitly usable across asset types', () {
