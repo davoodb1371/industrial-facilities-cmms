@@ -24,6 +24,24 @@ public static partial class SpecificationSchemaValidator
             return false;
         }
 
+        if (schema.TryGetProperty("applicableAssetTypeCodes", out var applicableTypes))
+        {
+            if (applicableTypes.ValueKind != JsonValueKind.Array ||
+                applicableTypes.GetArrayLength() == 0 ||
+                applicableTypes.EnumerateArray().Any(item =>
+                    item.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(item.GetString()) ||
+                    item.GetString()!.Length > 40) ||
+                applicableTypes.EnumerateArray()
+                    .Select(item => item.GetString()!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count() != applicableTypes.GetArrayLength())
+            {
+                error = "applicableAssetTypeCodes must be a non-empty array of unique equipment type codes.";
+                return false;
+            }
+        }
+
         var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var field in fields.EnumerateArray())
         {
