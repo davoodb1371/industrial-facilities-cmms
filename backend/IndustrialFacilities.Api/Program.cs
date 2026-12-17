@@ -17,13 +17,22 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Production and staging must validate tokens from an explicitly configured HTTPS OIDC issuer.
+if (!builder.Environment.IsDevelopment())
+{
+    ProductionAuthenticationConfiguration.Validate(builder.Configuration);
+}
+
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
 builder.Services.AddScoped<DevelopmentDemoSeeder>();
 builder.Services.AddScoped<PreventiveMaintenanceDueOrderService>();
-builder.Services.AddHostedService<PreventiveMaintenanceScheduler>();
+if (builder.Configuration.GetValue("PreventiveMaintenance:SchedulerEnabled", true))
+{
+    builder.Services.AddHostedService<PreventiveMaintenanceScheduler>();
+}
 builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
