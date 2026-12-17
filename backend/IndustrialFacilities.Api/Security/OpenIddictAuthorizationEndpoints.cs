@@ -168,7 +168,7 @@ public static class OpenIddictAuthorizationEndpoints
         var tokens = antiforgery.GetAndStoreTokens(context);
         context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
         context.Response.Headers.Pragma = "no-cache";
-        context.Response.Headers.ReferrerPolicy = "no-referrer";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         var safeEmail = WebUtility.HtmlEncode(invitation.Email);
         var safeDisplayName = WebUtility.HtmlEncode(invitation.DisplayName);
         var tokenField = WebUtility.HtmlEncode(token);
@@ -310,7 +310,8 @@ public static class OpenIddictAuthorizationEndpoints
 
             if (!user.EmailConfirmed)
             {
-                var confirmResult = await users.SetEmailConfirmedAsync(user, true);
+                var confirmationToken = await users.GenerateEmailConfirmationTokenAsync(user);
+                var confirmResult = await users.ConfirmEmailAsync(user, confirmationToken);
                 if (!confirmResult.Succeeded)
                     return Results.Problem("تأیید ایمیل حساب انجام نشد.");
             }
@@ -385,7 +386,7 @@ public static class OpenIddictAuthorizationEndpoints
         await transaction.CommitAsync(cancellationToken);
 
         context.Response.Headers.CacheControl = "no-store";
-        context.Response.Headers.ReferrerPolicy = "no-referrer";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         return Results.Content(
             """
             <!doctype html>
@@ -598,7 +599,7 @@ public static class OpenIddictAuthorizationEndpoints
         // suppress Referer propagation while the one-time values are rendered.
         context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
         context.Response.Headers.Pragma = "no-cache";
-        context.Response.Headers.ReferrerPolicy = "no-referrer";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         var encodedCodes = string.Join(
             string.Empty,
             (recoveryCodes ?? Enumerable.Empty<string>())
@@ -630,7 +631,7 @@ public static class OpenIddictAuthorizationEndpoints
     {
         context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
         context.Response.Headers.Pragma = "no-cache";
-        context.Response.Headers.ReferrerPolicy = "no-referrer";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         var tokens = antiforgery.GetAndStoreTokens(context);
         var email = WebUtility.HtmlEncode(user.Email ?? user.UserName ?? "account");
         var encodedKey = WebUtility.HtmlEncode(key);
