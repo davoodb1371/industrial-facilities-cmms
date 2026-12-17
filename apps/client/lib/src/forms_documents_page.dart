@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'inspection_checklist_catalog.dart';
+import 'inspection_form_logic.dart';
 
 class FormsDocumentsPage extends StatefulWidget {
   const FormsDocumentsPage({super.key});
@@ -647,7 +648,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     }
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _FormSubmissionDialog(
+      builder: (_) => FormSubmissionDialog(
         template: template,
         sites: _sites,
         assets: _assets,
@@ -1989,13 +1990,17 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
       );
 }
 
-class _FormSubmissionDialog extends StatefulWidget {
-  const _FormSubmissionDialog({
+class FormSubmissionDialog extends StatefulWidget {
+  const FormSubmissionDialog({
     required this.template,
     required this.sites,
     required this.assets,
     required this.assetTypes,
     required this.workOrders,
+    this.initialSiteId,
+    this.initialAssetId,
+    this.initialWorkOrderId,
+    this.lockContext = false,
   });
 
   final Map<String, dynamic> template;
@@ -2003,12 +2008,16 @@ class _FormSubmissionDialog extends StatefulWidget {
   final List<Map<String, dynamic>> assets;
   final List<Map<String, dynamic>> assetTypes;
   final List<Map<String, dynamic>> workOrders;
+  final String? initialSiteId;
+  final String? initialAssetId;
+  final String? initialWorkOrderId;
+  final bool lockContext;
 
   @override
-  State<_FormSubmissionDialog> createState() => _FormSubmissionDialogState();
+  State<FormSubmissionDialog> createState() => _FormSubmissionDialogState();
 }
 
-class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
+class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, dynamic> _values = {};
   late String _siteId;
@@ -2077,12 +2086,26 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
-  bool _isVisible(Map<String, dynamic> field) {
-    final parent = field['conditionalOnField']?.toString();
-    if (parent == null || parent.isEmpty) return true;
-    return _values[parent]?.toString() ==
-        field['conditionalOnValue']?.toString();
+  Map<String, dynamic> get _currentValues {
+    final values = Map<String, dynamic>.from(_values);
+    for (final entry in _controllers.entries) {
+      final value = entry.value.text.trim();
+      if (value.isNotEmpty) values[entry.key] = value;
+    }
+    return values;
   }
+
+  bool _isVisible(Map<String, dynamic> field) =>
+      InspectionFormLogic.isVisible(field, _currentValues);
+
+  bool _isRequired(Map<String, dynamic> field) =>
+      InspectionFormLogic.isRequired(field, _currentValues);
+
+  int get _requiredCount =>
+      InspectionFormLogic.requiredFieldCount(_fields, _currentValues);
+
+  int get _completedRequiredCount =>
+      InspectionFormLogic.completedRequiredCount(_fields, _currentValues);
 
   List<Map<String, dynamic>> get _visibleFields =>
       _fields.where(_isVisible).toList(growable: false);
@@ -2104,25 +2127,20 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
       .toList(growable: false);
 
   int get _completedPoints => _inspectionPoints
-      .where((field) => _values[field['code'].toString()] != null)
+      .where((field) => InspectionFormLogic.hasAnswer(_currentValues[field['code'].toString()]))
       .length;
 
   @override
   void initState() {
     super.initState();
-    _siteId = widget.sites.first['id'].toString();
+    _siteId = widget.initialSiteId ?? widget.sites.first['id'].toString();
+    _assetId = widget.initialAssetId;
+    _workOrderId = widget.initialWorkOrderId;
     for (final field in _fields) {
       final code = field['code'].toString();
       final type = field['dataType'].toString();
-      if (type == 'boolean') {
-        _values[code] = false;
-      } else if (type == 'enum') {
-        final options = (field['options'] as List?) ?? const [];
-        _values[code] = field['responseStyle'] == 'inspection-state'
-            ? null
-            : options.isEmpty
-                ? null
-                : options.first.toString();
+      if (type == 'boolean' || type == 'enum') {
+        // Leave answers unset: a displayed default must never masquerade as an inspection.
       } else {
         _controllers[code] = TextEditingController();
       }
@@ -2203,11 +2221,25 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
         ],
       );
     } else if (type == 'boolean') {
-      answer = SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label + (required ? ' *' : '')),
-        value: _values[code] as bool? ?? false,
-        onChanged: (value) => setState(() => _values[code] = value),
+      final selected = _values[code] as bool?;
+      answer = Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final option in [true, false])
+            ChoiceChip(
+              selected: selected == option,
+              showCheckmark: false,
+              avatar: Icon(
+                option ? Icons.check_rounded : Icons.close_rounded,
+                size: 16,
+              ),
+              label: Text(option ? 'بله' : 'خیر'),
+              onSelected: (active) => setState(
+                () => _values[code] = active ? option : null,
+              ),
+            ),
+        ],
       );
     } else if (type == 'enum') {
       final options = ((field['options'] as List?) ?? const [])
@@ -2231,6 +2263,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
         controller: controller,
         minLines: type == 'text' ? 2 : 1,
         maxLines: type == 'text' ? 4 : 1,
+        onChanged: (value) => setState(() => _values[code] = value),
         keyboardType: type == 'decimal' || type == 'integer'
             ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,
@@ -2380,67 +2413,53 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
       }
     }
 
+    final currentValues = _currentValues;
     final values = <String, dynamic>{};
     for (final field in _fields) {
-      if (!_isVisible(field)) continue;
+      if (!InspectionFormLogic.isVisible(field, currentValues)) continue;
       final code = field['code'].toString();
       final type = field['dataType'].toString();
-      final required = field['required'] == true ||
-          (field['conditionalRequired'] == true && _isVisible(field));
-      final raw = _controllers[code]?.text.trim();
+      final raw = currentValues[code];
+      final required = InspectionFormLogic.isRequired(field, currentValues);
+      final hasValue = InspectionFormLogic.hasAnswer(raw);
 
-      if (type == 'text' || type == 'date') {
-        if ((raw == null || raw.isEmpty) && required) {
-          _message('فیلد الزامی «' + field['label'].toString() + '» تکمیل نشده است.');
+      if (required && !hasValue) {
+        _message('فیلد الزامی «' + field['label'].toString() + '» تکمیل نشده است.');
+        return;
+      }
+      if (!hasValue) continue;
+
+      if (type == 'text') {
+        values[code] = raw.toString().trim();
+      } else if (type == 'date') {
+        final dateText = raw.toString().trim();
+        final parsed = DateTime.tryParse(dateText);
+        if (parsed == null || dateText.length != 10) {
+          _message('تاریخ «' + field['label'].toString() + '» باید به‌صورت YYYY-MM-DD باشد.');
           return;
         }
-        if (raw != null && raw.isNotEmpty) {
-          if (type == 'date') {
-            final parsed = DateTime.tryParse(raw);
-            if (parsed == null || raw.length != 10) {
-              _message('تاریخ «' + field['label'].toString() + '» باید به‌صورت YYYY-MM-DD باشد.');
-              return;
-            }
-          }
-          values[code] = raw;
-        }
+        values[code] = dateText;
       } else if (type == 'decimal') {
-        if (raw == null || raw.isEmpty) {
-          if (required) {
-            _message('فیلد الزامی «' + field['label'].toString() + '» تکمیل نشده است.');
-            return;
-          }
-        } else {
-          final number = double.tryParse(raw.replaceAll(',', '.'));
-          if (number == null || !number.isFinite) {
-            _message('مقدار «' + field['label'].toString() + '» باید عددی باشد.');
-            return;
-          }
-          values[code] = number;
-        }
-      } else if (type == 'integer') {
-        if (raw == null || raw.isEmpty) {
-          if (required) {
-            _message('فیلد الزامی «' + field['label'].toString() + '» تکمیل نشده است.');
-            return;
-          }
-        } else {
-          final number = int.tryParse(raw);
-          if (number == null) {
-            _message('مقدار «' + field['label'].toString() + '» باید عدد صحیح باشد.');
-            return;
-          }
-          values[code] = number;
-        }
-      } else if (type == 'boolean') {
-        values[code] = _values[code] == true;
-      } else if (type == 'enum') {
-        final value = _values[code];
-        if ((value == null || value.toString().isEmpty) && required) {
-          _message('برای «' + field['label'].toString() + '» یک گزینه انتخاب کنید.');
+        final number = raw is num
+            ? raw.toDouble()
+            : double.tryParse(raw.toString().replaceAll(',', '.'));
+        if (number == null || !number.isFinite) {
+          _message('مقدار «' + field['label'].toString() + '» باید عددی باشد.');
           return;
         }
-        if (value != null) values[code] = value;
+        values[code] = number;
+      } else if (type == 'integer') {
+        final number = raw is num ? raw.toInt() : int.tryParse(raw.toString());
+        if (number == null) {
+          _message('مقدار «' + field['label'].toString() + '» باید عدد صحیح باشد.');
+          return;
+        }
+        values[code] = number;
+      } else if (type == 'boolean') {
+        // false is preserved when explicitly selected; null means untouched.
+        values[code] = raw as bool;
+      } else if (type == 'enum') {
+        values[code] = raw.toString();
       }
     }
 
@@ -2453,6 +2472,92 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
     });
   }
 
+  String _contextLabel(
+    List<Map<String, dynamic>> records,
+    Object? id, {
+    String fallback = 'ثبت نشده',
+  }) {
+    if (id == null) return fallback;
+    for (final item in records) {
+      if (item['id'].toString() == id.toString()) {
+        final code = (item['code'] ?? item['workOrderNumber'] ?? '').toString();
+        final name = (item['name'] ?? item['title'] ?? '').toString();
+        return code.isEmpty ? name : name.isEmpty ? code : '$code — $name';
+      }
+    }
+    return fallback;
+  }
+
+  Widget _linkedContextCard() {
+    final site = _contextLabel(widget.sites, _siteId);
+    final asset = _contextLabel(
+      widget.assets,
+      _assetId,
+      fallback: 'تجهیز مرتبط ثبت نشده',
+    );
+    final order = _contextLabel(
+      widget.workOrders,
+      _workOrderId,
+      fallback: 'دستورکار مرتبط',
+    );
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F6F6),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDCE9E9)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'این گزارش به همان دستورکار متصل خواهد شد',
+            style: TextStyle(
+              color: Color(0xFF17434D),
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 9),
+          _contextLine(Icons.factory_outlined, 'سایت', site),
+          _contextLine(Icons.precision_manufacturing_outlined, 'تجهیز', asset),
+          _contextLine(Icons.assignment_outlined, 'دستورکار', order),
+        ],
+      ),
+    );
+  }
+
+  Widget _contextLine(IconData icon, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: const Color(0xFF397783)),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 65,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF758A92),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                style: const TextStyle(
+                  color: Color(0xFF254D58),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   void _message(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -2462,7 +2567,8 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: Text(
-            'ثبت بازرسی — ' + widget.template['title'].toString(),
+            (widget.lockContext ? 'اجرای چک‌لیست — ' : 'ثبت بازرسی — ') +
+                widget.template['title'].toString(),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -2491,13 +2597,10 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              _inspectionPoints.isEmpty
-                                  ? 'ثبت نتیجه فرم اجرایی'
-                                  : 'پیشرفت بازرسی: ' +
-                                      _completedPoints.toString() +
-                                      ' از ' +
-                                      _inspectionPoints.length.toString() +
-                                      ' قلم',
+                              'پیشرفت الزامات: ' +
+                            _completedRequiredCount.toString() +
+                            ' از ' +
+                            _requiredCount.toString(),
                               style: const TextStyle(
                                 color: Color(0xFF174653),
                                 fontWeight: FontWeight.w900,
@@ -2519,21 +2622,23 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                             ),
                         ],
                       ),
-                      if (_inspectionPoints.isNotEmpty) ...[
-                        const SizedBox(height: 9),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: LinearProgressIndicator(
-                            value: _completedPoints / _inspectionPoints.length,
-                            minHeight: 7,
-                            backgroundColor: Colors.white,
-                            color: const Color(0xFF0F7778),
-                          ),
+                      const SizedBox(height: 9),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: LinearProgressIndicator(
+                          value: _requiredCount == 0
+                              ? 1
+                              : _completedRequiredCount / _requiredCount,
+                          minHeight: 7,
+                          backgroundColor: Colors.white,
+                          color: const Color(0xFF0F7778),
                         ),
-                      ],
+                      ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'هر قلم را جداگانه ارزیابی کنید. در صورت انتخاب «نامطلوب»، ثبت شرح یافته و اقدام پیشنهادی اجباری است.',
+                      Text(
+                        _inspectionPoints.isEmpty
+                            ? 'فیلدهای الزامی را تکمیل کنید و قبل از ثبت، مقادیر را بازبینی کنید.'
+                            : 'هر قلم را جداگانه ارزیابی کنید. در صورت انتخاب «نامطلوب»، ثبت شرح یافته و اقدام پیشنهادی اجباری است. تکمیل الزامات پنهان‌شده تا زمان فعال شدن شرط لازم نیست.',
                         style: TextStyle(
                           color: Color(0xFF5E737D),
                           fontSize: 10,
@@ -2544,101 +2649,105 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _siteId,
-                  decoration: const InputDecoration(labelText: 'سایت محل انجام *'),
-                  items: widget.sites
-                      .map((item) => DropdownMenuItem<String>(
-                            value: item['id'].toString(),
-                            child: Text(item['name'].toString()),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _siteId = value;
-                        _assetId = null;
-                        _workOrderId = null;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  initialValue: _assetId,
-                  decoration: InputDecoration(
-                    labelText: _applicableAssetTypeCodes.isEmpty
-                        ? 'تجهیز مربوط به این گزارش'
-                        : 'تجهیز مربوط به این بازرسی *',
-                    helperText: _applicableAssetTypeCodes.isEmpty
-                        ? 'در صورت نیاز، گزارش را به تجهیز مشخصی متصل کنید.'
-                        : 'این چک‌لیست فقط برای: ' + _applicableAssetTypeLabel,
+                if (widget.lockContext)
+                  _linkedContextCard()
+                else ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: _siteId,
+                    decoration: const InputDecoration(labelText: 'سایت محل انجام *'),
+                    items: widget.sites
+                        .map((item) => DropdownMenuItem<String>(
+                              value: item['id'].toString(),
+                              child: Text(item['name'].toString()),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _siteId = value;
+                          _assetId = null;
+                          _workOrderId = null;
+                        });
+                      }
+                    },
                   ),
-                  items: [
-                    if (_applicableAssetTypeCodes.isEmpty)
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('بدون انتخاب تجهیز'),
-                      ),
-                    ..._compatibleAssetsForSite.map(
-                      (item) => DropdownMenuItem<String?>(
-                        value: item['id'].toString(),
-                        child: Text(
-                          item['code'].toString() +
-                              ' - ' +
-                              item['name'].toString(),
-                          overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String?>(
+                    initialValue: _assetId,
+                    decoration: InputDecoration(
+                      labelText: _applicableAssetTypeCodes.isEmpty
+                          ? 'تجهیز مربوط به این گزارش'
+                          : 'تجهیز مربوط به این بازرسی *',
+                      helperText: _applicableAssetTypeCodes.isEmpty
+                          ? 'در صورت نیاز، گزارش را به تجهیز مشخصی متصل کنید.'
+                          : 'این چک‌لیست فقط برای: ' + _applicableAssetTypeLabel,
+                    ),
+                    items: [
+                      if (_applicableAssetTypeCodes.isEmpty)
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('بدون انتخاب تجهیز'),
+                        ),
+                      ..._compatibleAssetsForSite.map(
+                        (item) => DropdownMenuItem<String?>(
+                          value: item['id'].toString(),
+                          child: Text(
+                            item['code'].toString() +
+                                ' - ' +
+                                item['name'].toString(),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                  onChanged: (value) => setState(() {
-                    _assetId = value;
-                    _workOrderId = null;
-                  }),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  initialValue: _workOrderId,
-                  decoration: const InputDecoration(
-                    labelText: 'دستورکار مرتبط',
+                    ],
+                    onChanged: (value) => setState(() {
+                      _assetId = value;
+                      _workOrderId = null;
+                    }),
                   ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('بدون اتصال به دستورکار'),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String?>(
+                    initialValue: _workOrderId,
+                    decoration: const InputDecoration(
+                      labelText: 'دستورکار مرتبط',
                     ),
-                    ...widget.workOrders
-                        .where((item) {
-                          final sameSite = item['siteId'].toString() == _siteId;
-                          final sameAsset = _assetId == null ||
-                              item['assetId']?.toString() == _assetId;
-                          final compatibleAsset = _applicableAssetTypeCodes.isEmpty ||
-                              _isCompatibleAssetId(item['assetId']);
-                          return sameSite && sameAsset && compatibleAsset;
-                        })
-                        .map((item) => DropdownMenuItem<String?>(
-                              value: item['id'].toString(),
-                              child: Text(
-                                (item['workOrderNumber'] ?? item['id']).toString() +
-                                    ' - ' +
-                                    (item['title'] ?? '').toString(),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            )),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _workOrderId = value;
-                      if (value != null) {
-                        final order = widget.workOrders.firstWhere(
-                          (item) => item['id'].toString() == value,
-                        );
-                        _assetId = order['assetId']?.toString();
-                      }
-                    });
-                  },
-                ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('بدون اتصال به دستورکار'),
+                      ),
+                      ...widget.workOrders
+                          .where((item) {
+                            final sameSite = item['siteId'].toString() == _siteId;
+                            final sameAsset = _assetId == null ||
+                                item['assetId']?.toString() == _assetId;
+                            final compatibleAsset = _applicableAssetTypeCodes.isEmpty ||
+                                _isCompatibleAssetId(item['assetId']);
+                            return sameSite && sameAsset && compatibleAsset;
+                          })
+                          .map((item) => DropdownMenuItem<String?>(
+                                value: item['id'].toString(),
+                                child: Text(
+                                  (item['workOrderNumber'] ?? item['id']).toString() +
+                                      ' - ' +
+                                      (item['title'] ?? '').toString(),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              )),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _workOrderId = value;
+                        if (value != null) {
+                          final order = widget.workOrders.firstWhere(
+                            (item) => item['id'].toString() == value,
+                          );
+                          _assetId = order['assetId']?.toString();
+                        }
+                      });
+                    },
+                  ),
+                ],
                 const SizedBox(height: 17),
                 for (final section in _groupedFields.entries) ...[
                   Padding(
