@@ -16,6 +16,8 @@
 - PR6 هم باز است، اما رویکرد احراز هویت آن با PR7 متفاوت است؛ این دو را کورکورانه با هم ادغام نکن.
 - برای کار فعلی شاخه مستقل `feat/roadmap-p0-p3-foundation-2026-12-17` از سر PR7 ساخته شده است.
 - کار جدید باید روی همین شاخه/PR وابسته ادامه یابد، نه روی `main`.
+- آخرین commit ثبت‌شده در شاخه هنگام این تحویل: `44ee357c22549c0b781caf6f00d92d553e417927`.
+- Product CI Run 565 روی همین commit در صف/در حال اجراست؛ Documentation CI Run 588 نیز باید تأیید شود. نتیجه سبز Product CI هنوز اثبات نشده است.
 
 ## کار انجام‌شده در این مرحله
 
@@ -26,13 +28,14 @@
 - [x] تست‌های واحد برای اعتبارسنجی Authority و Audience اضافه شد.
 - [x] سند اولویت‌های P0 تا P3 در `docs/DEVELOPMENT_PRIORITY_P0_P3_FA.md` ایجاد شد.
 - [x] همین یادداشت ادامه‌کار در `docs/NEXT_CHAT_HANDOFF_FA.md` ایجاد شد.
-- [ ] نتیجه CI شاخه جدید هنوز باید خوانده و تأیید شود.
+- [ ] نتیجه CI شاخه جدید هنوز باید خوانده و تأیید شود (Product CI Run 565؛ Documentation CI Run 588).
 - [x] PR شماره ۸ به‌صورت Draft و روی شاخه PR7 باز شد.
 - [ ] Product CI آخرین commit باید سبز شود؛ سپس PR از Draft خارج و diff بازبینی شود. تا آن زمان merge نکن.
 
 ## مرزهای مهم — چه چیزی هنوز کامل نشده است؟
 
-- سرور OIDC داخلی با ASP.NET Core Identity + OpenIddict، PKCE S256، refresh rotation/reuse detection، logout/revoke و دعوت کاربر هنوز کامل نشده است. کد جدید فقط پیکربندی تولید را fail-fast امن می‌کند.
+- کد سرور داخلی ASP.NET Core Identity + OpenIddict اکنون روی شاخه PR8 وجود دارد: Authorization Code + PKCE S256، discovery/authorize/token/revoke/end-session، access token کوتاه‌عمر، refresh rotation با leeway سی‌ثانیه‌ای، اعتبارسنجی زنده token/authorization entry، خروج مرورگر و revoke از کلاینت Android/Windows، و تست‌های E2E چرخه ورود/چرخش/replay/logout اضافه شده‌اند. این قابلیت‌ها تا سبزشدن Product CI و تأیید اجرای E2E تکمیل‌شده محسوب نمی‌شوند.
+- bootstrap یک‌باره TenantAdmin از طریق فرمان deployment با env config اضافه شده است؛ دعوت عضو، بازیابی رمز و گردش کامل MFA هنوز باقی است. بنابراین P0 هنوز بسته نشده است.
 - P1: Offline read-only cache موجود است؛ Offline write outbox و sync مطمئن هنوز پیاده‌سازی نشده است.
 - P2: QR تولیدی در کلاینت وجود دارد، اما اسکن end-to-end و PM meter/condition/event چندمحرکی کامل نیست.
 - P3: inventory/BOM/transactions، Permit-to-Work/LOTO/JSA و داده خام کامل قابلیت اطمینان هنوز پیاده‌سازی نشده‌اند.
@@ -43,7 +46,7 @@
 
 1. همین شاخه را fetch کن؛ diff و CI آخرین commit را بررسی کن.
 2. در صورت سبز بودن CI، PR آن را به شاخه `fix/windows-demo-auth-session-401` باز کن (PR وابسته به PR7).
-3. P0 را کامل کن: OpenIddict + ASP.NET Core Identity + PKCE برای Android/Windows، refresh rotation/replay detection، tenant selection، logout/revoke و تست‌های end-to-end.
+3. P0 را کامل کن: ابتدا CI آخرین commit را سبز کن؛ سپس دعوت عضو، بازیابی رمز، MFA، UX/تست‌های آن و اعتبارسنجی ذخیره امن token در Android/Windows را تکمیل کن. بعد از تأیید E2E چرخه ورود/خروج، دروازه خروج P0 را بازبینی کن.
 4. سپس P1: API idempotency + local outbox پایدار + conflict resolution + تست آفلاین واقعی.
 5. سپس P2: QR scan + meter readings + multi-trigger PM و جلوگیری از صدور تکراری.
 6. سپس P3: inventory/BOM، PTW/LOTO/JSA و مدل failure/downtime برای KPI معتبر.
@@ -67,3 +70,35 @@
 - شاخه فعلی کار: https://github.com/davoodb1371/industrial-facilities-cmms/tree/feat/roadmap-p0-p3-foundation-2026-12-17
 - مشخصات هویت: `docs/IDENTITY_ACCESS_SPEC_FA.md`
 - نقشه راه مادر: `docs/MASTER_ROADMAP_FA.md`
+
+
+## تحویل اجرایی تکمیلی — ۱۷ دسامبر ۲۰۲۶
+
+**شاخه:** feat/roadmap-p0-p3-foundation-2026-12-17  
+**آخرین commit ثبت‌شده در این یادداشت:** 44ee357c22549c0b781caf6f00d92d553e417927  
+**PR8:** باز و Draft، base روی PR7؛ هیچ PR یا commitی به main ادغام نشده است.
+
+### کارهای کدنویسی اضافه‌شده
+- تعمیر فایل خراب apps/client/lib/src/api_client.dart و حذف بخش تکراری؛ تکمیل بازیابی session identity با Bearer token.
+- رفع خطای نحوی ApiFactory.cs، genericهای Future.wait و lintهای OIDC client.
+- OpenIddict server: Authorization Code + PKCE S256، token/revocation/end-session endpoints، scope و native clients بدون client secret.
+- access token ده‌دقیقه‌ای، refresh token چهارده‌روزه با reuse leeway سی‌ثانیه‌ای، token-entry و authorization-entry validation.
+- خروج سازمانی Android/Windows: OIDC end-session، loopback callback با state برای Windows، revoke refresh token و پاک‌سازی محلی حتی در خطای شبکه.
+- تست‌های جدید: PKCE authorization-code exchange، refresh rotation/replay، end-session/پاک‌شدن Identity cookie، client revocation و Windows logout callback.
+- bootstrap یک‌باره TenantAdmin با تراکنش Serializable، اعتبارسنجی سازمان موجود، جلوگیری از اجرای مجدد، ثبت Audit و تست‌های مثبت/منفی.
+
+### اجرای bootstrap در محیط استقرار
+پس از ایجاد سازمان در DB و اجرای Migration، مقادیر زیر را از Secret Manager یا environment امن تزریق کن:
+- Bootstrap__TenantAdmin__OrganizationCode
+- Bootstrap__TenantAdmin__Email
+- Bootstrap__TenantAdmin__DisplayName
+- Bootstrap__TenantAdmin__Password
+
+سپس از مسیر پروژه API فرمان --bootstrap-tenant-admin را اجرا کن. فرمان فقط وقتی کار می‌کند که OpenIddict:ServerEnabled=true باشد؛ رمز عبور را چاپ یا در Audit ذخیره نمی‌کند. این فرمان باید بعد از --migrate اجرا شود و سازمان باید از قبل وجود داشته باشد.
+
+### CI و کارهای باز
+- Documentation CI آخرین commit قبلی موفق بوده؛ در آخرین SHA بالا، Product CI Run 565 هنوز pending/در حال اجراست؛ نتیجه نهایی را از Actions بخوان.
+- تست‌های جدید نوشته شده‌اند اما تا سبزشدن jobها نباید موفق فرض شوند.
+- P0 هنوز باز است: Invitation flow، Password recovery، MFA end-to-end، بررسی دقیق platform-specific secure storage و آزمون روی دستگاه واقعی.
+- P1/P2/P3 هنوز در این برش شروع نشده‌اند؛ به‌ترتیب بعد از بسته‌شدن P0 اجرا شوند.
+- قبل از تغییر وضعیت Draft یا ادغام PR8، PR7 را هم از نظر diff و CI بازبینی کن. به هیچ عنوان بدون تأیید صریح کاربر merge به main انجام نده.

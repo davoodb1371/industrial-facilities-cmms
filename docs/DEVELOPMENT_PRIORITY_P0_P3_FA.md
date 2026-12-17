@@ -2,7 +2,7 @@
 
 - تاریخ تثبیت برنامه: ۱۷ دسامبر ۲۰۲۶
 - مخزن: https://github.com/davoodb1371/industrial-facilities-cmms
-- مرجع جاری کد: شاخه `fix/windows-demo-auth-session-401` (PR شماره ۷)
+- مرجع کد برای این برنامه: شاخه `feat/roadmap-p0-p3-foundation-2026-12-17` (PR8 وابسته به PR7؛ base شاخه PR7 است)
 - قاعده: هیچ قابلیت عملیاتی با ظاهر UI یا موفقیت Build تکمیل‌شده محسوب نمی‌شود؛ API، ذخیره‌سازی، مجوز، خطا، تاریخچه، امنیت و تست باید همراه قابلیت باشند.
 
 ## تعریف اولویت‌ها
@@ -86,3 +86,19 @@
 - تست‌های CI، تست API با PostgreSQL، Flutter analyze/widget، Android و Windows build لازم‌اند.
 - Build موفق معادل تست روی موبایل یا رایانه واقعی نیست.
 - هیچ Job Plan عمومی بدون منبع/تأیید فنی به‌عنوان دستورالعمل قطعی تجهیز منتشر نشود.
+
+
+## snapshot اجرایی — ۱۷ دسامبر ۲۰۲۶
+
+کدهای زیر روی شاخه P0–P3 ثبت شده‌اند، اما وضعیت «کامل» فقط پس از CI سبز و بازبینی E2E تأیید می‌شود:
+- Identity Core با ApplicationUser، lockout، unique email و Password Policy ثبت شده است.
+- OpenIddict server و EF persistence برای Authorization Code + PKCE S256، refresh token و revocation پیکربندی شده‌اند.
+- access token کوتاه‌عمر، refresh rotation و reuse/replay detection با leeway سی‌ثانیه‌ای تنظیم شده‌اند.
+- API برای هر درخواست وضعیت token و authorization را از persistence اعتبارسنجی می‌کند.
+- کلاینت Android/Windows discovery، PKCE، refresh، OIDC end-session و refresh-token revoke دارد؛ session identity با Bearer token خوانده می‌شود.
+- bootstrap یک‌باره TenantAdmin به‌صورت فرمان استقرار با متغیرهای محیطی و تست‌های Backend اضافه شده است.
+- تست‌های E2E برای PKCE، token rotation/replay، logout و callback ویندوز اضافه شده‌اند.
+
+**هنوز باز:** دعوت عضو و پذیرش دعوت، بازیابی رمز، MFA کامل، بازبینی/اثبات ذخیره token روی Android Keystore و Windows DPAPI/Credential Locker، و آزمون روی دستگاه واقعی. پس دروازه خروج P0 فعلاً بسته است و P1 نباید شروع‌شده اعلام شود.
+
+**CI در زمان این snapshot:** Product CI Run 565 روی commit 44ee357c22549c0b781caf6f00d92d553e417927 هنوز pending بود؛ Documentation CI Run 588 نیز باید از GitHub Actions تأیید شود.
