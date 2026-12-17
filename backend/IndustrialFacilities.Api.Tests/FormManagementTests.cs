@@ -283,6 +283,58 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
                 values = new { }
             });
         Assert.Equal(HttpStatusCode.BadRequest, mismatchedAsset.StatusCode);
+
+        using var compressorFamilyResponse = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "AIR", name = "Compressed air equipment" });
+        Assert.Equal(HttpStatusCode.Created, compressorFamilyResponse.StatusCode);
+        using var compressorFamilyDocument = JsonDocument.Parse(
+            await compressorFamilyResponse.Content.ReadAsStringAsync());
+        var compressorFamilyId = compressorFamilyDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var compressorTypeResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/asset-families/{compressorFamilyId}/types",
+            new
+            {
+                code = "SCREW-COMPRESSOR",
+                name = "Screw compressor",
+                specificationSchema = new { fields = Array.Empty<object>() }
+            });
+        Assert.Equal(HttpStatusCode.Created, compressorTypeResponse.StatusCode);
+        using var compressorTypeDocument = JsonDocument.Parse(
+            await compressorTypeResponse.Content.ReadAsStringAsync());
+        var compressorTypeId = compressorTypeDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var compressorAssetResponse = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "C-INS-001",
+                name = "Inspection test compressor",
+                siteId = ApiFactory.SiteA,
+                assetTypeId = compressorTypeId,
+                manufacturer = "Test OEM",
+                model = "SC-1",
+                status = "inService",
+                criticality = "high",
+                specifications = new { }
+            });
+        Assert.Equal(HttpStatusCode.Created, compressorAssetResponse.StatusCode);
+        using var compressorAssetDocument = JsonDocument.Parse(
+            await compressorAssetResponse.Content.ReadAsStringAsync());
+        var compressorAssetId = compressorAssetDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var compatibleAsset = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId = compressorAssetId,
+                workOrderId = (Guid?)null,
+                values = new { }
+            });
+        Assert.Equal(HttpStatusCode.Created, compatibleAsset.StatusCode);
     }
 
     [Fact]
