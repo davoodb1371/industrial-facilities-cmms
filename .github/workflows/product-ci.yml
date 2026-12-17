@@ -109,6 +109,34 @@ jobs:
           cache: true
       - name: Generate Android runner
         run: flutter create --platforms=android --org=com.ifcmms --project-name=industrial_facilities_cmms .
+      - name: Disable Android Auto Backup for encrypted session storage
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text(encoding="utf-8")
+          application = re.compile(r"<application\b([^>]*)>")
+          match = application.search(source)
+          if match is None:
+              raise SystemExit("Android manifest has no application element.")
+          attributes = match.group(1)
+          if re.search(r'android:allowBackup="[^"]+"', attributes):
+              updated_attributes = re.sub(
+                  r'android:allowBackup="[^"]+"',
+                  'android:allowBackup="false"',
+                  attributes,
+                  count=1,
+              )
+          else:
+              updated_attributes = attributes + ' android:allowBackup="false"'
+          updated = source[:match.start(1)] + updated_attributes + source[match.end(1):]
+          path.write_text(updated, encoding="utf-8")
+          if 'android:allowBackup="false"' not in path.read_text(encoding="utf-8"):
+              raise SystemExit("Android Auto Backup is not disabled.")
+          PY
       - name: Configure AppAuth redirect scheme
         shell: bash
         run: |
