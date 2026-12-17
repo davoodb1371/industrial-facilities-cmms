@@ -540,7 +540,43 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             Assert.False(string.IsNullOrWhiteSpace(authorizationId));
         }
 
-        using var client = CreateHttpsClient();
+        const string redirectUri = "daberia://oauth2redirect";
+        using var authorizationQuery = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["response_type"] = "code",
+            ["redirect_uri"] = redirectUri,
+            ["scope"] = "openid profile offline_access daberia-api",
+            ["state"] = "before-password-reset",
+            ["code_challenge"] = new string('A', 43),
+            ["code_challenge_method"] = "S256"
+        });
+        var authorizationPath = "/connect/authorize?" + await authorizationQuery.ReadAsStringAsync();
+
+        using var signedInClient = CreateHttpsClient();
+        using var signInPage = await signedInClient.GetAsync(
+            "/account/login?returnUrl=" + Uri.EscapeDataString(authorizationPath));
+        Assert.Equal(HttpStatusCode.OK, signInPage.StatusCode);
+        var signInHtml = await signInPage.Content.ReadAsStringAsync();
+        var signInAntiforgery = Regex.Match(
+            signInHtml,
+            "name=\\\"__RequestVerificationToken\\\" value=\\\"([^\\\"]+)\\\"");
+        Assert.True(signInAntiforgery.Success);
+        using var signInForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = signInAntiforgery.Groups[1].Value,
+            ["returnUrl"] = authorizationPath,
+            ["email"] = email,
+            ["password"] = oldPassword,
+            ["organizationCode"] = "TENANT-A"
+        });
+        using var signInResponse = await signedInClient.PostAsync("/account/login", signInForm);
+        Assert.Equal(HttpStatusCode.Redirect, signInResponse.StatusCode);
+        using var activeSessionAuthorization = await signedInClient.GetAsync(authorizationPath);
+        Assert.Equal(HttpStatusCode.Redirect, activeSessionAuthorization.StatusCode);
+        Assert.Equal("daberia", activeSessionAuthorization.Headers.Location?.Scheme);
+
+        using var client = signedInClient;
         using var requestPage = await client.GetAsync("/account/password/forgot");
         Assert.Equal(HttpStatusCode.OK, requestPage.StatusCode);
         Assert.Equal("no-store, no-cache, max-age=0", requestPage.Headers.CacheControl?.ToString());
@@ -592,6 +628,13 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         using var resetResponse = await client.PostAsync("/account/password/reset", resetForm);
         Assert.Equal(HttpStatusCode.OK, resetResponse.StatusCode);
         Assert.Contains("رمز عبور با موفقیت تغییر کرد", await resetResponse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var staleCookieAuthorization = await client.GetAsync(authorizationPath);
+        Assert.Equal(HttpStatusCode.Redirect, staleCookieAuthorization.StatusCode);
+        Assert.StartsWith(
+            "/account/login?returnUrl=",
+            staleCookieAuthorization.Headers.Location?.OriginalString,
+            StringComparison.Ordinal);
 
         using (var verifyScope = _factory.Services.CreateScope())
         {
