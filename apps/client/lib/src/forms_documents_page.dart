@@ -2714,7 +2714,15 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
             ],
           ),
           if (isInspectionPoint) ...[
-            const SizedBox(height: 13),
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _fieldBadge(
+                'سطح اهمیت: ' + _severityLabel(field['severity']),
+                _severityColor(field['severity']),
+              ),
+            ),
+            const SizedBox(height: 9),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(
@@ -3526,8 +3534,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
           runSpacing: 9,
           spacing: 12,
           children: [
-            SizedBox(
-              width: compact ? double.infinity : 360,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: compact ? 400 : 360),
               child: const Text(
                 'ثبت گزارش، دستورکار را خودکار نمی‌بندد؛ بازبینی و خاتمه از گردش دستورکار انجام می‌شود.',
                 style: TextStyle(color: Color(0xFF7C8F98), fontSize: 9, height: 1.6),

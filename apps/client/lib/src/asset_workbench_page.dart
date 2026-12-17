@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
+import 'inspection_form_logic.dart';
 
 Future<void> showWorkOrderPrintPreview(
   BuildContext context, {
@@ -1869,6 +1870,9 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
     final value = values[field['code'].toString()];
     if (value == null) return ' ';
     if (value is bool) return value ? 'بله' : 'خیر';
+    if (field['responseStyle'] == 'inspection-state') {
+      return InspectionFormLogic.inspectionStateLabel(value);
+    }
     return value.toString();
   }
 
@@ -1936,9 +1940,12 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
         ),
       );
     } else if (responseStyle == 'inspection-state' || dataType == 'enum') {
-      final labels = options.isEmpty
+      final rawLabels = options.isEmpty
           ? const ['مطلوب', 'نامطلوب', 'نیازمند بررسی']
           : options;
+      final labels = responseStyle == 'inspection-state'
+          ? rawLabels.map(InspectionFormLogic.inspectionStateLabel).toList()
+          : rawLabels;
       response = Wrap(
         spacing: 12,
         runSpacing: 4,
