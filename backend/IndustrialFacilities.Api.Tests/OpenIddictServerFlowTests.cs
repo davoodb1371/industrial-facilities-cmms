@@ -161,7 +161,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
 
         const string email = "mfa.technician@factory.example";
         const string password = "Daberia-Mfa-2026!";
-        const string authenticatorKey = "JBSWY3DPEHPK3PXP";
+        string authenticatorKey;
         using (var scope = _factory.Services.CreateScope())
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -175,12 +175,10 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             var created = await users.CreateAsync(user, password);
             Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
 
-            var keyResult = await users.SetAuthenticationTokenAsync(
-                user,
-                TokenOptions.DefaultAuthenticatorProvider,
-                "[AuthenticatorKey]",
-                authenticatorKey);
+            var keyResult = await users.ResetAuthenticatorKeyAsync(user);
             Assert.True(keyResult.Succeeded);
+            authenticatorKey = (await users.GetAuthenticatorKeyAsync(user))!;
+            Assert.False(string.IsNullOrWhiteSpace(authenticatorKey));
             var mfaResult = await users.SetTwoFactorEnabledAsync(user, true);
             Assert.True(mfaResult.Succeeded);
         }
