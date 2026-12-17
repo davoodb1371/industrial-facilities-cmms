@@ -246,6 +246,14 @@ public static partial class FormManagementEndpoints
             if (linkedWorkOrder.AssignedToUserId != actor.UserId &&
                 !await CanManageWorkOrdersAsync(db, actor, cancellationToken))
                 return Results.NotFound();
+
+            if (linkedWorkOrder.AssetId.HasValue &&
+                linkedWorkOrder.AssetId != request.AssetId)
+            {
+                return Invalid(
+                    "assetId",
+                    "The selected equipment must match the equipment linked to the work order.");
+            }
         }
         else if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
         {
