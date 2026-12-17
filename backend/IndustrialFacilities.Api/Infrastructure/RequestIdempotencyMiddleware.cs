@@ -50,13 +50,30 @@ public sealed class RequestIdempotencyMiddleware(RequestDelegate next)
         try
         {
             context.Request.EnableBuffering();
-            await using var body = new MemoryStream();
-            await context.Request.Body.CopyToAsync(body, context.RequestAborted);
-            if (body.Length > MaximumRequestBytes)
+            if (context.Request.ContentLength is > MaximumRequestBytes)
             {
+                context.Request.Body.Position = 0;
                 await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge,
                     "Request too large", "Idempotent JSON requests are limited to 1 MiB.");
                 return;
+            }
+
+            await using var body = new MemoryStream();
+            var chunk = new byte[64 * 1024];
+            while (true)
+            {
+                var bytesRead = await context.Request.Body.ReadAsync(
+                    chunk.AsMemory(0, chunk.Length), context.RequestAborted);
+                if (bytesRead == 0) break;
+                if (body.Length + bytesRead > MaximumRequestBytes)
+                {
+                    context.Request.Body.Position = 0;
+                    await WriteProblemAsync(context, StatusCodes.Status413PayloadTooLarge,
+                        "Request too large", "Idempotent JSON requests are limited to 1 MiB.");
+                    return;
+                }
+
+                await body.WriteAsync(chunk.AsMemory(0, bytesRead), context.RequestAborted);
             }
 
             requestBody = body.ToArray();
@@ -163,6 +180,7 @@ public sealed class RequestIdempotencyMiddleware(RequestDelegate next)
             {
                 await transaction.RollbackAsync(context.RequestAborted);
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                context.Response.Headers.Remove("Content-Length");
                 context.Response.ContentType = "application/problem+json";
                 responseBuffer.SetLength(0);
                 await responseBuffer.WriteAsync(
