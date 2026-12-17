@@ -13,6 +13,7 @@ namespace IndustrialFacilities.Api.Tests;
 public class ApiFactory : WebApplicationFactory<Program>
 {
     protected virtual bool OpenIddictServerEnabledForTests => false;
+    protected virtual bool UseTestAuthenticationForIntegrationTests => true;
     public static readonly Guid TenantA = Guid.Parse("11111111-1111-4111-8111-111111111111");
     public static readonly Guid TenantB = Guid.Parse("22222222-2222-4222-8222-222222222222");
     public static readonly Guid SiteA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
@@ -45,17 +46,20 @@ public class ApiFactory : WebApplicationFactory<Program>
             });
         });
 
-        builder.ConfigureTestServices(services =>
+        if (UseTestAuthenticationForIntegrationTests)
         {
-            services.AddAuthentication(options =>
+            builder.ConfigureTestServices(services =>
             {
-                options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
-                options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
-                options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
+                services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
+                    options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
+                    options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
+                })
+                .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
+                    TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
             })
-            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
-                TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
-        });
+        };
     }
 
     public HttpClient CreateAuthenticatedClient(Guid? tenantId = null, Guid? userId = null)
