@@ -2815,7 +2815,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
               ),
             ),
           ],
-          if (isFinding) ...[
+          if (isFinding && instruction.isEmpty) ...[
             const SizedBox(height: 9),
             Container(
               padding: const EdgeInsets.all(10),
