@@ -28,6 +28,8 @@ class DaberiaOidcAuthService {
   static const String windowsClientId = 'daberia-windows';
   static const String androidRedirectUri = 'daberia://oauth2redirect';
   static const String windowsRedirectPath = '/oauth2redirect';
+  static const String androidLogoutRedirectUri = 'daberia://oauth2logout';
+  static const String windowsLogoutPath = '/oauth2logout';
   static const List<String> scopes = <String>[
     'openid', 'profile', 'email', 'offline_access', 'daberia-api',
   ];
@@ -82,6 +84,89 @@ class DaberiaOidcAuthService {
       );
     }
     throw UnsupportedError('تمدید نشست سازمانی برای این پلتفرم پشتیبانی نمی‌شود.');
+  }
+
+  static Future<void> endSession({
+    required String issuer,
+    required String identityToken,
+  }) async {
+    if (identityToken.trim().isEmpty) {
+      throw const FormatException('نشست سازمانی فاقد identity token برای خروج امن است.');
+    }
+    final normalizedIssuer = _normalizeIssuer(issuer);
+    _validateIssuer(normalizedIssuer);
+
+    if (Platform.isAndroid) {
+      await _appAuth.endSession(EndSessionRequest(
+        issuer: normalizedIssuer,
+        idTokenHint: identityToken,
+        postLogoutRedirectUrl: androidLogoutRedirectUri,
+        additionalParameters: <String, String>{
+          'client_id': androidClientId,
+        },
+      ));
+      return;
+    }
+    if (Platform.isWindows) {
+      await endSessionWindows(
+        normalizedIssuer,
+        identityToken,
+        launchExternal: (uri) => launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        ),
+      );
+      return;
+    }
+    throw UnsupportedError('خروج سازمانی برای این سیستم‌عامل پشتیبانی نمی‌شود.');
+  }
+
+  static Future<void> endSessionWindows(
+    String issuer,
+    String identityToken, {
+    required Future<bool> Function(Uri endSessionUri) launchExternal,
+  }) async {
+    final normalizedIssuer = _normalizeIssuer(issuer);
+    _validateIssuer(normalizedIssuer);
+    final discovery = await _discover(normalizedIssuer);
+    final endpoint = _endpoint(discovery, 'end_session_endpoint');
+    final callbackServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final state = _randomUrlSafe(24);
+    final redirectUri = Uri(
+      scheme: 'http',
+      host: '127.0.0.1',
+      port: callbackServer.port,
+      path: windowsLogoutPath,
+    );
+    final endSessionUri = endpoint.replace(queryParameters: <String, String>{
+      'client_id': windowsClientId,
+      'id_token_hint': identityToken,
+      'post_logout_redirect_uri': redirectUri.toString(),
+      'state': state,
+    });
+    final callback = Completer<void>();
+    final subscription = callbackServer.listen((request) async {
+      final validCallback = request.uri.path == windowsLogoutPath &&
+          request.uri.queryParameters['state'] == state;
+      request.response.statusCode =
+          validCallback ? HttpStatus.ok : HttpStatus.badRequest;
+      request.response.headers.contentType = ContentType.html;
+      request.response.write(validCallback
+          ? '<!doctype html><meta charset="utf-8"><title>DABERIA</title><p>خروج انجام شد. می‌توانید این پنجره را ببندید.</p>'
+          : '<!doctype html><meta charset="utf-8"><p>درخواست خروج معتبر نیست.</p>');
+      await request.response.close();
+      if (validCallback && !callback.isCompleted) callback.complete();
+    });
+
+    try {
+      if (!await launchExternal(endSessionUri)) {
+        throw StateError('مرورگر برای خروج سازمانی باز نشد.');
+      }
+      await callback.future.timeout(const Duration(minutes: 2));
+    } finally {
+      await subscription.cancel();
+      await callbackServer.close(force: true);
+    }
   }
 
   static Future<void> revokeRefreshToken({
