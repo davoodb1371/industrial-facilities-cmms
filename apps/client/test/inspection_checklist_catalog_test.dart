@@ -56,6 +56,19 @@ void main() {
 
     test('compressor measurements carry engineering units and criteria', () {
       final preset = InspectionChecklistCatalog.byId('screw-compressor');
+      final pointCodes = preset.fields
+          .where((field) => field['responseStyle'] == 'inspection-state')
+          .map((field) => field['code'])
+          .toSet();
+      expect(
+        pointCodes,
+        containsAll([
+          'compressorOilCoolerCondition',
+          'compressorCondensateDrain',
+          'compressorDriveGuard',
+          'compressorControlSequence',
+        ]),
+      );
       final measurements = preset.fields
           .where((field) => field['responseStyle'] == 'measurement')
           .toList();
