@@ -11,6 +11,8 @@
 - PR شماره ۷ با عنوان `Smart equipment onboarding, clearer execution reports, and Windows 401 fix` باز است و شاخه آن `fix/windows-demo-auth-session-401` است.
 - commit سر PR7 در زمان شروع این کار: `457b8709033f1f00dab32d20ae83eb3e2fc51f1f`.
 - PR7 بر پایه `feature/engineering-command-center-ai` قرار دارد و هنوز Merge نشده است.
+- PR شماره ۸ با عنوان `security: harden production auth and anchor DABERIA P0-P3 execution` باز و به‌صورت Draft است؛ base آن شاخه PR7 یعنی `fix/windows-demo-auth-session-401` است. این PR به `main` هدف‌گیری نشده است.
+- چهار issue پایدار برای ادامه کار ساخته شده‌اند: [P0 OIDC #9](https://github.com/davoodb1371/industrial-facilities-cmms/issues/9)، [P1 Offline Outbox #10](https://github.com/davoodb1371/industrial-facilities-cmms/issues/10)، [P2 QR و PM چندمحرکی #11](https://github.com/davoodb1371/industrial-facilities-cmms/issues/11)، [P3 انبار/ایمنی/قابلیت اطمینان #12](https://github.com/davoodb1371/industrial-facilities-cmms/issues/12).
 - PR6 هم باز است، اما رویکرد احراز هویت آن با PR7 متفاوت است؛ این دو را کورکورانه با هم ادغام نکن.
 - برای کار فعلی شاخه مستقل `feat/roadmap-p0-p3-foundation-2026-12-17` از سر PR7 ساخته شده است.
 - کار جدید باید روی همین شاخه/PR وابسته ادامه یابد، نه روی `main`.
@@ -25,7 +27,8 @@
 - [x] سند اولویت‌های P0 تا P3 در `docs/DEVELOPMENT_PRIORITY_P0_P3_FA.md` ایجاد شد.
 - [x] همین یادداشت ادامه‌کار در `docs/NEXT_CHAT_HANDOFF_FA.md` ایجاد شد.
 - [ ] نتیجه CI شاخه جدید هنوز باید خوانده و تأیید شود.
-- [ ] PR جدید این شاخه باید به PR7/شاخه آن هدف‌گیری شود؛ تا زمانی که CI سبز و diff بازبینی نشده، merge نکن.
+- [x] PR شماره ۸ به‌صورت Draft و روی شاخه PR7 باز شد.
+- [ ] Product CI آخرین commit باید سبز شود؛ سپس PR از Draft خارج و diff بازبینی شود. تا آن زمان merge نکن.
 
 ## مرزهای مهم — چه چیزی هنوز کامل نشده است؟
 
@@ -56,6 +59,11 @@
 
 - مخزن: https://github.com/davoodb1371/industrial-facilities-cmms
 - PR7: https://github.com/davoodb1371/industrial-facilities-cmms/pull/7
+- PR8: https://github.com/davoodb1371/industrial-facilities-cmms/pull/8
+- Issue P0: https://github.com/davoodb1371/industrial-facilities-cmms/issues/9
+- Issue P1: https://github.com/davoodb1371/industrial-facilities-cmms/issues/10
+- Issue P2: https://github.com/davoodb1371/industrial-facilities-cmms/issues/11
+- Issue P3: https://github.com/davoodb1371/industrial-facilities-cmms/issues/12
 - شاخه فعلی کار: https://github.com/davoodb1371/industrial-facilities-cmms/tree/feat/roadmap-p0-p3-foundation-2026-12-17
 - مشخصات هویت: `docs/IDENTITY_ACCESS_SPEC_FA.md`
 - نقشه راه مادر: `docs/MASTER_ROADMAP_FA.md`
