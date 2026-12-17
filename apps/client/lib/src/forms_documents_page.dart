@@ -3311,7 +3311,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'پیش از کار، خطرات، PPE، مجوز و ایزولاسیون لازم را طبق دستورالعمل سایت بررسی کنید. این فرم جایگزین مجوز کار یا تأیید ایمنی نیست.',
+                'پیش از کار، خطرات، وسایل حفاظت فردی (PPE)، مجوز کار و ایزولاسیون/قفل‌وبرچسب‌گذاری (LOTO) را طبق دستورالعمل سایت بررسی کنید. این فرم جایگزین مجوز کار یا تأیید ایمنی نیست.',
                 style: TextStyle(
                   color: Color(0xFF805E31),
                   fontSize: 10,
@@ -3590,6 +3590,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
       textDirection: TextDirection.rtl,
       child: Dialog(
         insetPadding: EdgeInsets.all(screen.width < 600 ? 6 : 22),
+        constraints: const BoxConstraints(maxWidth: 1180),
         backgroundColor: Colors.transparent,
         elevation: 0,
         child: ConstrainedBox(
@@ -3654,7 +3655,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                                               ),
                                               _LegendLine(
                                                 color: Color(0xFF637985),
-                                                label: 'نامرتبط — در صورت نیاز دلیل را درج کنید',
+                                                label: 'نامرتبط — درج دلیل فنی الزامی است',
                                               ),
                                             ],
                                           ),

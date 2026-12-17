@@ -97,7 +97,7 @@ void main() {
       expect(find.text('قبول'), findsOneWidget);
       expect(find.text('مردود'), findsOneWidget);
       expect(find.text('نامرتبط'), findsOneWidget);
-      expect(find.text('معیار پذیرش / مرجع فنی'), findsOneWidget);
+      expect(find.text('معیار پذیرش / مرجع فنی'), findsNWidgets(2));
       expect(find.text('فشار خروجی'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'مردود'));
