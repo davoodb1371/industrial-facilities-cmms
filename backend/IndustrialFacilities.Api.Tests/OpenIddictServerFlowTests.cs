@@ -168,7 +168,11 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             var created = await users.CreateAsync(user, password);
             Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
 
-            var keyResult = await users.SetAuthenticatorKeyAsync(user, authenticatorKey);
+            var keyResult = await users.SetAuthenticationTokenAsync(
+                user,
+                TokenOptions.DefaultAuthenticatorProvider,
+                "[AuthenticatorKey]",
+                authenticatorKey);
             Assert.True(keyResult.Succeeded);
             var mfaResult = await users.SetTwoFactorEnabledAsync(user, true);
             Assert.True(mfaResult.Succeeded);
