@@ -589,7 +589,62 @@ class PreventiveMaintenanceApiClient {
     }
 
     final isTransition = RegExp(
-      r'^/api/v1/work-orders/([^/]+)/(start|hold|resume|complete)    final accountFingerprint =
+      r'^/api/v1/work-orders/([^/]+)/(start|hold|resume|complete)$',
+    ).firstMatch(path);
+    final formWorkOrderId = body['workOrderId']?.toString();
+    final category = isTransition != null
+        ? 'work-order-transition'
+        : 'work-order-form';
+    final resourceId = isTransition?.group(1) ??
+        ((formWorkOrderId == null || formWorkOrderId.isEmpty)
+            ? null
+            : formWorkOrderId);
+
+    await _offlineQueue.enqueue(OfflineQueueOperation(
+      idempotencyKey: idempotencyKey,
+      sessionScope: scope,
+      method: method.toUpperCase(),
+      path: path,
+      body: Map<String, dynamic>.from(body),
+      category: category,
+      resourceId: resourceId,
+      createdAtUtc: DateTime.now().toUtc(),
+    ));
+
+    return <String, dynamic>{
+      'queuedOffline': true,
+      'idempotencyKey': idempotencyKey,
+      'queueStatus': 'pending',
+      'message': 'عملیات روی دستگاه امن ذخیره شد و پس از اتصال همگام می‌شود.',
+      'cause': cause.toString(),
+    };
+  }
+
+  bool _isQueueableOperation(
+    String method,
+    String path,
+    Map<String, dynamic>? body,
+  ) {
+    if (method.toUpperCase() != 'POST' || body == null) return false;
+    if (RegExp(
+      r'^/api/v1/work-orders/[^/]+/(start|hold|resume|complete)$',
+    ).hasMatch(path)) {
+      return true;
+    }
+    return path == '/api/v1/forms/submissions' &&
+        body['workOrderId'] != null &&
+        body['workOrderId'].toString().isNotEmpty;
+  }
+
+  bool _isTransientNetworkError(Object error) =>
+      error is SocketException ||
+      error is HttpException ||
+      error is HandshakeException ||
+      error is TlsException ||
+      error is TimeoutException;
+
+  Future<List<Map<String, dynamic>>> _getList(String path) async {
+    final accountFingerprint =
         sha256.convert(utf8.encode(bearerToken)).toString().substring(0, 24);
     final resourceFingerprint =
         sha256.convert(utf8.encode(baseUrl + '|' + path)).toString();
@@ -627,6 +682,7 @@ class PreventiveMaintenanceApiClient {
       rethrow;
     }
   }
+
 
   String _newIdempotencyKey() {
     final random = math.Random.secure();
@@ -766,511 +822,6 @@ class PreventiveMaintenanceApiClient {
         );
       }
       rethrow;
-    } finally {
-      client.close(force: true);
-    }
-  }
-}
-
-class OfflineSyncSummary {
-  const OfflineSyncSummary({
-    this.syncedCount = 0,
-    this.pendingCount = 0,
-    this.blockedCount = 0,
-  });
-
-  final int syncedCount;
-  final int pendingCount;
-  final int blockedCount;
-}
-
-Future<String> requestDevelopmentToken({
-  required String baseUrl,
-  required String username,
-  required String password,
-}) async {
-  final normalizedBaseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-  final uri = Uri.parse(normalizedBaseUrl + '/api/v1/dev-auth/login');
-  if (!uri.hasScheme ||
-      (uri.scheme != 'http' && uri.scheme != 'https') ||
-      uri.host.isEmpty) {
-    throw const FormatException(
-      'آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.',
-    );
-  }
-
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-  try {
-    final request = await client
-        .postUrl(uri)
-        .timeout(const Duration(seconds: 25));
-    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    request.headers.set(
-      HttpHeaders.contentTypeHeader,
-      'application/json; charset=utf-8',
-    );
-    request.write(jsonEncode({'username': username, 'password': password}));
-
-    final response = await request.close().timeout(const Duration(seconds: 30));
-    final responseText = await utf8.decoder
-        .bind(response)
-        .join()
-        .timeout(const Duration(seconds: 30));
-
-    Object? decoded;
-    if (responseText.trim().isNotEmpty) {
-      try {
-        decoded = jsonDecode(responseText);
-      } on FormatException {
-        decoded = responseText;
-      }
-    }
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      var message =
-          'ورود دمو ناموفق بود (' + response.statusCode.toString() + ').';
-      if (response.statusCode == 401) {
-        message = 'نام کاربری یا رمز عبور مدیر نمونه صحیح نیست.';
-      } else if (response.statusCode == 404) {
-        message =
-            'ورود دمو روی این سرور فعال نیست؛ از اتصال با توکن دستی استفاده کنید.';
-      } else if (decoded is Map) {
-        message = (decoded['detail'] ?? decoded['title'] ?? message).toString();
-      }
-      throw ApiException(response.statusCode, message);
-    }
-
-    if (decoded is Map && decoded['accessToken'] is String) {
-      return decoded['accessToken'] as String;
-    }
-    throw const FormatException('پاسخ ورود سرور فاقد توکن دسترسی معتبر است.');
-  } finally {
-    client.close(force: true);
-  }
-}
-,
-    ).firstMatch(path);
-    final formWorkOrderId = body['workOrderId']?.toString();
-    final category = isTransition != null
-        ? 'work-order-transition'
-        : 'work-order-form';
-    final resourceId = isTransition?.group(1) ??
-        ((formWorkOrderId == null || formWorkOrderId.isEmpty)
-            ? null
-            : formWorkOrderId);
-
-    await _offlineQueue.enqueue(OfflineQueueOperation(
-      idempotencyKey: idempotencyKey,
-      sessionScope: scope,
-      method: method.toUpperCase(),
-      path: path,
-      body: Map<String, dynamic>.from(body),
-      category: category,
-      resourceId: resourceId,
-      createdAtUtc: DateTime.now().toUtc(),
-    ));
-
-    return <String, dynamic>{
-      'queuedOffline': true,
-      'idempotencyKey': idempotencyKey,
-      'queueStatus': 'pending',
-      'message': 'عملیات روی دستگاه امن ذخیره شد و پس از اتصال همگام می‌شود.',
-      'cause': cause.toString(),
-    };
-  }
-
-  bool _isQueueableOperation(
-    String method,
-    String path,
-    Map<String, dynamic>? body,
-  ) {
-    if (method.toUpperCase() != 'POST' || body == null) return false;
-    if (RegExp(
-      r'^/api/v1/work-orders/[^/]+/(start|hold|resume|complete)    final accountFingerprint =
-        sha256.convert(utf8.encode(bearerToken)).toString().substring(0, 24);
-    final resourceFingerprint =
-        sha256.convert(utf8.encode(baseUrl + '|' + path)).toString();
-    final cacheKey = 'ifcmms.list.' + accountFingerprint + '.' + resourceFingerprint;
-    try {
-      final value = await _request('GET', path);
-      if (value is! List) {
-        throw const FormatException('پاسخ سرور در قالب فهرست نیست.');
-      }
-      final items = value
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      try {
-        await const FlutterSecureStorage().write(key: cacheKey, value: jsonEncode(items));
-      } catch (_) {
-        // A cache write failure must not make a successful online read fail.
-      }
-      return items;
-    } catch (error) {
-      if (error is ApiException) rethrow;
-      try {
-        final cachedJson = await const FlutterSecureStorage().read(key: cacheKey);
-        if (cachedJson != null) {
-          final cached = jsonDecode(cachedJson);
-          if (cached is List) {
-            DemoApiSession.offlineReadOnlyMode = true;
-            return cached
-                .map((item) => Map<String, dynamic>.from(item as Map))
-                .toList();
-          }
-        }
-      } catch (_) {
-        // Preserve the original network/decoding error when no valid cache exists.
-      }
-      rethrow;
-    }
-  }
-
-  String _newIdempotencyKey() {
-    final random = math.Random.secure();
-    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
-  }
-
-  Map<String, dynamic> _asMap(Object? value) {
-    if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('پاسخ سرور در قالب شیء JSON نیست.');
-  }
-
-  Future<Object?> _request(
-    String method,
-    String path, {
-    Map<String, dynamic>? body,
-    String? idempotencyKey,
-    bool allowDemoReauthentication = true,
-  }) async {
-    final isMutation = method.toUpperCase() != 'GET' &&
-        method.toUpperCase() != 'HEAD';
-    final operationKey = isMutation
-        ? (idempotencyKey ?? _newIdempotencyKey())
-        : null;
-    final uri = Uri.parse(baseUrl + path);
-    if (!uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty) {
-      throw const FormatException(
-        'آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.',
-      );
-    }
-    if (bearerToken.trim().isEmpty) {
-      throw const FormatException('توکن دسترسی وارد نشده است.');
-    }
-
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final request = await client
-          .openUrl(method, uri)
-          .timeout(const Duration(seconds: 25));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.headers.set(
-        HttpHeaders.authorizationHeader,
-        'Bearer ' + bearerToken.trim(),
-      );
-      if (operationKey != null) {
-        request.headers.set('Idempotency-Key', operationKey);
-      }
-      if (body != null) {
-        request.headers.set(
-          HttpHeaders.contentTypeHeader,
-          'application/json; charset=utf-8',
-        );
-        request.write(jsonEncode(body));
-      }
-
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
-      );
-      final responseText = await utf8.decoder
-          .bind(response)
-          .join()
-          .timeout(const Duration(seconds: 30));
-      Object? decoded;
-      if (responseText.trim().isNotEmpty) {
-        try {
-          decoded = jsonDecode(responseText);
-        } on FormatException {
-          decoded = responseText;
-        }
-      }
-
-      if (response.statusCode == 401 &&
-          allowDemoReauthentication &&
-          DemoApiSession.canRefreshLocalDemo) {
-        final renewed = await DemoApiSession.refreshLocalDemoSession();
-        if (renewed) {
-          bearerToken = DemoApiSession.bearerToken;
-          return await _request(
-            method,
-            path,
-            body: body,
-            idempotencyKey: operationKey,
-            allowDemoReauthentication: false,
-          );
-        }
-      }
-
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        var message = 'خطای سرویس (' + response.statusCode.toString() + ')';
-        if (decoded is Map) {
-          message =
-              (decoded['error'] ??
-                      decoded['detail'] ??
-                      decoded['title'] ??
-                      message)
-                  .toString();
-          if (decoded['errors'] is Map) {
-            final errors = decoded['errors'] as Map;
-            final details = errors.values
-                .expand((value) => value is List ? value : [value])
-                .join('\n');
-            if (details.isNotEmpty) message = details;
-          }
-        } else if (decoded is String && decoded.isNotEmpty) {
-          message = decoded;
-        }
-        throw ApiException(response.statusCode, message);
-      }
-      return decoded;
-    } finally {
-      client.close(force: true);
-    }
-  }
-}
-
-Future<String> requestDevelopmentToken({
-  required String baseUrl,
-  required String username,
-  required String password,
-}) async {
-  final normalizedBaseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-  final uri = Uri.parse(normalizedBaseUrl + '/api/v1/dev-auth/login');
-  if (!uri.hasScheme ||
-      (uri.scheme != 'http' && uri.scheme != 'https') ||
-      uri.host.isEmpty) {
-    throw const FormatException(
-      'آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.',
-    );
-  }
-
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-  try {
-    final request = await client
-        .postUrl(uri)
-        .timeout(const Duration(seconds: 25));
-    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    request.headers.set(
-      HttpHeaders.contentTypeHeader,
-      'application/json; charset=utf-8',
-    );
-    request.write(jsonEncode({'username': username, 'password': password}));
-
-    final response = await request.close().timeout(const Duration(seconds: 30));
-    final responseText = await utf8.decoder
-        .bind(response)
-        .join()
-        .timeout(const Duration(seconds: 30));
-
-    Object? decoded;
-    if (responseText.trim().isNotEmpty) {
-      try {
-        decoded = jsonDecode(responseText);
-      } on FormatException {
-        decoded = responseText;
-      }
-    }
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      var message =
-          'ورود دمو ناموفق بود (' + response.statusCode.toString() + ').';
-      if (response.statusCode == 401) {
-        message = 'نام کاربری یا رمز عبور مدیر نمونه صحیح نیست.';
-      } else if (response.statusCode == 404) {
-        message =
-            'ورود دمو روی این سرور فعال نیست؛ از اتصال با توکن دستی استفاده کنید.';
-      } else if (decoded is Map) {
-        message = (decoded['detail'] ?? decoded['title'] ?? message).toString();
-      }
-      throw ApiException(response.statusCode, message);
-    }
-
-    if (decoded is Map && decoded['accessToken'] is String) {
-      return decoded['accessToken'] as String;
-    }
-    throw const FormatException('پاسخ ورود سرور فاقد توکن دسترسی معتبر است.');
-  } finally {
-    client.close(force: true);
-  }
-}
-,
-    ).hasMatch(path)) {
-      return true;
-    }
-    return path == '/api/v1/forms/submissions' &&
-        body['workOrderId'] != null &&
-        body['workOrderId'].toString().isNotEmpty;
-  }
-
-  bool _isTransientNetworkError(Object error) =>
-      error is SocketException ||
-      error is HttpException ||
-      error is HandshakeException ||
-      error is TlsException ||
-      error is TimeoutException;
-
-  Future<List<Map<String, dynamic>>> _getList(String path) async {
-    final accountFingerprint =
-        sha256.convert(utf8.encode(bearerToken)).toString().substring(0, 24);
-    final resourceFingerprint =
-        sha256.convert(utf8.encode(baseUrl + '|' + path)).toString();
-    final cacheKey = 'ifcmms.list.' + accountFingerprint + '.' + resourceFingerprint;
-    try {
-      final value = await _request('GET', path);
-      if (value is! List) {
-        throw const FormatException('پاسخ سرور در قالب فهرست نیست.');
-      }
-      final items = value
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      try {
-        await const FlutterSecureStorage().write(key: cacheKey, value: jsonEncode(items));
-      } catch (_) {
-        // A cache write failure must not make a successful online read fail.
-      }
-      return items;
-    } catch (error) {
-      if (error is ApiException) rethrow;
-      try {
-        final cachedJson = await const FlutterSecureStorage().read(key: cacheKey);
-        if (cachedJson != null) {
-          final cached = jsonDecode(cachedJson);
-          if (cached is List) {
-            DemoApiSession.offlineReadOnlyMode = true;
-            return cached
-                .map((item) => Map<String, dynamic>.from(item as Map))
-                .toList();
-          }
-        }
-      } catch (_) {
-        // Preserve the original network/decoding error when no valid cache exists.
-      }
-      rethrow;
-    }
-  }
-
-  String _newIdempotencyKey() {
-    final random = math.Random.secure();
-    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
-  }
-
-  Map<String, dynamic> _asMap(Object? value) {
-    if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('پاسخ سرور در قالب شیء JSON نیست.');
-  }
-
-  Future<Object?> _request(
-    String method,
-    String path, {
-    Map<String, dynamic>? body,
-    String? idempotencyKey,
-    bool allowDemoReauthentication = true,
-  }) async {
-    final isMutation = method.toUpperCase() != 'GET' &&
-        method.toUpperCase() != 'HEAD';
-    final operationKey = isMutation
-        ? (idempotencyKey ?? _newIdempotencyKey())
-        : null;
-    final uri = Uri.parse(baseUrl + path);
-    if (!uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty) {
-      throw const FormatException(
-        'آدرس سرویس باید یک نشانی HTTP یا HTTPS معتبر باشد.',
-      );
-    }
-    if (bearerToken.trim().isEmpty) {
-      throw const FormatException('توکن دسترسی وارد نشده است.');
-    }
-
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final request = await client
-          .openUrl(method, uri)
-          .timeout(const Duration(seconds: 25));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.headers.set(
-        HttpHeaders.authorizationHeader,
-        'Bearer ' + bearerToken.trim(),
-      );
-      if (operationKey != null) {
-        request.headers.set('Idempotency-Key', operationKey);
-      }
-      if (body != null) {
-        request.headers.set(
-          HttpHeaders.contentTypeHeader,
-          'application/json; charset=utf-8',
-        );
-        request.write(jsonEncode(body));
-      }
-
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
-      );
-      final responseText = await utf8.decoder
-          .bind(response)
-          .join()
-          .timeout(const Duration(seconds: 30));
-      Object? decoded;
-      if (responseText.trim().isNotEmpty) {
-        try {
-          decoded = jsonDecode(responseText);
-        } on FormatException {
-          decoded = responseText;
-        }
-      }
-
-      if (response.statusCode == 401 &&
-          allowDemoReauthentication &&
-          DemoApiSession.canRefreshLocalDemo) {
-        final renewed = await DemoApiSession.refreshLocalDemoSession();
-        if (renewed) {
-          bearerToken = DemoApiSession.bearerToken;
-          return await _request(
-            method,
-            path,
-            body: body,
-            idempotencyKey: operationKey,
-            allowDemoReauthentication: false,
-          );
-        }
-      }
-
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        var message = 'خطای سرویس (' + response.statusCode.toString() + ')';
-        if (decoded is Map) {
-          message =
-              (decoded['error'] ??
-                      decoded['detail'] ??
-                      decoded['title'] ??
-                      message)
-                  .toString();
-          if (decoded['errors'] is Map) {
-            final errors = decoded['errors'] as Map;
-            final details = errors.values
-                .expand((value) => value is List ? value : [value])
-                .join('\n');
-            if (details.isNotEmpty) message = details;
-          }
-        } else if (decoded is String && decoded.isNotEmpty) {
-          message = decoded;
-        }
-        throw ApiException(response.statusCode, message);
-      }
-      return decoded;
     } finally {
       client.close(force: true);
     }
