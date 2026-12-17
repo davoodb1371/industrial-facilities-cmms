@@ -386,11 +386,19 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                             ),
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
-                              value: drafts[index].required,
-                              onChanged: (value) => setDialogState(
-                                () => drafts[index].required = value ?? false,
+                              value: drafts[index].inspectionPoint ||
+                                  drafts[index].required,
+                              onChanged: drafts[index].inspectionPoint
+                                  ? null
+                                  : (value) => setDialogState(
+                                        () => drafts[index].required =
+                                            value ?? false,
+                                      ),
+                              title: Text(
+                                drafts[index].inspectionPoint
+                                    ? 'پاسخ به قلم بازرسی اجباری است'
+                                    : 'تکمیل این فیلد الزامی است',
                               ),
-                              title: const Text('تکمیل این فیلد الزامی است'),
                               controlAffinity: ListTileControlAffinity.leading,
                             ),
                           ],
