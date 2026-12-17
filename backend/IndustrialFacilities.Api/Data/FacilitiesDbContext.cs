@@ -24,6 +24,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<WorkOrderStatusHistory> WorkOrderStatusHistories => Set<WorkOrderStatusHistory>();
     public DbSet<ControlledFormTemplate> ControlledFormTemplates => Set<ControlledFormTemplate>();
     public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
+    public DbSet<AssetMeterReading> AssetMeterReadings => Set<AssetMeterReading>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -373,6 +374,24 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.HasOne<WorkOrder>().WithMany()
                 .HasForeignKey(x => new { x.WorkOrderId, x.TenantId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetMeterReading>(entity =>
+        {
+            entity.ToTable("AssetMeterReadings");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.MeterCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.UnitCode).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Value).HasPrecision(24, 6);
+            entity.Property(x => x.SourceCode).HasMaxLength(40);
+            entity.Property(x => x.CounterResetReason).HasMaxLength(500);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.MeterCode, x.ReadingAtUtc });
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
