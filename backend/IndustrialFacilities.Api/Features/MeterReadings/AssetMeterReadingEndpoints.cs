@@ -48,10 +48,9 @@ public static partial class AssetMeterReadingEndpoints
             .OrderByDescending(x => x.ReadingAtUtc)
             .ThenByDescending(x => x.RecordedAtUtc)
             .Take(500)
-            .Select(x => ToResponse(x))
             .ToListAsync(cancellationToken);
 
-        return Results.Ok(readings);
+        return Results.Ok(readings.Select(ToResponse));
     }
 
     private static async Task<IResult> CreateAsync(
