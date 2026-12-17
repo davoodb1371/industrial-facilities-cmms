@@ -94,7 +94,7 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 
   Future<void> _signOut() async {
-    await DemoApiSession.signOut();
+    final serverRevoked = await DemoApiSession.signOut();
     if (!mounted) return;
     setState(() {
       _sessionAvailable = false;
@@ -104,6 +104,13 @@ class _AppHomePageState extends State<AppHomePage> {
       _duePlans = [];
       _lastUpdated = null;
     });
+    if (!serverRevoked && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('نشست از این دستگاه پاک شد، اما سرور در دسترس نبود و ابطال آنلاین تأیید نشد.'),
+        ),
+      );
+    }
   }
 
   @override
