@@ -49,7 +49,13 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.013_AspNetIdentity.sql"),
         new(
             "014_OpenIddict",
-            "IndustrialFacilities.Api.Data.Sql.014_OpenIddict.sql")
+            "IndustrialFacilities.Api.Data.Sql.014_OpenIddict.sql"),
+        new(
+            "015_AssetMeterReadings",
+            "IndustrialFacilities.Api.Data.Sql.015_AssetMeterReadings.sql"),
+        new(
+            "016_FailureEvents",
+            "IndustrialFacilities.Api.Data.Sql.016_FailureEvents.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
