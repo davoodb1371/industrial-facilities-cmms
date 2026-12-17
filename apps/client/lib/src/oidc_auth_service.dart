@@ -213,6 +213,9 @@ class DaberiaOidcAuthService {
   }) {
     final access = accessToken?.trim() ?? '';
     final returnedRefresh = refreshToken?.trim() ?? '';
+    if (previousRefreshToken != null && returnedRefresh.isEmpty) {
+      throw const FormatException('سرور refresh token جدید صادر نکرد؛ نشست برای جلوگیری از replay پذیرفته نشد.');
+    }
     final refresh = returnedRefresh.isNotEmpty ? returnedRefresh : (previousRefreshToken ?? '');
     if (access.isEmpty || refresh.isEmpty) {
       throw const FormatException('سرور ورود access token یا refresh token معتبر برنگرداند.');
@@ -231,6 +234,9 @@ class DaberiaOidcAuthService {
   }) {
     final accessToken = payload['access_token']?.toString().trim() ?? '';
     final returnedRefresh = payload['refresh_token']?.toString().trim() ?? '';
+    if (previousRefreshToken != null && returnedRefresh.isEmpty) {
+      throw const FormatException('سرور refresh token جدید صادر نکرد؛ نشست برای جلوگیری از replay پذیرفته نشد.');
+    }
     final refresh = returnedRefresh.isNotEmpty ? returnedRefresh : (previousRefreshToken ?? '');
     final returnedIdentityToken = payload['id_token']?.toString().trim();
     final expiresIn = payload['expires_in'];
