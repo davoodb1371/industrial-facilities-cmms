@@ -366,6 +366,15 @@ app.MapGet("/health/ready", async (FacilitiesDbContext db, CancellationToken can
 })
 .WithName("Readiness");
 
+app.MapGet("/api/v1/session/me", (RequestActor actor) =>
+    Results.Ok(new
+    {
+        userId = actor.UserId,
+        tenantId = actor.TenantId
+    }))
+    .RequireAuthorization(AuthenticationPolicies.AssetRead)
+    .WithName("CurrentSession");
+
 app.MapGet("/api/v1/info", () =>
     Results.Ok(new
     {
