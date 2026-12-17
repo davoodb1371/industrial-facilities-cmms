@@ -43,7 +43,7 @@ class DaberiaOidcAuthService {
         launchExternal: (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
       );
     }
-    throw UnsupportedError('ورود سازمانی فعلاً برای Android و Windows فعال است.');
+    throw const UnsupportedError('ورود سازمانی فعلاً برای Android و Windows فعال است.');
   }
 
   static Future<DaberiaOidcTokens> refresh({
@@ -60,10 +60,10 @@ class DaberiaOidcAuthService {
         issuer: normalizedIssuer, refreshToken: refreshToken, scopes: scopes,
       ));
       return _fromMobileResponse(
-        accessToken: result?.accessToken,
-        refreshToken: result?.refreshToken,
-        identityToken: result?.idToken ?? previousIdentityToken,
-        expiresAt: result?.accessTokenExpirationDateTime,
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+        identityToken: result.idToken ?? previousIdentityToken,
+        expiresAt: result.accessTokenExpirationDateTime,
         previousRefreshToken: refreshToken,
       );
     }
@@ -81,7 +81,7 @@ class DaberiaOidcAuthService {
         previousIdentityToken: previousIdentityToken,
       );
     }
-    throw UnsupportedError('تمدید نشست سازمانی برای این پلتفرم پشتیبانی نمی‌شود.');
+    throw const UnsupportedError('تمدید نشست سازمانی برای این پلتفرم پشتیبانی نمی‌شود.');
   }
 
   /// Public so the Windows loopback exchange can be tested without opening a browser.
@@ -180,10 +180,10 @@ class DaberiaOidcAuthService {
       androidClientId, androidRedirectUri, issuer: issuer, scopes: scopes,
     ));
     return _fromMobileResponse(
-      accessToken: result?.accessToken,
-      refreshToken: result?.refreshToken,
-      identityToken: result?.idToken,
-      expiresAt: result?.accessTokenExpirationDateTime,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      identityToken: result.idToken,
+      expiresAt: result.accessTokenExpirationDateTime,
     );
   }
 
