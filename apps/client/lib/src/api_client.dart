@@ -274,6 +274,10 @@ class DemoApiSession {
         if (clientId.isEmpty) {
           throw UnsupportedError('ابطال نشست برای این سیستم‌عامل پشتیبانی نمی‌شود.');
         }
+        await DaberiaOidcAuthService.endSession(
+          issuer: previousIssuer,
+          identityToken: identityToken,
+        );
         await DaberiaOidcAuthService.revokeRefreshToken(
           issuer: previousIssuer,
           refreshToken: previousRefreshToken,
