@@ -46,7 +46,10 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.012_IdempotencyRecords.sql"),
         new(
             "013_AspNetIdentity",
-            "IndustrialFacilities.Api.Data.Sql.013_AspNetIdentity.sql")
+            "IndustrialFacilities.Api.Data.Sql.013_AspNetIdentity.sql"),
+        new(
+            "014_OpenIddict",
+            "IndustrialFacilities.Api.Data.Sql.014_OpenIddict.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
