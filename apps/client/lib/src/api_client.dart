@@ -82,7 +82,17 @@ class DemoApiSession {
     }
   }
 
-  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(
+      // Keep Android's RSA-OAEP key wrapping + AES-GCM data encryption.
+      // Back up an encrypted credential set before any future algorithm migration.
+      migrateOnAlgorithmChange: true,
+      migrateWithBackup: true,
+    ),
+    // Current Windows storage uses encrypted files with a key protected
+    // by the Windows Credential Manager; do not read legacy storage implicitly.
+    wOptions: WindowsOptions(useBackwardCompatibility: false),
+  );
   static void beginReadCycle() => offlineReadOnlyMode = false;
 
   static Future<void> configure({
