@@ -162,6 +162,9 @@ void main() {
         final browser = HttpClient();
         try {
           final logoutRequest = await browser.getUrl(endSessionUri);
+          // Keep the identity-provider response visible; HttpClient otherwise
+          // follows the redirect and hides the 302 Location under test.
+          logoutRequest.followRedirects = false;
           final logoutResponse = await logoutRequest.close();
           final callbackUrl = logoutResponse.headers.value(HttpHeaders.locationHeader);
           expect(logoutResponse.statusCode, HttpStatus.found);
