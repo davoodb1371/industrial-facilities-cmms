@@ -210,7 +210,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('ثبت درخواست / دستورکار'),
           content: SizedBox(
-            width: 520,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 520.0)
+                .toDouble(),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -472,7 +474,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('ارجاع دستورکار به نیروی اجرایی'),
           content: SizedBox(
-            width: 460,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 460.0)
+                .toDouble(),
             child: DropdownButtonFormField<String>(
               initialValue: selectedUserId,
               isExpanded: true,
@@ -643,8 +647,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext) => AlertDialog(
           title: Text('سوابق دستورکار ' + (order['workOrderNumber'] ?? '').toString()),
           content: SizedBox(
-            width: 520,
-            height: 420,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 520.0)
+                .toDouble(),
+            height: (MediaQuery.sizeOf(dialogContext).height * .58)
+                .clamp(240.0, 420.0)
+                .toDouble(),
             child: history.isEmpty
                 ? const Center(child: Text('سابقه‌ای برای این دستورکار ثبت نشده است.'))
                 : ListView.separated(
