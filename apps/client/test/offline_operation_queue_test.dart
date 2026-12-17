@@ -1,7 +1,108 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:industrial_facilities_cmms/src/api_client.dart';
 import 'package:industrial_facilities_cmms/src/offline_operation_queue.dart';
 
 void main() {
+  group('DemoApiSession offline cache scope', () {
+    String tokenFor({
+      required String subject,
+      required String tenant,
+      required String tokenId,
+      required int issuedAt,
+    }) {
+      final payload = base64Url
+          .encode(utf8.encode(jsonEncode({
+            'sub': subject,
+            'tenant_id': tenant,
+            'jti': tokenId,
+            'iat': issuedAt,
+            'exp': issuedAt + 1800,
+          })))
+          .replaceAll('=', '');
+      return 'header.$payload.signature-$tokenId';
+    }
+
+    test('same user and tenant keep cache scope when JWT is renewed', () {
+      final first = tokenFor(
+        subject: 'user-1',
+        tenant: 'tenant-1',
+        tokenId: 'token-a',
+        issuedAt: 100,
+      );
+      final renewed = tokenFor(
+        subject: 'user-1',
+        tenant: 'tenant-1',
+        tokenId: 'token-b',
+        issuedAt: 200,
+      );
+
+      expect(
+        DemoApiSession.offlineSessionScopeFor('https://factory.example/api/', first),
+        DemoApiSession.offlineSessionScopeFor('https://factory.example/api', renewed),
+      );
+    });
+
+    test('offline cache scope changes for another user, tenant or server', () {
+      final token = tokenFor(
+        subject: 'user-1',
+        tenant: 'tenant-1',
+        tokenId: 'token-a',
+        issuedAt: 100,
+      );
+      final scope = DemoApiSession.offlineSessionScopeFor(
+        'https://factory.example/api',
+        token,
+      );
+
+      expect(
+        DemoApiSession.offlineSessionScopeFor(
+          'https://factory.example/api',
+          tokenFor(
+            subject: 'user-2',
+            tenant: 'tenant-1',
+            tokenId: 'token-b',
+            issuedAt: 100,
+          ),
+        ),
+        isNot(scope),
+      );
+      expect(
+        DemoApiSession.offlineSessionScopeFor(
+          'https://factory.example/api',
+          tokenFor(
+            subject: 'user-1',
+            tenant: 'tenant-2',
+            tokenId: 'token-c',
+            issuedAt: 100,
+          ),
+        ),
+        isNot(scope),
+      );
+      expect(
+        DemoApiSession.offlineSessionScopeFor(
+          'https://other-factory.example/api',
+          token,
+        ),
+        isNot(scope),
+      );
+    });
+
+    test('tokens without tenant and subject cannot scope offline data', () {
+      final payload = base64Url
+          .encode(utf8.encode(jsonEncode({'sub': 'user-1'})))
+          .replaceAll('=', '');
+      expect(
+        DemoApiSession.offlineSessionScopeFor(
+          'https://factory.example/api',
+          'header.$payload.signature',
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('OfflineOperationQueue', () {
     late _MemoryQueueStorage storage;
     late OfflineOperationQueue queue;
