@@ -112,6 +112,7 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
                 schema = new
                 {
                     kind = "inspection-checklist",
+                    applicableAssetTypeCodes = Array.Empty<string>(),
                     fields = new object[]
                     {
                         new
