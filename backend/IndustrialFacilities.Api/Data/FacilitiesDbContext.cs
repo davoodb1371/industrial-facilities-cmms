@@ -25,6 +25,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<ControlledFormTemplate> ControlledFormTemplates => Set<ControlledFormTemplate>();
     public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
     public DbSet<AssetMeterReading> AssetMeterReadings => Set<AssetMeterReading>();
+    public DbSet<FailureEvent> FailureEvents => Set<FailureEvent>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -388,6 +389,26 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.Property(x => x.CounterResetReason).HasMaxLength(500);
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.TenantId, x.AssetId, x.MeterCode, x.ReadingAtUtc });
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FailureEvent>(entity =>
+        {
+            entity.ToTable("FailureEvents");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FailureModeCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.CauseCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ConsequenceCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ActionTaken).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.DowntimeCategory).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.OperatingHoursAtFailure).HasPrecision(18, 3);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.StartedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.WorkOrderId });
             entity.HasOne<Asset>()
                 .WithMany()
                 .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
