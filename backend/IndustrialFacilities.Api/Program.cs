@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Security.Cryptography.X509Certificates;
+using System.Security.Claims;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Features.Assets;
@@ -152,6 +153,20 @@ if (openIddictServerEnabled)
         // Password reset, account disablement and explicit sign-out-everywhere
         // must invalidate browser sessions on the very next authenticated request.
         options.ValidationInterval = TimeSpan.Zero;
+        options.OnRefreshingPrincipal = context =>
+        {
+            // Tenant context is bound to the Identity cookie during OIDC sign-in.
+            // Preserve it when Identity rebuilds the principal after stamp validation.
+            var tenantId = context.CurrentPrincipal?.FindFirst("tenant_id")?.Value;
+            if (!string.IsNullOrWhiteSpace(tenantId) &&
+                context.NewPrincipal?.Identity is ClaimsIdentity identity &&
+                !identity.HasClaim("tenant_id", tenantId))
+            {
+                identity.AddClaim(new Claim("tenant_id", tenantId));
+            }
+
+            return Task.CompletedTask;
+        };
     });
 
     builder.Services.AddAuthentication()
