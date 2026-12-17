@@ -49,7 +49,8 @@ class DemoApiSession {
   static bool _legacyLocalDemoCandidate = false;
 
   static String? get offlineSessionScope {
-    if (oidcMode && cacheUserId.isNotEmpty && cacheTenantId.isNotEmpty) {
+    if (oidcMode) {
+      if (cacheUserId.isEmpty || cacheTenantId.isEmpty) return null;
       return sha256
           .convert(utf8.encode(baseUrl + '|' + cacheTenantId + '|' + cacheUserId))
           .toString();
