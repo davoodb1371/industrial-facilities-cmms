@@ -38,6 +38,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
+builder.Services.AddScoped<TenantAdminBootstrapper>();
 builder.Services.AddScoped<DevelopmentDemoSeeder>();
 builder.Services.AddScoped<PreventiveMaintenanceDueOrderService>();
 if (builder.Configuration.GetValue("PreventiveMaintenance:SchedulerEnabled", true))
@@ -413,6 +414,39 @@ if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
     await using var scope = app.Services.CreateAsyncScope();
     var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
     await migrator.ApplyAsync();
+    return;
+}
+
+if (args.Contains("--bootstrap-tenant-admin", StringComparer.OrdinalIgnoreCase))
+{
+    if (!openIddictServerEnabled)
+    {
+        throw new InvalidOperationException(
+            "Set OpenIddict:ServerEnabled=true before bootstrapping the first tenant administrator.");
+    }
+
+    var organizationCode = builder.Configuration["Bootstrap:TenantAdmin:OrganizationCode"];
+    var email = builder.Configuration["Bootstrap:TenantAdmin:Email"];
+    var displayName = builder.Configuration["Bootstrap:TenantAdmin:DisplayName"];
+    var password = builder.Configuration["Bootstrap:TenantAdmin:Password"];
+    if (string.IsNullOrWhiteSpace(organizationCode) ||
+        string.IsNullOrWhiteSpace(email) ||
+        string.IsNullOrWhiteSpace(displayName) ||
+        string.IsNullOrWhiteSpace(password))
+    {
+        throw new InvalidOperationException(
+            "Set Bootstrap:TenantAdmin:OrganizationCode, Email, DisplayName and Password using environment variables before running --bootstrap-tenant-admin.");
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var bootstrapper = scope.ServiceProvider.GetRequiredService<TenantAdminBootstrapper>();
+    var userId = await bootstrapper.BootstrapAsync(
+        organizationCode,
+        email,
+        displayName,
+        password);
+    Console.WriteLine(
+        $"Created the initial tenant administrator '{email}' for organization '{organizationCode}' (user ID: {userId}).");
     return;
 }
 
