@@ -796,6 +796,7 @@ public static class OpenIddictAuthorizationEndpoints
     private static async Task<IResult> RenderMfaSetupAsync(
         HttpContext context,
         UserManager<ApplicationUser> users,
+        SignInManager<ApplicationUser> signInManager,
         IAntiforgery antiforgery)
     {
         var authentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
@@ -813,6 +814,11 @@ public static class OpenIddictAuthorizationEndpoints
             if (!reset.Succeeded)
                 return Results.Problem("Could not initialize the authenticator key.");
             key = await users.GetAuthenticatorKeyAsync(user);
+
+            // ResetAuthenticatorKeyAsync rotates the Identity security stamp.
+            // Refresh the current application cookie now, or the next POST to
+            // enable MFA will reject the stale cookie as unauthorized.
+            await signInManager.RefreshSignInAsync(user);
         }
 
         if (string.IsNullOrWhiteSpace(key))
