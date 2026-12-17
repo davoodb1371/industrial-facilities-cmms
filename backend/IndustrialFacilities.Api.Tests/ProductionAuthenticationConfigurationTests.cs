@@ -54,13 +54,39 @@ public sealed class ProductionAuthenticationConfigurationTests
             () => ProductionAuthenticationConfiguration.Validate(configuration));
     }
 
+
+    [Fact]
+    public void Production_authentication_rejects_disabled_internal_oidc()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Authentication:Authority"] = "https://identity.example.com",
+                ["Authentication:Audience"] = "daberia-api",
+                ["Identity:Oidc:Enabled"] = "false",
+                ["Identity:Oidc:SigningCertificate:Path"] = "/etc/daberia/signing.pfx",
+                ["Identity:Oidc:SigningCertificate:Password"] = "configured",
+                ["Identity:Oidc:EncryptionCertificate:Path"] = "/etc/daberia/encryption.pfx",
+                ["Identity:Oidc:EncryptionCertificate:Password"] = "configured"
+            })
+            .Build();
+
+        Assert.Throws<InvalidOperationException>(
+            () => ProductionAuthenticationConfiguration.Validate(configuration));
+    }
+
     private static IConfiguration CreateConfiguration(string? authority, string? audience)
     {
         return new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Authentication:Authority"] = authority,
-                ["Authentication:Audience"] = audience
+                ["Authentication:Audience"] = audience,
+                ["Identity:Oidc:Enabled"] = "true",
+                ["Identity:Oidc:SigningCertificate:Path"] = "/etc/daberia/oidc-signing.pfx",
+                ["Identity:Oidc:SigningCertificate:Password"] = "from-secret-store",
+                ["Identity:Oidc:EncryptionCertificate:Path"] = "/etc/daberia/oidc-encryption.pfx",
+                ["Identity:Oidc:EncryptionCertificate:Password"] = "from-secret-store"
             })
             .Build();
     }
