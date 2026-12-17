@@ -192,10 +192,10 @@ public static class OpenIddictAuthorizationEndpoints
                 <h1>پذیرش دعوت سازمانی</h1>
                 <p>{safeDisplayName} عزیز،</p>
                 <p>دعوت برای ایمیل {safeEmail} صادر شده است. با پذیرش، عضویت و نقش‌های سازمانی برای این حساب فعال می‌شود.</p>
-                {passwordFields}
                 <form method="post" action="/account/invitations/accept">
                   <input type="hidden" name="__RequestVerificationToken" value="{requestToken}">
                   <input type="hidden" name="token" value="{tokenField}">
+                  {passwordFields}
                   <button type="submit">پذیرش دعوت</button>
                 </form>
               </main>
