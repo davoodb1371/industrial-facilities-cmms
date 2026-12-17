@@ -202,7 +202,7 @@ public static class OpenIddictAuthorizationEndpoints
 
         principal.SetDestinations(claim => claim.Type switch
         {
-            Claims.Name or Claims.Email =>
+            Claims.Subject or Claims.Name or Claims.Email =>
                 [Destinations.AccessToken, Destinations.IdentityToken],
             TenantClaim => [Destinations.AccessToken, Destinations.IdentityToken],
             _ => [Destinations.AccessToken]
