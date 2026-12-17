@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore;
 using System.Net;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using Microsoft.AspNetCore.Antiforgery;
@@ -22,6 +25,8 @@ public static class OpenIddictAuthorizationEndpoints
     {
         endpoints.MapGet("/account/login", RenderLoginAsync);
         endpoints.MapPost("/account/login", LoginAsync);
+        endpoints.MapGet("/account/invitations/accept", RenderInvitationAcceptanceAsync);
+        endpoints.MapPost("/account/invitations/accept", AcceptInvitationAsync);
         endpoints.MapPost("/account/two-factor", TwoFactorLoginAsync);
         endpoints.MapGet("/account/mfa/setup", RenderMfaSetupAsync);
         endpoints.MapPost("/account/mfa/enable", EnableMfaAsync);
@@ -134,6 +139,272 @@ public static class OpenIddictAuthorizationEndpoints
 
         return Results.Redirect(returnUrl);
     }
+
+    private static async Task<IResult> RenderInvitationAcceptanceAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        FacilitiesDbContext db,
+        UserManager<ApplicationUser> users,
+        CancellationToken cancellationToken)
+    {
+        var token = context.Request.Query["token"].ToString();
+        if (string.IsNullOrWhiteSpace(token))
+            return Results.BadRequest("پیوند دعوت معتبر نیست.");
+
+        var tokenHash = HashInvitationToken(token);
+        var invitation = await db.TenantInvitations.AsNoTracking().SingleOrDefaultAsync(
+            item => item.TokenHash == tokenHash &&
+                    item.AcceptedAtUtc == null &&
+                    item.RevokedAtUtc == null &&
+                    item.ExpiresAtUtc > DateTimeOffset.UtcNow,
+            cancellationToken);
+        if (invitation is null)
+            return Results.Content(
+                "<!doctype html><html lang=\"fa\" dir=\"rtl\"><meta charset=\"utf-8\"><h1>پیوند دعوت معتبر نیست یا منقضی شده است.</h1></html>",
+                "text/html; charset=utf-8",
+                statusCode: StatusCodes.Status410Gone);
+
+        var existingUser = await users.FindByEmailAsync(invitation.Email);
+        var tokens = antiforgery.GetAndStoreTokens(context);
+        context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
+        context.Response.Headers.Pragma = "no-cache";
+        context.Response.Headers.ReferrerPolicy = "no-referrer";
+        var safeEmail = WebUtility.HtmlEncode(invitation.Email);
+        var safeDisplayName = WebUtility.HtmlEncode(invitation.DisplayName);
+        var tokenField = WebUtility.HtmlEncode(token);
+        var requestToken = WebUtility.HtmlEncode(tokens.RequestToken ?? string.Empty);
+        var passwordFields = existingUser is null
+            ? """
+              <label>رمز عبور جدید (حداقل ۱۲ نویسه)
+                <input type="password" name="password" autocomplete="new-password" minlength="12" required>
+              </label>
+              <label>تکرار رمز عبور
+                <input type="password" name="confirmPassword" autocomplete="new-password" minlength="12" required>
+              </label>
+              """
+            : "<p>این ایمیل از قبل حساب ورود دارد؛ رمز فعلی شما حفظ می‌شود و نیازی به واردکردن رمز جدید نیست.</p>";
+        var html = $"""
+            <!doctype html>
+            <html lang="fa" dir="rtl">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>پذیرش دعوت DABERIA</title></head>
+            <body>
+              <main>
+                <h1>پذیرش دعوت سازمانی</h1>
+                <p>{safeDisplayName} عزیز،</p>
+                <p>دعوت برای ایمیل {safeEmail} صادر شده است. با پذیرش، عضویت و نقش‌های سازمانی برای این حساب فعال می‌شود.</p>
+                {passwordFields}
+                <form method="post" action="/account/invitations/accept">
+                  <input type="hidden" name="__RequestVerificationToken" value="{requestToken}">
+                  <input type="hidden" name="token" value="{tokenField}">
+                  <button type="submit">پذیرش دعوت</button>
+                </form>
+              </main>
+            </body>
+            </html>
+            """;
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> AcceptInvitationAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        FacilitiesDbContext db,
+        UserManager<ApplicationUser> users,
+        CancellationToken cancellationToken)
+    {
+        if (!context.Request.HasFormContentType)
+            return Results.BadRequest("درخواست پذیرش دعوت باید به‌صورت فرم ارسال شود.");
+
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest("فرم پذیرش دعوت منقضی شده است؛ پیوند دعوت را دوباره باز کنید.");
+        }
+
+        var form = await context.Request.ReadFormAsync(cancellationToken);
+        var token = form["token"].ToString();
+        if (string.IsNullOrWhiteSpace(token))
+            return Results.BadRequest("پیوند دعوت معتبر نیست.");
+
+        var tokenHash = HashInvitationToken(token);
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable,
+            cancellationToken);
+
+        var invitation = await db.TenantInvitations.SingleOrDefaultAsync(
+            item => item.TokenHash == tokenHash,
+            cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        if (invitation is null ||
+            invitation.AcceptedAtUtc is not null ||
+            invitation.RevokedAtUtc is not null ||
+            invitation.ExpiresAtUtc <= now)
+        {
+            return Results.Content(
+                "<!doctype html><html lang=\"fa\" dir=\"rtl\"><meta charset=\"utf-8\"><h1>پیوند دعوت معتبر نیست، قبلاً استفاده شده یا منقضی شده است.</h1></html>",
+                "text/html; charset=utf-8",
+                statusCode: StatusCodes.Status410Gone);
+        }
+
+        string[] roleCodes;
+        try
+        {
+            roleCodes = JsonSerializer.Deserialize<string[]>(invitation.RoleCodesJson) ?? [];
+        }
+        catch (JsonException)
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: "اطلاعات نقش‌های دعوت‌نامه معتبر نیست.");
+        }
+
+        if (roleCodes.Length == 0 || roleCodes.Any(role => !TenantRoleCodes.All.Contains(role)))
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: "اطلاعات نقش‌های دعوت‌نامه معتبر نیست.");
+        }
+
+        var user = await users.FindByEmailAsync(invitation.Email);
+        if (user is null)
+        {
+            var password = form["password"].ToString();
+            var confirmation = form["confirmPassword"].ToString();
+            if (string.IsNullOrWhiteSpace(password) || !string.Equals(password, confirmation, StringComparison.Ordinal))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["password"] = ["برای حساب جدید، رمز عبور و تکرار آن باید یکسان و غیرخالی باشند."]
+                });
+            }
+
+            user = new ApplicationUser
+            {
+                Id = Guid.NewGuid(),
+                UserName = invitation.Email,
+                Email = invitation.Email,
+                EmailConfirmed = true,
+                LockoutEnabled = true
+            };
+            var createResult = await users.CreateAsync(user, password);
+            if (!createResult.Succeeded)
+            {
+                return Results.ValidationProblem(
+                    createResult.Errors
+                        .GroupBy(error => string.IsNullOrWhiteSpace(error.Code) ? "identity" : error.Code)
+                        .ToDictionary(
+                            group => group.Key,
+                            group => group.Select(error => error.Description).ToArray()));
+            }
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(form["password"]) ||
+                !string.IsNullOrWhiteSpace(form["confirmPassword"]))
+            {
+                return Results.BadRequest("این ایمیل از قبل حساب دارد؛ رمز عبور فعلی حفظ می‌شود.");
+            }
+
+            if (!user.EmailConfirmed)
+            {
+                var confirmResult = await users.SetEmailConfirmedAsync(user, true);
+                if (!confirmResult.Succeeded)
+                    return Results.Problem("تأیید ایمیل حساب انجام نشد.");
+            }
+        }
+
+        var membership = await db.TenantMemberships.SingleOrDefaultAsync(
+            item => item.TenantId == invitation.TenantId && item.UserId == user.Id,
+            cancellationToken);
+        if (membership is not null && membership.IsActive && membership.RevokedAtUtc is null)
+            return Results.Conflict(new { error = "این حساب از قبل عضو فعال سازمان است." });
+
+        if (membership is null)
+        {
+            membership = new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = invitation.TenantId,
+                UserId = user.Id,
+                DisplayName = invitation.DisplayName,
+                Email = invitation.Email,
+                IsActive = true,
+                CreatedAtUtc = now,
+                CreatedByUserId = invitation.CreatedByUserId,
+                Version = 1
+            };
+            db.TenantMemberships.Add(membership);
+        }
+        else
+        {
+            membership.DisplayName = invitation.DisplayName;
+            membership.Email = invitation.Email;
+            membership.IsActive = true;
+            membership.RevokedAtUtc = null;
+            membership.Version++;
+        }
+
+        var oldRoles = await db.TenantMembershipRoles
+            .Where(item => item.MembershipId == membership.Id)
+            .ToListAsync(cancellationToken);
+        db.TenantMembershipRoles.RemoveRange(oldRoles);
+        foreach (var roleCode in roleCodes)
+        {
+            db.TenantMembershipRoles.Add(new TenantMembershipRole
+            {
+                MembershipId = membership.Id,
+                RoleCode = roleCode,
+                AssignedAtUtc = now,
+                AssignedByUserId = invitation.CreatedByUserId
+            });
+        }
+
+        invitation.AcceptedAtUtc = now;
+        db.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = invitation.TenantId,
+            ActorUserId = user.Id,
+            EntityType = "TenantInvitation",
+            EntityId = invitation.Id,
+            Action = "InvitationAccepted",
+            OccurredAtUtc = now,
+            CorrelationId = context.TraceIdentifier,
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                userId = user.Id,
+                invitation.Email,
+                roleCodes
+            })
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers.ReferrerPolicy = "no-referrer";
+        return Results.Content(
+            """
+            <!doctype html>
+            <html lang="fa" dir="rtl">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>دعوت پذیرفته شد</title></head>
+            <body>
+              <main>
+                <h1>دعوت سازمانی پذیرفته شد.</h1>
+                <p>اکنون می‌توانید با ایمیل سازمانی خود وارد DABERIA شوید.</p>
+                <a href="/account/login">رفتن به صفحه ورود</a>
+              </main>
+            </body>
+            </html>
+            """,
+            "text/html; charset=utf-8");
+    }
+
+    private static string HashInvitationToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static async Task<IResult> TwoFactorLoginAsync(
         HttpContext context,
