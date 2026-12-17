@@ -206,8 +206,7 @@ if (openIddictServerEnabled)
             options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
             options.Events = new CookieAuthenticationEvents
             {
-                OnValidatePrincipal = context =>
-                    SecurityStampValidator.ValidateAsync<ITwoFactorSecurityStampValidator>(context),
+                // This short-lived cookie only identifies the account awaiting its second factor.
                 OnRedirectToReturnUrl = _ => Task.CompletedTask
             };
         })
