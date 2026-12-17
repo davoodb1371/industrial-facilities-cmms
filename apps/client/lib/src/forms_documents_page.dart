@@ -1426,7 +1426,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     _pages = [];
     // Technical instructions and acceptance criteria need room on paper.
     const firstPageCapacity = 8;
-    const nextPageCapacity = 10;
+    const nextPageCapacity = 8;
     var start = 0;
     while (start < fields.length) {
       final capacity = _pages.isEmpty ? firstPageCapacity : nextPageCapacity;
