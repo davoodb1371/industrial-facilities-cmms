@@ -7,6 +7,7 @@ using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Security;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using OpenIddict.Abstractions;
 
 namespace IndustrialFacilities.Api.Features.Access;
