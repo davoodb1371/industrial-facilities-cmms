@@ -13,7 +13,7 @@ void main() {
 
     test('persists and restores technician operations in creation order', () async {
       final first = _operation('key-1', DateTime.utc(2026, 12, 17, 8));
-      final second = _operation('key-2', DateTime.utc(2026, 12, 17, 9));
+      final second = _operation('key-2', DateTime.utc(2026, 12, 17, 9), resourceId: '456');
       await queue.enqueue(first);
       await queue.enqueue(second);
 
@@ -84,15 +84,19 @@ void main() {
   });
 }
 
-OfflineQueueOperation _operation(String key, DateTime createdAt) =>
+OfflineQueueOperation _operation(
+  String key,
+  DateTime createdAt, {
+  String resourceId = '123',
+}) =>
     OfflineQueueOperation(
       idempotencyKey: key,
       sessionScope: 'tenant-user-scope',
       method: 'POST',
-      path: '/api/v1/work-orders/123/start',
+      path: '/api/v1/work-orders/$resourceId/start',
       body: {'expectedVersion': 4, 'comment': 'Started offline'},
       category: 'work-order-transition',
-      resourceId: '123',
+      resourceId: resourceId,
       createdAtUtc: createdAt,
     );
 
