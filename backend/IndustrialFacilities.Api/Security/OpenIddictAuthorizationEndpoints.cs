@@ -7,6 +7,7 @@ using System.Text.Json;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,10 @@ public static class OpenIddictAuthorizationEndpoints
     {
         endpoints.MapGet("/account/login", RenderLoginAsync);
         endpoints.MapPost("/account/login", LoginAsync);
+        endpoints.MapGet("/account/password/forgot", RenderPasswordResetRequestAsync);
+        endpoints.MapPost("/account/password/forgot", RequestPasswordResetAsync);
+        endpoints.MapGet("/account/password/reset", RenderPasswordResetAsync);
+        endpoints.MapPost("/account/password/reset", ResetPasswordAsync);
         endpoints.MapGet("/account/invitations/accept", RenderInvitationAcceptanceAsync);
         endpoints.MapPost("/account/invitations/accept", AcceptInvitationAsync);
         endpoints.MapPost("/account/two-factor", TwoFactorLoginAsync);
@@ -138,6 +143,292 @@ public static class OpenIddictAuthorizationEndpoints
             [new Claim(TenantClaim, tenantId.ToString("D"))]);
 
         return Results.Redirect(returnUrl);
+    }
+
+    private static IResult RenderPasswordResetRequestAsync(
+        HttpContext context,
+        IAntiforgery antiforgery)
+    {
+        SetNoStoreHeaders(context);
+        var tokens = antiforgery.GetAndStoreTokens(context);
+        var encodedToken = WebUtility.HtmlEncode(tokens.RequestToken ?? string.Empty);
+        var html = $"""
+            <!doctype html>
+            <html lang="fa" dir="rtl">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>بازیابی رمز عبور</title></head>
+            <body>
+              <main>
+                <h1>بازیابی رمز عبور دابریا</h1>
+                <p>ایمیل سازمانی حساب را وارد کنید. در صورت وجود حساب تأییدشده، پیوند یک‌بارمصرف بازیابی ارسال می‌شود.</p>
+                <form method="post" action="/account/password/forgot">
+                  <input type="hidden" name="__RequestVerificationToken" value="{encodedToken}">
+                  <label>ایمیل سازمانی
+                    <input type="email" name="email" autocomplete="username" maxlength="254" required>
+                  </label>
+                  <button type="submit">ارسال پیوند بازیابی</button>
+                </form>
+                <a href="/account/login">بازگشت به ورود</a>
+              </main>
+            </body>
+            </html>
+            """;
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> RequestPasswordResetAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> users,
+        IConfiguration configuration,
+        ITransactionalEmailSender emailSender,
+        ILogger<OpenIddictAuthorizationEndpoints> logger)
+    {
+        if (!context.Request.HasFormContentType)
+            return Results.BadRequest("A form-encoded password recovery request is required.");
+
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest("The password recovery form expired. Reload the page and try again.");
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        var email = form["email"].ToString().Trim();
+        if (email.Length is > 0 and <= 254)
+        {
+            var user = await users.FindByEmailAsync(email);
+            if (user is not null && user.EmailConfirmed)
+            {
+                try
+                {
+                    var publicBaseUrl = configuration["Email:PublicBaseUrl"];
+                    if (!Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var publicUri) ||
+                        (publicUri.Scheme != Uri.UriSchemeHttps &&
+                         !(publicUri.Scheme == Uri.UriSchemeHttp && publicUri.IsLoopback)) ||
+                        !string.IsNullOrEmpty(publicUri.UserInfo) ||
+                        !string.IsNullOrEmpty(publicUri.Query) ||
+                        !string.IsNullOrEmpty(publicUri.Fragment))
+                    {
+                        throw new InvalidOperationException(
+                            "Email:PublicBaseUrl must be a trusted HTTPS public URL (HTTP is allowed only for loopback development).");
+                    }
+
+                    var resetToken = await users.GeneratePasswordResetTokenAsync(user);
+                    var protectedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(resetToken));
+                    var resetUri = new UriBuilder(new Uri(
+                        new Uri(publicUri.ToString().TrimEnd('/') + "/", UriKind.Absolute),
+                        "account/password/reset"))
+                    {
+                        Query = "email=" + Uri.EscapeDataString(user.Email ?? email) +
+                                "&token=" + Uri.EscapeDataString(protectedToken)
+                    }.Uri;
+                    var safeLink = WebUtility.HtmlEncode(resetUri.ToString());
+                    var safeName = WebUtility.HtmlEncode(user.Email ?? "کاربر");
+                    var html = $"""
+                        <!doctype html>
+                        <html lang="fa" dir="rtl">
+                        <head><meta charset="utf-8"><title>بازیابی رمز DABERIA</title></head>
+                        <body>
+                          <main>
+                            <h1>بازیابی رمز عبور دابریا</h1>
+                            <p>{safeName}، برای تعیین رمز جدید از پیوند زیر استفاده کنید.</p>
+                            <p><a href="{safeLink}">تعیین رمز عبور جدید</a></p>
+                            <p>این پیوند یک‌بارمصرف است. اگر این درخواست را شما ثبت نکرده‌اید، این پیام را نادیده بگیرید.</p>
+                          </main>
+                        </body>
+                        </html>
+                        """;
+                    await emailSender.SendAsync(
+                        user.Email ?? email,
+                        "بازیابی رمز عبور DABERIA",
+                        html,
+                        context.RequestAborted);
+                }
+                catch (Exception exception)
+                {
+                    // Keep the response indistinguishable from an unknown account.
+                    // The correlation ID is safe to log; reset tokens and addresses are not.
+                    logger.LogError(
+                        exception,
+                        "Password reset email delivery failed. CorrelationId: {CorrelationId}",
+                        context.TraceIdentifier);
+                }
+            }
+        }
+
+        return RenderPasswordResetNotice(context);
+    }
+
+    private static IResult RenderPasswordResetAsync(
+        HttpContext context,
+        IAntiforgery antiforgery)
+    {
+        SetNoStoreHeaders(context);
+        var email = context.Request.Query["email"].ToString();
+        var token = context.Request.Query["token"].ToString();
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(token) ||
+            email.Length > 254 ||
+            token.Length > 4096)
+        {
+            return Results.BadRequest("پیوند بازیابی معتبر نیست یا منقضی شده است.");
+        }
+
+        var tokens = antiforgery.GetAndStoreTokens(context);
+        var safeEmail = WebUtility.HtmlEncode(email);
+        var safeToken = WebUtility.HtmlEncode(token);
+        var safeAntiforgeryToken = WebUtility.HtmlEncode(tokens.RequestToken ?? string.Empty);
+        var html = $"""
+            <!doctype html>
+            <html lang="fa" dir="rtl">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تعیین رمز جدید</title></head>
+            <body>
+              <main>
+                <h1>تعیین رمز عبور جدید</h1>
+                <p>برای حساب {safeEmail} یک رمز جدید با حداقل ۱۲ نویسه تعیین کنید.</p>
+                <form method="post" action="/account/password/reset">
+                  <input type="hidden" name="__RequestVerificationToken" value="{safeAntiforgeryToken}">
+                  <input type="hidden" name="email" value="{safeEmail}">
+                  <input type="hidden" name="token" value="{safeToken}">
+                  <label>رمز عبور جدید
+                    <input type="password" name="password" autocomplete="new-password" minlength="12" required>
+                  </label>
+                  <label>تکرار رمز عبور
+                    <input type="password" name="confirmPassword" autocomplete="new-password" minlength="12" required>
+                  </label>
+                  <button type="submit">ذخیره رمز جدید</button>
+                </form>
+              </main>
+            </body>
+            </html>
+            """;
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> ResetPasswordAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> users,
+        FacilitiesDbContext db,
+        OpenIddict.Abstractions.IOpenIddictAuthorizationManager authorizations)
+    {
+        if (!context.Request.HasFormContentType)
+            return Results.BadRequest("A form-encoded password reset request is required.");
+
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest("The password reset form expired. Reload the page and try again.");
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        var email = form["email"].ToString().Trim();
+        var encodedToken = form["token"].ToString();
+        var password = form["password"].ToString();
+        var confirmation = form["confirmPassword"].ToString();
+        if (email.Length is 0 or > 254 ||
+            encodedToken.Length is 0 or > 4096 ||
+            password.Length is 0 or > 1024 ||
+            !string.Equals(password, confirmation, StringComparison.Ordinal))
+        {
+            return Results.BadRequest(new { error = "اطلاعات بازیابی معتبر نیست؛ پیوند را دوباره باز کنید و دو رمز یکسان وارد کنید." });
+        }
+
+        string token;
+        try
+        {
+            token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken));
+        }
+        catch (FormatException)
+        {
+            return Results.BadRequest(new { error = "پیوند بازیابی معتبر نیست یا منقضی شده است." });
+        }
+
+        var user = await users.FindByEmailAsync(email);
+        if (user is null || !user.EmailConfirmed)
+            return Results.BadRequest(new { error = "پیوند بازیابی معتبر نیست یا منقضی شده است." });
+
+        await using var transaction = await db.Database.BeginTransactionAsync(context.RequestAborted);
+        var result = await users.ResetPasswordAsync(user, token, password);
+        if (!result.Succeeded)
+        {
+            await transaction.RollbackAsync(context.RequestAborted);
+            return Results.BadRequest(new
+            {
+                error = "رمز جدید شرایط امنیتی سازمان را ندارد یا پیوند بازیابی معتبر نیست.",
+                details = result.Errors.Select(error => error.Description).ToArray()
+            });
+        }
+
+        await users.UpdateSecurityStampAsync(user);
+        await foreach (var authorization in authorizations.FindBySubjectAsync(
+            user.Id.ToString("D"),
+            context.RequestAborted))
+        {
+            await authorizations.TryRevokeAsync(authorization, context.RequestAborted);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var tenantIds = await db.TenantMemberships.AsNoTracking()
+            .Where(item => item.UserId == user.Id && item.IsActive && item.RevokedAtUtc == null)
+            .Select(item => item.TenantId)
+            .Distinct()
+            .ToListAsync(context.RequestAborted);
+        foreach (var tenantId in tenantIds)
+        {
+            db.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ActorUserId = user.Id,
+                EntityType = "Identity",
+                EntityId = user.Id,
+                Action = "PasswordReset",
+                OccurredAtUtc = now,
+                CorrelationId = context.TraceIdentifier,
+                DetailsJson = "{}"
+            });
+        }
+
+        await db.SaveChangesAsync(context.RequestAborted);
+        await transaction.CommitAsync(context.RequestAborted);
+        SetNoStoreHeaders(context);
+        return Results.Content(
+            """
+            <!doctype html>
+            <html lang="fa" dir="rtl">
+            <meta charset="utf-8">
+            <main><h1>رمز عبور با موفقیت تغییر کرد.</h1><p>برای ورود دوباره به دابریا از رمز جدید استفاده کنید.</p><a href="/account/login">ورود به دابریا</a></main>
+            </html>
+            """,
+            "text/html; charset=utf-8");
+    }
+
+    private static IResult RenderPasswordResetNotice(HttpContext context)
+    {
+        SetNoStoreHeaders(context);
+        return Results.Content(
+            """
+            <!doctype html>
+            <html lang="fa" dir="rtl">
+            <meta charset="utf-8">
+            <main><h1>درخواست بازیابی دریافت شد.</h1><p>اگر حسابی با این نشانی وجود داشته باشد و ایمیل آن تأیید شده باشد، پیوند بازیابی ارسال می‌شود.</p><a href="/account/login">بازگشت به ورود</a></main>
+            </html>
+            """,
+            "text/html; charset=utf-8");
+    }
+
+    private static void SetNoStoreHeaders(HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
+        context.Response.Headers.Pragma = "no-cache";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
     }
 
     private static async Task<IResult> RenderInvitationAcceptanceAsync(
@@ -863,10 +1154,12 @@ public static class OpenIddictAuthorizationEndpoints
                   </label>
                   <button type="submit">ورود</button>
                 </form>
+                <p><a href="/account/password/forgot">بازیابی رمز عبور</a></p>
               </main>
             </body>
             </html>
             """;
+        SetNoStoreHeaders(context);
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
