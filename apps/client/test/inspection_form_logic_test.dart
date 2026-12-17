@@ -46,6 +46,19 @@ void main() {
       );
     });
 
+    test('uses clear inspection labels without changing persisted values', () {
+      expect(InspectionFormLogic.inspectionStateLabel('مطلوب'), 'قبول');
+      expect(InspectionFormLogic.inspectionStateLabel('نامطلوب'), 'مردود');
+      expect(
+        InspectionFormLogic.inspectionStateLabel('قابل اعمال نیست'),
+        'نامرتبط',
+      );
+      expect(InspectionFormLogic.inspectionStateLabel('سایر'), 'سایر');
+      expect(InspectionFormLogic.isInspectionPass('مطلوب'), isTrue);
+      expect(InspectionFormLogic.isInspectionFailure('نامطلوب'), isTrue);
+      expect(InspectionFormLogic.isInspectionFailure('قابل اعمال نیست'), isFalse);
+    });
+
     test('counts an explicit false answer but not an untouched boolean', () {
       expect(InspectionFormLogic.hasAnswer(null), isFalse);
       expect(InspectionFormLogic.hasAnswer(false), isTrue);

@@ -1844,7 +1844,11 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     final isMeasurement = field['responseStyle'] == 'measurement';
     final isFinding = field['conditionalOnField'] != null;
     final hasResult = values.containsKey(code) && values[code] != null;
-    final result = hasResult ? _valueText(values[code]) : '';
+    final result = hasResult
+        ? (isInspectionPoint
+            ? InspectionFormLogic.inspectionStateLabel(values[code])
+            : _valueText(values[code]))
+        : '';
 
     Widget detail(String prefix, String text) => Padding(
           padding: const EdgeInsets.only(top: 3),
@@ -1865,7 +1869,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
         return result + (isMeasurement && unit.isNotEmpty ? ' ' + unit : '');
       }
       if (isInspectionPoint) {
-        return '□ مطلوب    □ نامطلوب    □ قابل اعمال نیست';
+        return '□ قبول    □ مردود    □ نامرتبط';
       }
       if (isMeasurement) {
         return '________________  ' + unit;
@@ -2248,6 +2252,7 @@ class FormSubmissionDialog extends StatefulWidget {
 class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, dynamic> _values = {};
+  String _fieldFilter = 'all';
   late String _siteId;
   String? _assetId;
   String? _workOrderId;
@@ -2338,6 +2343,47 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
   List<Map<String, dynamic>> get _visibleFields =>
       _fields.where(_isVisible).toList(growable: false);
 
+  int get _failedPoints => _inspectionPoints
+      .where((field) => InspectionFormLogic.isInspectionFailure(
+            _currentValues[field['code'].toString()],
+          ))
+      .length;
+
+  int get _pendingPoints => _inspectionPoints
+      .where((field) => !InspectionFormLogic.hasAnswer(
+            _currentValues[field['code'].toString()],
+          ))
+      .length;
+
+  List<Map<String, dynamic>> get _displayFields {
+    if (_fieldFilter == 'all') return _visibleFields;
+
+    final selectedPointCodes = _inspectionPoints
+        .where((field) {
+          final value = _currentValues[field['code'].toString()];
+          if (_fieldFilter == 'failed') {
+            return InspectionFormLogic.isInspectionFailure(value);
+          }
+          return !InspectionFormLogic.hasAnswer(value);
+        })
+        .map((field) => field['code'].toString())
+        .toSet();
+
+    return _visibleFields.where((field) {
+      if (field['responseStyle'] == 'inspection-state') {
+        return selectedPointCodes.contains(field['code'].toString());
+      }
+      final parentCode = field['conditionalOnField']?.toString();
+      if (parentCode != null) return selectedPointCodes.contains(parentCode);
+      if (_fieldFilter == 'pending') {
+        final code = field['code'].toString();
+        return _isRequired(field) &&
+            !InspectionFormLogic.hasAnswer(_currentValues[code]);
+      }
+      return false;
+    }).toList(growable: false);
+  }
+
   Map<String, List<Map<String, dynamic>>> get _groupedFields {
     final groupTitles = <String, String>{};
     for (final rawGroup in (_schema['groups'] as List? ?? const [])) {
@@ -2350,7 +2396,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     }
 
     final grouped = <String, List<Map<String, dynamic>>>{};
-    for (final field in _visibleFields) {
+    for (final field in _displayFields) {
       final section = field['section']?.toString().trim();
       final title = section == null || section.isEmpty
           ? 'اطلاعات تکمیلی'
@@ -2371,7 +2417,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
   @override
   void initState() {
     super.initState();
-    _siteId = widget.initialSiteId ?? widget.sites.first['id'].toString();
+    _siteId = widget.initialSiteId ??
+        (widget.sites.isNotEmpty ? widget.sites.first['id'].toString() : '');
     _assetId = widget.initialAssetId;
     _workOrderId = widget.initialWorkOrderId;
     for (final field in _fields) {
@@ -2415,46 +2462,86 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     }
   }
 
+  Color _inspectionStateColor(Object? value) {
+    if (InspectionFormLogic.isInspectionPass(value)) {
+      return const Color(0xFF21845B);
+    }
+    if (InspectionFormLogic.isInspectionFailure(value)) {
+      return const Color(0xFFB94E47);
+    }
+    if (value?.toString() == 'قابل اعمال نیست') {
+      return const Color(0xFF637985);
+    }
+    return const Color(0xFF82949D);
+  }
+
+  IconData _inspectionStateIcon(Object? value) {
+    if (InspectionFormLogic.isInspectionPass(value)) {
+      return Icons.check_circle_rounded;
+    }
+    if (InspectionFormLogic.isInspectionFailure(value)) {
+      return Icons.error_rounded;
+    }
+    if (value?.toString() == 'قابل اعمال نیست') {
+      return Icons.remove_circle_outline_rounded;
+    }
+    return Icons.radio_button_unchecked_rounded;
+  }
+
+  Widget _inspectionChoice(String code, String option) {
+    final selected = _values[code] == option;
+    final color = _inspectionStateColor(option);
+    final label = InspectionFormLogic.inspectionStateLabel(option);
+    return OutlinedButton.icon(
+      onPressed: () => setState(() {
+        _values[code] = selected ? null : option;
+      }),
+      icon: Icon(_inspectionStateIcon(option), size: 18),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        backgroundColor: selected ? color.withValues(alpha: .10) : Colors.white,
+        side: BorderSide(
+          color: selected ? color : const Color(0xFFDCE5E9),
+          width: selected ? 1.6 : 1,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
   Widget _buildField(Map<String, dynamic> field) {
     final code = field['code'].toString();
     final label = field['label'].toString();
     final type = field['dataType'].toString();
     final required = _isRequired(field);
     final isInspectionPoint = field['responseStyle'] == 'inspection-state';
-    final unit = field['unit']?.toString();
-    final instruction = field['instruction']?.toString() ?? '';
-    final criteria = field['acceptanceCriteria']?.toString() ?? '';
-    Widget answer;
+    final isMeasurement = field['responseStyle'] == 'measurement';
+    final isFinding = field['conditionalOnField'] != null;
+    final unit = field['unit']?.toString().trim() ?? '';
+    final instruction = field['instruction']?.toString().trim() ?? '';
+    final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
+    final selectedValue = _currentValues[code];
+    final failed = isFinding ||
+        InspectionFormLogic.isInspectionFailure(selectedValue);
+    final stateColor = isInspectionPoint
+        ? _inspectionStateColor(selectedValue)
+        : isFinding
+            ? const Color(0xFFB94E47)
+            : const Color(0xFF2C6D79);
 
+    Widget answer;
     if (isInspectionPoint) {
       final options = ((field['options'] as List?) ?? const [])
           .map((item) => item.toString())
           .toList();
       answer = Wrap(
-        spacing: 7,
-        runSpacing: 7,
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          for (final option in options)
-            ChoiceChip(
-              selected: _values[code] == option,
-              label: Text(option),
-              avatar: Icon(
-                option == 'مطلوب'
-                    ? Icons.check_circle_outline_rounded
-                    : option == 'نامطلوب'
-                        ? Icons.cancel_outlined
-                        : Icons.remove_circle_outline_rounded,
-                size: 16,
-              ),
-              selectedColor: option == 'نامطلوب'
-                  ? const Color(0xFFFFE8E5)
-                  : option == 'مطلوب'
-                      ? const Color(0xFFE2F3EC)
-                      : const Color(0xFFEAF0F2),
-              onSelected: (selected) => setState(
-                () => _values[code] = selected ? option : null,
-              ),
-            ),
+          for (final option in options) _inspectionChoice(code, option),
         ],
       );
     } else if (type == 'boolean') {
@@ -2469,12 +2556,13 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
               showCheckmark: false,
               avatar: Icon(
                 option ? Icons.check_rounded : Icons.close_rounded,
-                size: 16,
+                size: 17,
               ),
               label: Text(option ? 'بله' : 'خیر'),
               onSelected: (active) => setState(
                 () => _values[code] = active ? option : null,
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             ),
         ],
       );
@@ -2487,6 +2575,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
         isExpanded: true,
         decoration: InputDecoration(
           labelText: label + (required ? ' *' : ''),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
         ),
         items: options
             .map((item) => DropdownMenuItem(value: item, child: Text(item)))
@@ -2496,38 +2585,59 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     } else {
       final controller =
           _controllers.putIfAbsent(code, TextEditingController.new);
+      final isNumeric = type == 'decimal' || type == 'integer';
       answer = TextField(
         controller: controller,
-        minLines: type == 'text' ? 2 : 1,
-        maxLines: type == 'text' ? 4 : 1,
+        minLines: type == 'text' ? (isFinding ? 3 : 2) : 1,
+        maxLines: type == 'text' ? 5 : 1,
         onChanged: (value) => setState(() => _values[code] = value),
-        keyboardType: type == 'decimal' || type == 'integer'
-            ? const TextInputType.numberWithOptions(decimal: true)
+        keyboardType: isNumeric
+            ? TextInputType.numberWithOptions(decimal: type == 'decimal')
             : TextInputType.text,
         decoration: InputDecoration(
-          labelText: label + (required ? ' *' : ''),
-          hintText: type == 'date' ? 'YYYY-MM-DD' : null,
-          suffixText: unit == null || unit.isEmpty ? null : unit,
+          labelText: isMeasurement
+              ? 'مقدار اندازه‌گیری‌شده' + (required ? ' *' : '')
+              : isFinding
+                  ? 'شرح عیب، محل دقیق و اقدام پیشنهادی *'
+                  : label + (required ? ' *' : ''),
+          hintText: isMeasurement
+              ? 'عدد واقعی را از نمایشگر یا ابزار ثبت کنید'
+              : type == 'date'
+                  ? 'YYYY-MM-DD'
+                  : isFinding
+                      ? 'محل، شدت، شرایط مشاهده و اقدام پیشنهادی را بنویسید'
+                      : null,
+          suffixText: unit.isEmpty ? null : unit,
+          filled: true,
+          fillColor: const Color(0xFFFAFCFD),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
         ),
       );
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(13),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        color: failed
+            ? const Color(0xFFFFFBFA)
+            : isInspectionPoint && selectedValue != null
+                ? stateColor.withValues(alpha: .035)
+                : Colors.white,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isInspectionPoint
-              ? const Color(0xFFDCE8E9)
-              : const Color(0xFFE8EEF1),
+          color: failed
+              ? const Color(0xFFE9B8B3)
+              : isInspectionPoint && selectedValue != null
+                  ? stateColor.withValues(alpha: .40)
+                  : const Color(0xFFE3EAED),
+          width: failed ? 1.35 : 1,
         ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x070E3440),
-            blurRadius: 10,
-            offset: Offset(0, 3),
+            blurRadius: 13,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -2537,106 +2647,206 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: stateColor.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  isMeasurement
+                      ? Icons.speed_rounded
+                      : isFinding
+                          ? Icons.report_problem_outlined
+                          : isInspectionPoint
+                              ? Icons.fact_check_outlined
+                              : Icons.assignment_outlined,
+                  color: stateColor,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 11),
               Expanded(
-                child: Text(
-                  label + (required ? ' *' : ''),
-                  style: const TextStyle(
-                    color: Color(0xFF173B48),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label + (required ? ' *' : ''),
+                      style: const TextStyle(
+                        color: Color(0xFF173B48),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      isMeasurement
+                          ? 'ثبت مقدار واقعی' + (unit.isEmpty ? '' : ' • واحد ' + unit)
+                          : isInspectionPoint
+                              ? 'نتیجه بازرسی را صریحاً تعیین کنید'
+                              : isFinding
+                                  ? 'تکمیل این بخش پس از انتخاب نتیجه مردود الزامی است'
+                                  : 'اطلاعات تکمیلی',
+                      style: const TextStyle(
+                        color: Color(0xFF82949D),
+                        fontSize: 10,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (isInspectionPoint)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _severityColor(field['severity']).withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _severityLabel(field['severity']),
-                    style: TextStyle(
-                      color: _severityColor(field['severity']),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              if (unit != null && unit.isNotEmpty && isInspectionPoint == false)
-                Text(
-                  unit,
-                  style: const TextStyle(
-                    color: Color(0xFF4779B9),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 10,
-                  ),
-                ),
+                _fieldBadge(
+                  selectedValue == null
+                      ? 'در انتظار بررسی'
+                      : InspectionFormLogic.inspectionStateLabel(selectedValue),
+                  selectedValue == null ? const Color(0xFF8799A2) : stateColor,
+                )
+              else if (isMeasurement)
+                _fieldBadge('اندازه‌گیری', const Color(0xFF4779B9))
+              else if (isFinding)
+                _fieldBadge('یافته اجباری', const Color(0xFFB94E47))
+              else if (required)
+                _fieldBadge('الزامی', const Color(0xFF4779B9)),
             ],
           ),
-          if (instruction.trim().isNotEmpty) ...[
-            const SizedBox(height: 7),
+          if (isInspectionPoint) ...[
+            const SizedBox(height: 13),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F8F9),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.rule_folder_outlined, size: 16, color: Color(0xFF5C7B86)),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'روش بازرسی: ' +
+                          (instruction.isEmpty ? 'طبق روش مصوب سایت انجام شود.' : instruction),
+                      style: const TextStyle(
+                        color: Color(0xFF526D78),
+                        fontSize: 11,
+                        height: 1.65,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (instruction.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 15,
-                  color: Color(0xFF5C8590),
-                ),
-                const SizedBox(width: 6),
+                const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF5C8590)),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     instruction,
                     style: const TextStyle(
                       color: Color(0xFF5E737D),
-                      fontSize: 10,
-                      height: 1.65,
+                      fontSize: 11,
+                      height: 1.7,
                     ),
                   ),
                 ),
               ],
             ),
           ],
-          if (criteria.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
+          if (criteria.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(9),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F6F7),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'معیار پذیرش: ' + criteria,
-                style: const TextStyle(
-                  color: Color(0xFF486773),
-                  fontSize: 10,
-                  height: 1.6,
+                color: const Color(0xFFEFF5F6),
+                borderRadius: BorderRadius.circular(12),
+                border: const BorderDirectional(
+                  start: BorderSide(color: Color(0xFF4D8791), width: 3),
                 ),
               ),
-            ),
-          ],
-          if (field['conditionalRequired'] == true) ...[
-            const SizedBox(height: 7),
-            const Text(
-              'برای ثبت عدم‌انطباق، شرح یافته و اقدام پیشنهادی الزامی است.',
-              style: TextStyle(
-                color: Color(0xFFB94E47),
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'معیار پذیرش / مرجع فنی',
+                    style: TextStyle(
+                      color: Color(0xFF315C67),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    criteria,
+                    style: const TextStyle(
+                      color: Color(0xFF486773),
+                      fontSize: 11,
+                      height: 1.65,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          if (isFinding) ...[
+            const SizedBox(height: 9),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0EE),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, color: Color(0xFFB94E47), size: 17),
+                  SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'شرح عدم‌انطباق باید محل، وضعیت مشاهده‌شده و اقدام پیشنهادی را روشن کند. ثبت این گزارش به‌تنهایی دستورکار اصلاحی ایجاد یا دستورکار جاری را نمی‌بندد.',
+                      style: TextStyle(
+                        color: Color(0xFF924C47),
+                        fontSize: 10,
+                        height: 1.65,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 13),
           answer,
         ],
       ),
     );
   }
+
+  Widget _fieldBadge(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: .19)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 9,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      );
 
   void _submit() {
     if (_applicableAssetTypeCodes.isNotEmpty) {
@@ -2748,7 +2958,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'این گزارش به همان دستورکار متصل خواهد شد',
+            'گزارش اجرا برای همین دستورکار ثبت می‌شود؛ بستن کار مرحله جداگانه‌ای است.',
             style: TextStyle(
               color: Color(0xFF17434D),
               fontSize: 11,
@@ -2799,261 +3009,708 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text(
-            (widget.lockContext ? 'اجرای چک‌لیست — ' : 'ثبت بازرسی — ') +
-                widget.template['title'].toString(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+  Widget _buildContextPanel() {
+    if (widget.lockContext) return _linkedContextCard();
+    if (widget.sites.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF4E7),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Text(
+          'برای ثبت گزارش ابتدا باید یک سایت در سامانه تعریف شود.',
+          style: TextStyle(color: Color(0xFF895A22), fontSize: 11, height: 1.6),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFE2EAED)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'مشخصات محل اجرای بازرسی',
+            style: TextStyle(
+              color: Color(0xFF1D4653),
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-          content: SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 80)
-                .clamp(240.0, 700.0)
-                .toDouble(),
-            height: (MediaQuery.sizeOf(context).height * .62)
-                .clamp(260.0, 620.0)
-                .toDouble(),
-            child: ListView(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFE7F3F1), Color(0xFFF4F8FA)],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.fact_check_rounded,
-                            color: Color(0xFF0F7778),
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              'پیشرفت الزامات: ' +
-                                  _completedRequiredCount.toString() +
-                                  ' از ' +
-                                  _requiredCount.toString(),
-                              style: const TextStyle(
-                                color: Color(0xFF174653),
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          if (_requiredCount > 0)
-                            Text(
-                              ((_completedRequiredCount * 100) /
-                                      _requiredCount)
-                                  .round()
-                                  .toString() +
-                                  '٪',
-                              style: const TextStyle(
-                                color: Color(0xFF0F7778),
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: LinearProgressIndicator(
-                          value: _requiredCount == 0
-                              ? 1
-                              : _completedRequiredCount / _requiredCount,
-                          minHeight: 7,
-                          backgroundColor: Colors.white,
-                          color: const Color(0xFF0F7778),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _inspectionPoints.isEmpty
-                            ? 'فیلدهای الزامی را تکمیل کنید و قبل از ثبت، مقادیر را بازبینی کنید.'
-                            : 'هر قلم را جداگانه ارزیابی کنید. در صورت انتخاب «نامطلوب»، ثبت شرح یافته و اقدام پیشنهادی اجباری است. تکمیل الزامات پنهان‌شده تا زمان فعال شدن شرط لازم نیست.',
-                        style: const TextStyle(
-                          color: Color(0xFF5E737D),
-                          fontSize: 10,
-                          height: 1.65,
-                        ),
-                      ),
-                      if (_inspectionPoints.isNotEmpty) ...[
-                        const SizedBox(height: 7),
-                        Text(
-                          'اقلام بازرسی تعیین‌تکلیف‌شده: $_completedPoints از ${_inspectionPoints.length}',
-                          style: const TextStyle(
-                            color: Color(0xFF5E737D),
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ],
+          const SizedBox(height: 11),
+          DropdownButtonFormField<String>(
+            initialValue: _siteId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'سایت / کارخانه *',
+              prefixIcon: const Icon(Icons.factory_outlined),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            items: widget.sites
+                .map((item) => DropdownMenuItem<String>(
+                      value: item['id'].toString(),
+                      child: Text(item['name'].toString(), overflow: TextOverflow.ellipsis),
+                    ))
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                setState(() {
+                  _siteId = value;
+                  _assetId = null;
+                  _workOrderId = null;
+                });
+              }
+            },
+          ),
+          const SizedBox(height: 9),
+          DropdownButtonFormField<String?>(
+            initialValue: _assetId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: _applicableAssetTypeCodes.isEmpty
+                  ? 'تجهیز مرتبط با گزارش'
+                  : 'تجهیز هدف این چک‌لیست *',
+              helperText: _applicableAssetTypeCodes.isEmpty
+                  ? 'در صورت نیاز گزارش را به تجهیز مشخصی متصل کنید.'
+                  : _compatibleAssetsForSite.isEmpty
+                      ? 'تجهیز فعالی از نوع «' + _applicableAssetTypeLabel +
+                          '» در این سایت پیدا نشد.'
+                      : 'فقط تجهیزات سازگار با این چک‌لیست نمایش داده می‌شوند.',
+              prefixIcon: const Icon(Icons.precision_manufacturing_outlined),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            items: [
+              if (_applicableAssetTypeCodes.isEmpty)
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('بدون انتخاب تجهیز'),
+                ),
+              ..._compatibleAssetsForSite.map(
+                (item) => DropdownMenuItem<String?>(
+                  value: item['id'].toString(),
+                  child: Text(
+                    item['code'].toString() + ' — ' + item['name'].toString(),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(height: 12),
-                if (widget.lockContext)
-                  _linkedContextCard()
-                else ...[
-                  DropdownButtonFormField<String>(
-                    initialValue: _siteId,
-                    decoration: const InputDecoration(labelText: 'سایت محل انجام *'),
-                    items: widget.sites
-                        .map((item) => DropdownMenuItem<String>(
-                              value: item['id'].toString(),
-                              child: Text(item['name'].toString()),
-                            ))
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() {
-                          _siteId = value;
-                          _assetId = null;
-                          _workOrderId = null;
-                        });
-                      }
-                    },
+              ),
+            ],
+            onChanged: (value) => setState(() {
+              _assetId = value;
+              _workOrderId = null;
+            }),
+          ),
+          const SizedBox(height: 9),
+          DropdownButtonFormField<String?>(
+            initialValue: _workOrderId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'دستورکار مرتبط',
+              prefixIcon: const Icon(Icons.assignment_outlined),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('بدون اتصال به دستورکار'),
+              ),
+              ...widget.workOrders.where((item) {
+                final sameSite = item['siteId'].toString() == _siteId;
+                final sameAsset = _assetId == null ||
+                    item['assetId']?.toString() == _assetId;
+                final compatibleAsset = _applicableAssetTypeCodes.isEmpty ||
+                    _isCompatibleAssetId(item['assetId']);
+                return sameSite && sameAsset && compatibleAsset;
+              }).map(
+                (item) => DropdownMenuItem<String?>(
+                  value: item['id'].toString(),
+                  child: Text(
+                    (item['workOrderNumber'] ?? item['id']).toString() +
+                        ' — ' + (item['title'] ?? '').toString(),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _assetId,
-                    decoration: InputDecoration(
-                      labelText: _applicableAssetTypeCodes.isEmpty
-                          ? 'تجهیز مربوط به این گزارش'
-                          : 'تجهیز مربوط به این بازرسی *',
-                      helperText: _applicableAssetTypeCodes.isEmpty
-                          ? 'در صورت نیاز، گزارش را به تجهیز مشخصی متصل کنید.'
-                          : _compatibleAssetsForSite.isEmpty
-                              ? 'در این سایت تجهیز فعالی از نوع «' +
-                                  _applicableAssetTypeLabel +
-                                  '» پیدا نشد؛ ابتدا آن را در بانک تجهیزات تعریف کنید.'
-                              : 'این چک‌لیست فقط برای: ' +
-                                  _applicableAssetTypeLabel,
-                    ),
-                    items: [
-                      if (_applicableAssetTypeCodes.isEmpty)
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('بدون انتخاب تجهیز'),
-                        ),
-                      ..._compatibleAssetsForSite.map(
-                        (item) => DropdownMenuItem<String?>(
-                          value: item['id'].toString(),
-                          child: Text(
-                            item['code'].toString() +
-                                ' - ' +
-                                item['name'].toString(),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() {
-                      _assetId = value;
-                      _workOrderId = null;
-                    }),
+                ),
+              ),
+            ],
+            onChanged: (value) {
+              setState(() {
+                _workOrderId = value;
+                if (value != null) {
+                  final order = widget.workOrders.firstWhere(
+                    (item) => item['id'].toString() == value,
+                  );
+                  _assetId = order['assetId']?.toString();
+                }
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProgressPanel() {
+    final progress = _requiredCount == 0
+        ? 1.0
+        : (_completedRequiredCount / _requiredCount).clamp(0.0, 1.0).toDouble();
+
+    Widget metric(String value, String label, IconData icon, Color color) {
+      return Container(
+        constraints: const BoxConstraints(minWidth: 105),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .11),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: Colors.white.withValues(alpha: .15)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 7),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
                   ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _workOrderId,
-                    decoration: const InputDecoration(
-                      labelText: 'دستورکار مرتبط',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('بدون اتصال به دستورکار'),
-                      ),
-                      ...widget.workOrders
-                          .where((item) {
-                            final sameSite = item['siteId'].toString() == _siteId;
-                            final sameAsset = _assetId == null ||
-                                item['assetId']?.toString() == _assetId;
-                            final compatibleAsset = _applicableAssetTypeCodes.isEmpty ||
-                                _isCompatibleAssetId(item['assetId']);
-                            return sameSite && sameAsset && compatibleAsset;
-                          })
-                          .map((item) => DropdownMenuItem<String?>(
-                                value: item['id'].toString(),
-                                child: Text(
-                                  (item['workOrderNumber'] ?? item['id']).toString() +
-                                      ' - ' +
-                                      (item['title'] ?? '').toString(),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              )),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        _workOrderId = value;
-                        if (value != null) {
-                          final order = widget.workOrders.firstWhere(
-                            (item) => item['id'].toString() == value,
-                          );
-                          _assetId = order['assetId']?.toString();
-                        }
-                      });
-                    },
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(color: Color(0xFFD7E8E8), fontSize: 9),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(17, 13, 17, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF17434F), Color(0xFF0F7778)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'پیشرفت اجرای فرم',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
                   ),
-                ],
-                const SizedBox(height: 17),
-                for (final section in _groupedFields.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8, top: 5),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 5,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0F7778),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            section.key,
-                            style: const TextStyle(
-                              color: Color(0xFF1D4653),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          section.value.length.toString() + ' مورد',
-                          style: const TextStyle(
-                            color: Color(0xFF8A9AA2),
-                            fontSize: 9,
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+              ),
+              Text(
+                (progress * 100).round().toString() + '٪',
+                style: const TextStyle(
+                  color: Color(0xFFB6F0DF),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: Colors.white.withValues(alpha: .17),
+              color: const Color(0xFFB6F0DF),
+            ),
+          ),
+          const SizedBox(height: 11),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              metric(
+                _completedRequiredCount.toString() + ' / ' + _requiredCount.toString(),
+                'الزامات تکمیل‌شده',
+                Icons.task_alt_rounded,
+                const Color(0xFFB6F0DF),
+              ),
+              metric(
+                _pendingPoints.toString(),
+                'قلم بازرسی بی‌پاسخ',
+                Icons.hourglass_bottom_rounded,
+                const Color(0xFFFFD88E),
+              ),
+              metric(
+                _failedPoints.toString(),
+                'مورد مردود',
+                Icons.warning_amber_rounded,
+                const Color(0xFFFFB5AA),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSafetyNote() => Container(
+        margin: const EdgeInsets.only(top: 11),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7E9),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: const Color(0xFFF1DEB9)),
+        ),
+        child: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.health_and_safety_outlined, color: Color(0xFF9A6B25), size: 18),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'پیش از کار، خطرات، PPE، مجوز و ایزولاسیون لازم را طبق دستورالعمل سایت بررسی کنید. این فرم جایگزین مجوز کار یا تأیید ایمنی نیست.',
+                style: TextStyle(
+                  color: Color(0xFF805E31),
+                  fontSize: 10,
+                  height: 1.7,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _buildFilterBar() => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'اقلام بازرسی و اندازه‌گیری',
+              style: TextStyle(
+                color: Color(0xFF173F4B),
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 3),
+            const Text(
+              'هر مورد را پس از مشاهده یا اندازه‌گیری ثبت کنید؛ پاسخ پیش‌فرضی انتخاب نشده است.',
+              style: TextStyle(color: Color(0xFF82949D), fontSize: 10, height: 1.6),
+            ),
+            const SizedBox(height: 9),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                FilterChip(
+                  selected: _fieldFilter == 'all',
+                  label: Text('همه (' + _visibleFields.length.toString() + ')'),
+                  onSelected: (_) => setState(() => _fieldFilter = 'all'),
+                ),
+                FilterChip(
+                  selected: _fieldFilter == 'pending',
+                  avatar: const Icon(Icons.pending_actions_rounded, size: 16),
+                  label: Text('نیازمند تکمیل (' + _pendingPoints.toString() + ')'),
+                  onSelected: (_) => setState(() => _fieldFilter = 'pending'),
+                ),
+                FilterChip(
+                  selected: _fieldFilter == 'failed',
+                  avatar: const Icon(Icons.warning_amber_rounded, size: 16),
+                  label: Text('مردود (' + _failedPoints.toString() + ')'),
+                  onSelected: (_) => setState(() => _fieldFilter = 'failed'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _buildSectionHeader(
+    String title,
+    List<Map<String, dynamic>> fields,
+  ) {
+    final points = fields
+        .where((field) => field['responseStyle'] == 'inspection-state')
+        .toList();
+    final decided = points.where((field) {
+      return InspectionFormLogic.hasAnswer(
+        _currentValues[field['code'].toString()],
+      );
+    }).length;
+    final failed = points.where((field) {
+      return InspectionFormLogic.isInspectionFailure(
+        _currentValues[field['code'].toString()],
+      );
+    }).length;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 7, bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF2F3),
+        borderRadius: BorderRadius.circular(13),
+        border: const BorderDirectional(
+          start: BorderSide(color: Color(0xFF0F7778), width: 4),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.view_agenda_outlined, color: Color(0xFF397783), size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Color(0xFF1D4653),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
                   ),
-                  for (final field in section.value) _buildField(field),
-                ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  points.isEmpty
+                      ? fields.length.toString() + ' فیلد'
+                      : 'تعیین‌تکلیف ' + decided.toString() + ' از ' +
+                          points.length.toString() + ' مورد',
+                  style: const TextStyle(color: Color(0xFF728992), fontSize: 9),
+                ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('انصراف'),
+          if (failed > 0)
+            _fieldBadge(failed.toString() + ' مردود', const Color(0xFFB94E47))
+          else
+            _fieldBadge(fields.length.toString() + ' قلم', const Color(0xFF4779B9)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFieldSections() {
+    if (_groupedFields.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2EAED)),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.filter_alt_off_rounded, color: Color(0xFF8A9CA4), size: 30),
+            const SizedBox(height: 8),
+            Text(
+              _fieldFilter == 'failed'
+                  ? 'در حال حاضر مورد مردودی ثبت نشده است.'
+                  : _fieldFilter == 'pending'
+                      ? 'همه اقلام بازرسی پاسخ داده شده‌اند.'
+                      : 'برای این قالب، فیلدی جهت نمایش تعریف نشده است.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF718790), fontSize: 11, height: 1.6),
             ),
-            FilledButton.icon(
-              onPressed: _submit,
-              icon: const Icon(Icons.save_rounded),
-              label: const Text('ثبت گزارش بازرسی'),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final section in _groupedFields.entries) ...[
+          _buildSectionHeader(section.key, section.value),
+          for (final field in section.value) _buildField(field),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildDialogHeader() => Container(
+        padding: const EdgeInsets.fromLTRB(18, 17, 18, 15),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF123844), Color(0xFF0F7778)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.white.withValues(alpha: .18)),
+              ),
+              child: const Icon(Icons.fact_check_rounded, color: Color(0xFFB7F0E2), size: 25),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.lockContext ? 'اجرای دستورکار و ثبت نتیجه' : 'ثبت نتیجه بازرسی',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.template['title'].toString(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFE0EEEE),
+                      fontSize: 11,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.template['code'].toString() +
+                        '  •  نسخه ' + widget.template['version'].toString(),
+                    style: const TextStyle(color: Color(0xFFB8D7D8), fontSize: 9),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'بستن',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+            ),
+          ],
+        ),
+      );
+
+  Widget _buildDialogFooter(bool compact) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 11, 16, 13),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+          border: Border(top: BorderSide(color: Color(0xFFE6ECEF))),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 9,
+          spacing: 12,
+          children: [
+            SizedBox(
+              width: compact ? double.infinity : 360,
+              child: const Text(
+                'ثبت گزارش، دستورکار را خودکار نمی‌بندد؛ بازبینی و خاتمه از گردش دستورکار انجام می‌شود.',
+                style: TextStyle(color: Color(0xFF7C8F98), fontSize: 9, height: 1.6),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('انصراف'),
+                ),
+                FilledButton.icon(
+                  onPressed: _submit,
+                  icon: const Icon(Icons.save_rounded, size: 18),
+                  label: Text(widget.lockContext ? 'ثبت گزارش اجرا' : 'ثبت گزارش بازرسی'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F7778),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final compact = screen.width < 760;
+    final maxHeight = (screen.height - 24).clamp(300.0, 960.0).toDouble();
+    final minHeight = maxHeight < 520 ? maxHeight : 520.0;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Dialog(
+        insetPadding: EdgeInsets.all(screen.width < 600 ? 6 : 22),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 1180,
+            minWidth: screen.width < 600 ? 280 : 420,
+            minHeight: minHeight,
+            maxHeight: maxHeight,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Material(
+              color: const Color(0xFFF4F7F8),
+              child: Column(
+                children: [
+                  _buildDialogHeader(),
+                  _buildProgressPanel(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth >= 820) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(
+                                  width: 294,
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        _buildContextPanel(),
+                                        _buildSafetyNote(),
+                                        const SizedBox(height: 10),
+                                        Container(
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(color: const Color(0xFFE2EAED)),
+                                          ),
+                                          child: const Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'راهنمای نتیجه',
+                                                style: TextStyle(
+                                                  color: Color(0xFF1D4653),
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                              SizedBox(height: 8),
+                                              _LegendLine(
+                                                color: Color(0xFF21845B),
+                                                label: 'قبول — مطابق معیار پذیرش',
+                                              ),
+                                              _LegendLine(
+                                                color: Color(0xFFB94E47),
+                                                label: 'مردود — ثبت شرح یافته الزامی',
+                                              ),
+                                              _LegendLine(
+                                                color: Color(0xFF637985),
+                                                label: 'نامرتبط — در صورت نیاز دلیل را درج کنید',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                const VerticalDivider(width: 1, color: Color(0xFFE0E8EB)),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        _buildFilterBar(),
+                                        _buildFieldSections(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
+
+                          return SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildContextPanel(),
+                                _buildSafetyNote(),
+                                const SizedBox(height: 12),
+                                _buildFilterBar(),
+                                _buildFieldSections(),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  _buildDialogFooter(compact),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendLine extends StatelessWidget {
+  const _LegendLine({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF617780),
+                  fontSize: 9,
+                  height: 1.5,
+                ),
+              ),
             ),
           ],
         ),

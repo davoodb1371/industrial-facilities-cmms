@@ -26,6 +26,27 @@ class InspectionFormLogic {
       field['required'] == true ||
       (field['conditionalRequired'] == true && isVisible(field, values));
 
+  /// Human-readable labels for legacy inspection values.
+  /// Persisted values remain unchanged for compatibility with existing forms.
+  static String inspectionStateLabel(Object? value) {
+    switch (value?.toString()) {
+      case 'مطلوب':
+        return 'قبول';
+      case 'نامطلوب':
+        return 'مردود';
+      case 'قابل اعمال نیست':
+        return 'نامرتبط';
+      default:
+        return value?.toString() ?? 'ثبت نشده';
+    }
+  }
+
+  static bool isInspectionFailure(Object? value) =>
+      value?.toString() == 'نامطلوب';
+
+  static bool isInspectionPass(Object? value) =>
+      value?.toString() == 'مطلوب';
+
   static bool hasAnswer(Object? value) {
     if (value == null) return false;
     if (value is String) return value.trim().isNotEmpty;
