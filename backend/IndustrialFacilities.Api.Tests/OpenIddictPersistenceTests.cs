@@ -39,6 +39,7 @@ public sealed class OpenIddictPersistenceTests : IClassFixture<ApiFactory>, IAsy
                 : new Uri("http://127.0.0.1/oauth2redirect"));
             descriptor.Permissions.Add(Permissions.Endpoints.Authorization);
             descriptor.Permissions.Add(Permissions.Endpoints.Token);
+            descriptor.Permissions.Add(Permissions.Endpoints.Revocation);
             descriptor.Permissions.Add(Permissions.GrantTypes.AuthorizationCode);
             descriptor.Permissions.Add(Permissions.GrantTypes.RefreshToken);
             descriptor.Permissions.Add(Permissions.ResponseTypes.Code);
