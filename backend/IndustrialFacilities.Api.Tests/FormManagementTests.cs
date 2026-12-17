@@ -190,6 +190,86 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
         Assert.Equal(HttpStatusCode.BadRequest, unsupportedResponse.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Repeating_same_form_submission_key_replays_original_submission_without_duplicate()
+    {
+        var template = await CreateTemplateAsync("IDEMPOTENT-FORM");
+        var key = "form-submit-" + Guid.NewGuid().ToString("N");
+        using var firstRequest = CreateIdempotentSubmissionRequest(key, template.Id, "pass");
+        using var firstResponse = await _client.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
+        Assert.NotNull(first);
+
+        using var retryRequest = CreateIdempotentSubmissionRequest(key, template.Id, "pass");
+        using var retryResponse = await _client.SendAsync(retryRequest);
+        Assert.Equal(HttpStatusCode.Created, retryResponse.StatusCode);
+        Assert.True(retryResponse.Headers.Contains("Idempotency-Replayed"));
+        var replayed = await retryResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
+        Assert.NotNull(replayed);
+        Assert.Equal(first.Id, replayed.Id);
+
+        using var listResponse = await _client.GetAsync("/api/v1/forms/submissions");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        var submissions = await listResponse.Content.ReadFromJsonAsync<List<FormSubmissionResponse>>(JsonOptions);
+        Assert.NotNull(submissions);
+        Assert.Single(submissions, item => item.Id == first.Id);
+    }
+
+    [Fact]
+    public async Task Idempotency_keys_are_scoped_to_the_authenticated_tenant()
+    {
+        var tenantATemplate = await CreateTemplateAsync("TENANT-A-IDEM");
+        var tenantB = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using (tenantB)
+        {
+            using var tenantBTemplateResponse = await tenantB.PostAsJsonAsync(
+                "/api/v1/forms/templates",
+                TemplateBody("TENANT-B-IDEM"));
+            Assert.Equal(HttpStatusCode.Created, tenantBTemplateResponse.StatusCode);
+            var tenantBTemplate = await tenantBTemplateResponse.Content.ReadFromJsonAsync<FormTemplateResponse>(JsonOptions);
+            Assert.NotNull(tenantBTemplate);
+
+            var sharedKey = "tenant-scope-" + Guid.NewGuid().ToString("N");
+            using var tenantARequest = CreateIdempotentSubmissionRequest(sharedKey, tenantATemplate.Id, "pass");
+            using var tenantAResponse = await _client.SendAsync(tenantARequest);
+            Assert.Equal(HttpStatusCode.Created, tenantAResponse.StatusCode);
+            var tenantAResult = await tenantAResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
+            Assert.NotNull(tenantAResult);
+
+            using var tenantBRequest = CreateIdempotentSubmissionRequest(sharedKey, tenantBTemplate.Id, "pass");
+            using var tenantBResponse = await tenantB.SendAsync(tenantBRequest);
+            Assert.Equal(HttpStatusCode.Created, tenantBResponse.StatusCode);
+            var tenantBResult = await tenantBResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
+            Assert.NotNull(tenantBResult);
+
+            Assert.NotEqual(tenantAResult.Id, tenantBResult.Id);
+            Assert.Equal(ApiFactory.TenantA, tenantAResult.TenantId);
+            Assert.Equal(ApiFactory.TenantB, tenantBResult.TenantId);
+        }
+    }
+
+    private static HttpRequestMessage CreateIdempotentSubmissionRequest(
+        string key,
+        Guid templateId,
+        string result)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/forms/submissions")
+        {
+            Content = JsonContent.Create(new
+            {
+                templateId,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId = (Guid?)null,
+                values = new { result, notes = "Submitted once through the technician offline outbox" }
+            })
+        };
+        request.Headers.Add("Idempotency-Key", key);
+        return request;
+    }
+
     private static object TemplateBody(string code) => new
     {
         code,
