@@ -116,7 +116,9 @@ class DaberiaOidcAuthService {
 
     // Authorization Code Flow uses the system browser and PKCE S256.
     final user = await manager.loginAuthorizationCodeFlow();
-    if (user.token.accessToken == null || user.token.accessToken!.isEmpty) {
+    if (user == null ||
+        user.token.accessToken == null ||
+        user.token.accessToken!.isEmpty) {
       throw StateError('سرور هویت توکن دسترسی برای API صادر نکرد.');
     }
     return user;
