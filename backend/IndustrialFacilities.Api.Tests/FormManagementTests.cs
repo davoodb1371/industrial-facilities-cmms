@@ -137,6 +137,17 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
                             conditionalOnField = "guardCondition",
                             conditionalOnValue = "نامطلوب",
                             conditionalRequired = true
+                        },
+                        new
+                        {
+                            code = "workingPressure",
+                            label = "Working pressure",
+                            dataType = "decimal",
+                            required = false,
+                            responseStyle = "measurement",
+                            unit = "bar",
+                            instruction = "Record stable outlet pressure.",
+                            acceptanceCriteria = "Compare with OEM and site approved operating limits."
                         }
                     }
                 }
@@ -168,7 +179,8 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
                 values = new
                 {
                     guardCondition = "نامطلوب",
-                    guardFinding = "Guard fasteners are loose; isolate and raise a corrective work order."
+                    guardFinding = "Guard fasteners are loose; isolate and raise a corrective work order.",
+                    workingPressure = 6.5m
                 }
             });
         Assert.Equal(HttpStatusCode.Created, recordedFinding.StatusCode);
