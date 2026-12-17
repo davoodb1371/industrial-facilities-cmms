@@ -3,93 +3,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:industrial_facilities_cmms/src/app.dart';
 
 void main() {
-  testWidgets('shows the Persian CMMS application shell', (tester) async {
+  testWidgets('unauthenticated users see the secure enterprise sign-in gate', (tester) async {
     await tester.pumpWidget(const MaterialAppForTest());
+    await tester.pumpAndSettle();
 
-    expect(find.text('داشبورد مدیریت نگهداری و تعمیرات'), findsOneWidget);
-    expect(find.text('شناسنامه و بانک تجهیزات'), findsOneWidget);
-    expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
+    expect(find.text('ورود به DABERIA'), findsOneWidget);
+    expect(find.text('نشانی سرور سازمان'), findsOneWidget);
+    expect(find.text('ورود سازمانی امن'), findsOneWidget);
+    expect(find.text('برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.'), findsOneWidget);
   });
 
-  testWidgets('opens the preventive maintenance workspace', (tester) async {
+  testWidgets('operational workspaces remain hidden until an authenticated session exists', (tester) async {
     await tester.pumpWidget(const MaterialAppForTest());
-
-    final maintenanceCard = find.text('برنامه نگهداری');
-    await tester.ensureVisible(maintenanceCard);
-    await tester.pumpAndSettle();
-    await tester.tap(maintenanceCard);
     await tester.pumpAndSettle();
 
-    expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
-    expect(find.text('آدرس سرویس API'), findsOneWidget);
-    expect(find.text('نام کاربری مدیر نمونه'), findsOneWidget);
-    expect(find.text('رمز عبور مدیر نمونه'), findsOneWidget);
-    expect(find.text('ورود دمو و دریافت اطلاعات'), findsOneWidget);
+    expect(find.text('داشبورد مدیریت نگهداری و تعمیرات'), findsNothing);
+    expect(find.text('شناسنامه و بانک تجهیزات'), findsNothing);
+    expect(find.text('درخواست و دستورکار'), findsNothing);
+    expect(find.text('گزارش‌های مدیریتی'), findsNothing);
+    expect(find.text('مدیریت کاربران و دسترسی'), findsNothing);
+    expect(find.text('فرم‌های اجرایی و سوابق'), findsNothing);
   });
 
-  testWidgets('opens the asset registry workspace', (tester) async {
+  testWidgets('blank issuer is rejected before starting an OIDC browser flow', (tester) async {
     await tester.pumpWidget(const MaterialAppForTest());
-
-    final card = find.text('شناسنامه و بانک تجهیزات');
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(card);
     await tester.pumpAndSettle();
 
-    expect(find.text('بانک تجهیزات و شناسنامه دارایی'), findsOneWidget);
-    expect(find.text('ورود دمو و دریافت تجهیزات'), findsOneWidget);
+    await tester.tap(find.text('ورود سازمانی امن'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('نشانی سرور سازمان را وارد کنید.'), findsOneWidget);
+    expect(find.text('ورود به DABERIA'), findsOneWidget);
   });
 
-  testWidgets('opens the work order workspace', (tester) async {
+  testWidgets('local demo login is not exposed on non-Windows platforms', (tester) async {
     await tester.pumpWidget(const MaterialAppForTest());
-
-    final card = find.text('درخواست و دستورکار');
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(card);
     await tester.pumpAndSettle();
 
-    expect(find.text('درخواست‌ها و دستورکارها'), findsOneWidget);
-    expect(find.text('ورود دمو و دریافت دستورکارها'), findsOneWidget);
-  });
-
-  testWidgets('opens live management reports', (tester) async {
-    await tester.pumpWidget(const MaterialAppForTest());
-
-    final card = find.text('گزارش‌های مدیریتی');
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-
-    expect(find.text('گزارش عملیات نگهداری'), findsOneWidget);
-    expect(find.text('ورود دمو و دریافت گزارش‌ها'), findsOneWidget);
-  });
-
-  testWidgets('opens user access management from the dashboard', (tester) async {
-    await tester.pumpWidget(const MaterialAppForTest());
-
-    final card = find.text('مدیریت کاربران و دسترسی');
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-
-    expect(find.text('مدیریت کاربران و سطح دسترسی'), findsOneWidget);
-    expect(find.text('افزودن عضو سازمان'), findsOneWidget);
-  });
-
-  testWidgets('opens controlled forms and documents workspace', (tester) async {
-    await tester.pumpWidget(const MaterialAppForTest());
-
-    final card = find.text('فرم‌های اجرایی و سوابق');
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-
-    expect(find.text('قالب‌های اجرایی و گزارش‌های ثبت‌شده'), findsOneWidget);
-    expect(find.text('ورود دمو و دریافت قالب‌ها و سوابق'), findsOneWidget);
+    // Hosted CI runs on Linux. Production Android users must never see the
+    // Windows-only loopback demo credential path.
+    expect(find.text('ورود دمو محلی (توسعه)'), findsNothing);
   });
 }
 
