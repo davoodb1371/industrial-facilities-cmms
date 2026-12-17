@@ -246,6 +246,98 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     }
 
     [Fact]
+    public async Task Mfa_enrollment_is_antiforgery_protected_and_issues_single_use_recovery_codes()
+    {
+        const string email = "mfa.enrollment@factory.example";
+        const string password = "Daberia-MfaEnroll-2026!";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                Id = ApiFactory.TestUser,
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true
+            };
+            var created = await users.CreateAsync(user, password);
+            Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
+        }
+
+        using var client = CreateHttpsClient();
+        const string returnUrl = "/connect/authorize?client_id=daberia-android";
+        using var loginPage = await client.GetAsync(
+            "/account/login?returnUrl=" + Uri.EscapeDataString(returnUrl));
+        Assert.Equal(HttpStatusCode.OK, loginPage.StatusCode);
+        var loginHtml = await loginPage.Content.ReadAsStringAsync();
+        var loginToken = Regex.Match(
+            loginHtml,
+            "name=\\\"__RequestVerificationToken\\\" value=\\\"([^\\\"]+)\\\"");
+        Assert.True(loginToken.Success);
+
+        using var loginForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = loginToken.Groups[1].Value,
+            ["returnUrl"] = returnUrl,
+            ["email"] = email,
+            ["password"] = password,
+            ["organizationCode"] = "TENANT-A"
+        });
+        using var loginResponse = await client.PostAsync("/account/login", loginForm);
+        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
+
+        using var setupPage = await client.GetAsync("/account/mfa/setup");
+        Assert.Equal(HttpStatusCode.OK, setupPage.StatusCode);
+        Assert.Equal("no-store, no-cache, max-age=0", setupPage.Headers.CacheControl?.ToString());
+        Assert.Equal(
+            "no-referrer",
+            setupPage.Headers.GetValues("Referrer-Policy").Single());
+        var setupHtml = await setupPage.Content.ReadAsStringAsync();
+        var authenticatorKey = Regex.Match(setupHtml, "<p><code>([A-Z2-7]+)</code></p>");
+        Assert.True(authenticatorKey.Success, "MFA setup must display the authenticator secret.");
+        var setupToken = Regex.Match(
+            setupHtml,
+            "name=\\\"__RequestVerificationToken\\\" value=\\\"([^\\\"]+)\\\"");
+        Assert.True(setupToken.Success);
+
+        using var enableForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = setupToken.Groups[1].Value,
+            ["code"] = GenerateTotp(authenticatorKey.Groups[1].Value, DateTimeOffset.UtcNow)
+        });
+        using var enableResponse = await client.PostAsync("/account/mfa/enable", enableForm);
+        Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
+        Assert.Equal("no-store, no-cache, max-age=0", enableResponse.Headers.CacheControl?.ToString());
+        var recoveryHtml = await enableResponse.Content.ReadAsStringAsync();
+        Assert.Contains("ورود دومرحله‌ای فعال شد", recoveryHtml, StringComparison.Ordinal);
+        var recoveryCodes = Regex.Matches(recoveryHtml, "<li><code>([^<]+)</code></li>")
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+        Assert.Equal(10, recoveryCodes.Length);
+
+        using (var verifyScope = _factory.Services.CreateScope())
+        {
+            var users = verifyScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await users.FindByEmailAsync(email);
+            Assert.NotNull(user);
+            Assert.True(await users.GetTwoFactorEnabledAsync(user));
+
+            var redeemed = await users.RedeemTwoFactorRecoveryCodeAsync(user, recoveryCodes[0]);
+            Assert.True(redeemed.Succeeded);
+            var replayed = await users.RedeemTwoFactorRecoveryCodeAsync(user, recoveryCodes[0]);
+            Assert.False(replayed.Succeeded);
+        }
+
+        using var auditScope = _factory.Services.CreateScope();
+        var db = auditScope.ServiceProvider.GetRequiredService<IndustrialFacilities.Api.Data.FacilitiesDbContext>();
+        Assert.Contains(
+            db.AuditEvents,
+            audit => audit.ActorUserId == ApiFactory.TestUser &&
+                     audit.Action == "MfaEnabled");
+    }
+
+    [Fact]
     public async Task Authorization_code_uses_pkce_and_refresh_token_replay_revokes_the_token_chain()
     {
         await SeedClientsAsync();
