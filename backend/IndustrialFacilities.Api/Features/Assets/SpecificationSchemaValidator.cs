@@ -84,27 +84,47 @@ public static partial class SpecificationSchemaValidator
 
             if (field.TryGetProperty("responseStyle", out var responseStyle))
             {
-                if (responseStyle.ValueKind != JsonValueKind.String ||
-                    responseStyle.GetString() != "inspection-state")
+                if (responseStyle.ValueKind != JsonValueKind.String)
                 {
-                    error = $"Field '{code}' uses an unsupported responseStyle.";
+                    error = $"Field '{code}' uses an invalid responseStyle.";
                     return false;
                 }
 
-                if (dataType != "enum" ||
-                    !field.TryGetProperty("options", out var responseOptions) ||
-                    !responseOptions.EnumerateArray().Any(option => option.GetString() == "مطلوب") ||
-                    !responseOptions.EnumerateArray().Any(option => option.GetString() == "نامطلوب") ||
-                    !responseOptions.EnumerateArray().Any(option => option.GetString() == "قابل اعمال نیست") ||
-                    !field.TryGetProperty("required", out var requiredPoint) ||
-                    requiredPoint.ValueKind != JsonValueKind.True ||
-                    !field.TryGetProperty("severity", out var pointSeverity) ||
-                    pointSeverity.ValueKind != JsonValueKind.String ||
-                    !SupportedSeverities.Contains(pointSeverity.GetString() ?? string.Empty) ||
-                    !TryGetString(field, "instruction", out _) ||
-                    !TryGetString(field, "acceptanceCriteria", out _))
+                var style = responseStyle.GetString();
+                if (style == "inspection-state")
                 {
-                    error = $"Inspection point '{code}' must be mandatory, define all three outcomes, severity, instructions and acceptance criteria.";
+                    if (dataType != "enum" ||
+                        !field.TryGetProperty("options", out var responseOptions) ||
+                        responseOptions.ValueKind != JsonValueKind.Array ||
+                        !responseOptions.EnumerateArray().Any(option => option.GetString() == "مطلوب") ||
+                        !responseOptions.EnumerateArray().Any(option => option.GetString() == "نامطلوب") ||
+                        !responseOptions.EnumerateArray().Any(option => option.GetString() == "قابل اعمال نیست") ||
+                        !field.TryGetProperty("required", out var requiredPoint) ||
+                        requiredPoint.ValueKind != JsonValueKind.True ||
+                        !field.TryGetProperty("severity", out var pointSeverity) ||
+                        pointSeverity.ValueKind != JsonValueKind.String ||
+                        !SupportedSeverities.Contains(pointSeverity.GetString() ?? string.Empty) ||
+                        !TryGetString(field, "instruction", out _) ||
+                        !TryGetString(field, "acceptanceCriteria", out _))
+                    {
+                        error = $"Inspection point '{code}' must be mandatory, define all three outcomes, severity, instructions and acceptance criteria.";
+                        return false;
+                    }
+                }
+                else if (style == "measurement")
+                {
+                    if (dataType is not ("decimal" or "integer") ||
+                        !TryGetString(field, "unit", out _) ||
+                        !TryGetString(field, "instruction", out _) ||
+                        !TryGetString(field, "acceptanceCriteria", out _))
+                    {
+                        error = $"Measurement field '{code}' must be numeric and define a unit, instruction and acceptance criteria.";
+                        return false;
+                    }
+                }
+                else
+                {
+                    error = $"Field '{code}' uses unsupported responseStyle '{style}'.";
                     return false;
                 }
             }
