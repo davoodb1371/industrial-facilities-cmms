@@ -77,7 +77,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.Cookie.Name = "__Host-Daberia.Auth";
+    options.Cookie.Name = builder.Environment.IsDevelopment() ? "Daberia.Auth" : "__Host-Daberia.Auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
@@ -90,7 +90,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddAntiforgery(options =>
 {
-    options.Cookie.Name = "__Host-Daberia.Antiforgery";
+    options.Cookie.Name = builder.Environment.IsDevelopment() ? "Daberia.Antiforgery" : "__Host-Daberia.Antiforgery";
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
