@@ -88,6 +88,7 @@ if (openIddictServerEnabled)
             .SetAuthorizationEndpointUris("/connect/authorize")
             .SetTokenEndpointUris("/connect/token")
             .SetRevocationEndpointUris("/connect/revoke")
+            .SetEndSessionEndpointUris("/connect/endsession")
             .AllowAuthorizationCodeFlow()
             .AllowRefreshTokenFlow()
             .RequireProofKeyForCodeExchange()
@@ -118,7 +119,8 @@ if (openIddictServerEnabled)
         }
 
         options.UseAspNetCore()
-            .EnableAuthorizationEndpointPassthrough();
+            .EnableAuthorizationEndpointPassthrough()
+            .EnableEndSessionEndpointPassthrough();
     });
 
     openIddictBuilder.AddValidation(options =>
