@@ -448,7 +448,7 @@ public sealed class WorkOrderTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
         var orders = await listResponse.Content.ReadFromJsonAsync<List<WorkOrderResponse>>(JsonOptions);
         Assert.NotNull(orders);
-        Assert.Single(orders.Where(order => order.WorkOrderNumber == number));
+        Assert.Single(orders, order => order.WorkOrderNumber == number);
     }
 
     [Fact]
