@@ -1,20 +1,28 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading.RateLimiting;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Features.Access;
 using IndustrialFacilities.Api.Features.Development;
 using IndustrialFacilities.Api.Features.Forms;
 using IndustrialFacilities.Api.Features.Intelligence;
+using IndustrialFacilities.Api.Features.Identity;
 using IndustrialFacilities.Api.Features.PreventiveMaintenance;
 using IndustrialFacilities.Api.Features.ReferencePlant;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Infrastructure;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Abstractions;
+using OpenIddict.Server.AspNetCore;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,15 +55,81 @@ builder.Services.AddHttpClient("maintenance-ai", client =>
 builder.Services.AddDbContext<FacilitiesDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+builder.Services.AddDbContext<AuthenticationDbContext>(options =>
+    options.UseNpgsql(connectionString).UseOpenIddict<Guid>());
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.SignIn.RequireConfirmedEmail = true;
+    options.Password.RequiredLength = 12;
+    options.Password.RequireDigit = true;
+    options.Password.RequireLowercase = true;
+    options.Password.RequireUppercase = true;
+    options.Password.RequireNonAlphanumeric = true;
+    options.Lockout.AllowedForNewUsers = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+})
+.AddEntityFrameworkStores<AuthenticationDbContext>()
+.AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "__Host-Daberia.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+    options.LoginPath = "/auth/login";
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "__Host-Daberia.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.FormFieldName = "__RequestVerificationToken";
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("identity-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+
+builder.Services.AddScoped<OpenIddictRegistrationSeeder>();
+builder.Services.AddScoped<IdentityBootstrapService>();
+
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
 });
 
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddAuthentication(options =>
+{
+    // API requests use bearer tokens by default. Interactive OIDC endpoints explicitly
+    // authenticate the Identity application cookie.
+    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+}).AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
@@ -117,6 +191,86 @@ builder.Services
             };
         }
     });
+
+var oidcEnabled = builder.Configuration.GetValue<bool>("Identity:Oidc:Enabled");
+if (oidcEnabled)
+{
+    var authority = builder.Configuration["Authentication:Authority"];
+    if (!Uri.TryCreate(authority, UriKind.Absolute, out var issuerUri) ||
+        string.IsNullOrWhiteSpace(issuerUri.Host))
+    {
+        throw new InvalidOperationException(
+            "Identity:Oidc:Enabled requires Authentication:Authority to be an absolute issuer URL.");
+    }
+
+    var issuer = new Uri(authority!.EndsWith("/", StringComparison.Ordinal) ? authority : authority + "/");
+
+    builder.Services.AddOpenIddict()
+        .AddCore(options =>
+        {
+            options.UseEntityFrameworkCore()
+                .UseDbContext<AuthenticationDbContext>()
+                .ReplaceDefaultEntities<Guid>();
+        })
+        .AddServer(options =>
+        {
+            options.SetIssuer(issuer)
+                .SetAuthorizationEndpointUris("/connect/authorize")
+                .SetTokenEndpointUris("/connect/token")
+                .SetEndSessionEndpointUris("/connect/endsession")
+                .SetRevocationEndpointUris("/connect/revocation");
+
+            options.AllowAuthorizationCodeFlow()
+                .AllowRefreshTokenFlow()
+                .RequireProofKeyForCodeExchange();
+
+            options.RegisterScopes(
+                Scopes.OpenId,
+                Scopes.Profile,
+                Scopes.Email,
+                Scopes.Roles,
+                Scopes.OfflineAccess,
+                "daberia_api");
+
+            options.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(5))
+                .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
+                .SetRefreshTokenLifetime(TimeSpan.FromDays(14))
+                .SetRefreshTokenReuseLeeway(TimeSpan.FromSeconds(30))
+                .DisableAccessTokenEncryption();
+
+            if (builder.Environment.IsDevelopment())
+            {
+                options.AddDevelopmentSigningCertificate()
+                    .AddDevelopmentEncryptionCertificate();
+            }
+            else
+            {
+                var signingCertificate = OpenIddictCertificateLoader.Load(
+                    builder.Configuration,
+                    "Identity:Oidc:SigningCertificate");
+                var encryptionCertificate = OpenIddictCertificateLoader.Load(
+                    builder.Configuration,
+                    "Identity:Oidc:EncryptionCertificate");
+
+                if (string.Equals(
+                    signingCertificate.Thumbprint,
+                    encryptionCertificate.Thumbprint,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        "Production OIDC signing and encryption certificates must be different certificates.");
+                }
+
+                options.AddSigningCertificate(signingCertificate)
+                    .AddEncryptionCertificate(encryptionCertificate);
+            }
+
+            options.UseAspNetCore()
+                .EnableAuthorizationEndpointPassthrough()
+                .EnableTokenEndpointPassthrough()
+                .EnableEndSessionEndpointPassthrough();
+        });
+}
 
 builder.Services.AddAuthorization(options =>
 {
@@ -191,6 +345,8 @@ builder.Services.AddAuthorization(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<RequestIdempotencyMiddleware>();
@@ -230,12 +386,40 @@ app.MapMaintenanceIntelligenceEndpoints();
 app.MapPreventiveMaintenanceEndpoints();
 app.MapReferencePlantEndpoints();
 app.MapDevelopmentAuthEndpoints(builder.Configuration, app.Environment);
+if (oidcEnabled)
+{
+    app.MapIdentityEndpoints();
+}
 
 if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
     await migrator.ApplyAsync();
+
+    if (oidcEnabled)
+    {
+        var seeder = scope.ServiceProvider.GetRequiredService<OpenIddictRegistrationSeeder>();
+        await seeder.SeedAsync();
+    }
+    return;
+}
+
+if (args.Contains("--bootstrap-tenant-admin", StringComparer.OrdinalIgnoreCase))
+{
+    if (!oidcEnabled)
+        throw new InvalidOperationException("--bootstrap-tenant-admin requires Identity:Oidc:Enabled=true.");
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var migrator = scope.ServiceProvider.GetRequiredService<SchemaMigrator>();
+    await migrator.ApplyAsync();
+
+    var seeder = scope.ServiceProvider.GetRequiredService<OpenIddictRegistrationSeeder>();
+    await seeder.SeedAsync();
+
+    var bootstrap = scope.ServiceProvider.GetRequiredService<IdentityBootstrapService>();
+    await bootstrap.BootstrapTenantAdminAsync();
+    Console.WriteLine("DABERIA TenantAdmin bootstrap completed. The password was not logged.");
     return;
 }
 
