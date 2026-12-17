@@ -336,11 +336,12 @@ class _MemberRoleDialog extends StatefulWidget {
 
 class _MemberRoleDialogState extends State<_MemberRoleDialog> {
   bool _validEmail(String value) =>
-      RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
+      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value);
+
+  late final TextEditingController _userId;
   late final TextEditingController _displayName;
   late final TextEditingController _email;
   late final Set<String> _roles;
-
   static const _rolesCatalog = <(String, String, String)>[
     ('TenantAdmin', 'مدیر سازمان', 'مدیریت اعضا و همه دسترسی‌ها'),
     ('AssetManager', 'مدیر دارایی', 'مدیریت تجهیزات و دستورکارها'),
@@ -355,7 +356,11 @@ class _MemberRoleDialogState extends State<_MemberRoleDialog> {
     _userId = TextEditingController(text: widget.userId ?? '');
     _displayName = TextEditingController(text: widget.displayName ?? '');
     _email = TextEditingController(text: widget.email ?? '');
-    _roles = Set<String>.from(widget.roles);
+    _roles = Set<String>.from(
+      widget.roles.isEmpty && widget.userId == null
+          ? const ['Technician']
+          : widget.roles,
+    );
   }
 
   @override
