@@ -379,6 +379,7 @@ public static class AccessManagementEndpoints
     private static async Task<IResult> RevokeMember(
         Guid userId,
         FacilitiesDbContext db,
+        UserManager<ApplicationUser> users,
         IOpenIddictAuthorizationManager authorizations,
         RequestActor actor,
         HttpContext httpContext,
@@ -413,6 +414,20 @@ public static class AccessManagementEndpoints
         // old refresh token cannot become usable again if the membership is reactivated.
         // This intentionally signs the user out of all tenants on all clients.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var targetUser = await users.FindByIdAsync(userId.ToString("D"));
+        if (targetUser is not null)
+        {
+            var stampResult = await users.UpdateSecurityStampAsync(targetUser);
+            if (!stampResult.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.Conflict(new
+                {
+                    error = "نشست‌های Identity کاربر به‌طور کامل باطل نشدند؛ عملیات لغو عضویت انجام نشد."
+                });
+            }
+        }
+
         var revokedAuthorizationCount = 0;
         await foreach (var authorization in authorizations.FindBySubjectAsync(
             userId.ToString("D"),
