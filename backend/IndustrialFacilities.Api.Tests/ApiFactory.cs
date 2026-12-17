@@ -7,11 +7,14 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace IndustrialFacilities.Api.Tests;
 
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
+    protected virtual bool OpenIddictServerEnabledForTests => false;
+    protected virtual bool UseTestAuthenticationForIntegrationTests => true;
     public static readonly Guid TenantA = Guid.Parse("11111111-1111-4111-8111-111111111111");
     public static readonly Guid TenantB = Guid.Parse("22222222-2222-4222-8222-222222222222");
     public static readonly Guid SiteA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
@@ -33,6 +36,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Authentication:DevelopmentIssuer"] = "ifcmms-local-demo",
                 ["Authentication:DevelopmentAudience"] = "ifcmms-local-client",
                 ["Demo:EnableLocalLogin"] = "true",
+                // The hosted scheduler is disabled in integration tests; tests control DB setup explicitly.
+                ["PreventiveMaintenance:SchedulerEnabled"] = "false",
+                ["Idempotency:CleanupEnabled"] = "false",
+                ["OpenIddict:ServerEnabled"] = OpenIddictServerEnabledForTests.ToString(),
+                ["Email:PublicBaseUrl"] = "https://localhost",
                 ["DevelopmentAuth:Username"] = "demo-admin",
                 ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
                 ["DevelopmentAuth:UserId"] = "99999999-9999-4999-8999-999999999999",
@@ -42,14 +50,22 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.AddAuthentication(options =>
+            services.RemoveAll<ITransactionalEmailSender>();
+            services.AddSingleton<TestTransactionalEmailSender>();
+            services.AddSingleton<ITransactionalEmailSender>(
+                provider => provider.GetRequiredService<TestTransactionalEmailSender>());
+
+            if (UseTestAuthenticationForIntegrationTests)
             {
-                options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
-                options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
-                options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
-            })
-            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
-                TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+                services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
+                    options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
+                    options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
+                })
+                .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
+                    TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+            }
         });
     }
 
@@ -117,7 +133,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         await db.Database.ExecuteSqlRawAsync(
             """
             TRUNCATE TABLE
+                "AspNetUserTokens",
+                "AspNetUserLogins",
+                "AspNetUserRoles",
+                "AspNetUserClaims",
+                "AspNetRoleClaims",
+                "AspNetUsers",
+                "AspNetRoles",
+                "OpenIddictTokens",
+                "OpenIddictAuthorizations",
+                "OpenIddictScopes",
+                "OpenIddictApplications",
                 "FormSubmissions",
+                "IdempotencyRecords",
                 "ControlledFormTemplates",
                 "PreventiveMaintenanceOccurrences",
                 "PreventiveMaintenancePlans",

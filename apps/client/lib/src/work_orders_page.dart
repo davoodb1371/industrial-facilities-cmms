@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'asset_workbench_page.dart';
+import 'forms_documents_page.dart';
 
 class WorkOrdersPage extends StatefulWidget {
   const WorkOrdersPage({super.key, this.typeFilter});
@@ -20,12 +21,15 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _templates = [];
+  List<Map<String, dynamic>> _assetTypes = [];
   List<Map<String, dynamic>> _assignees = [];
   String _statusFilter = 'active';
   String? _assetFilterId;
   bool _assignedToMe = false;
   bool _overdueOnly = false;
   bool _loading = false;
+  int _offlinePendingCount = 0;
+  int _offlineBlockedCount = 0;
 
   @override
   void initState() {
@@ -79,6 +83,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
+      var syncSummary = const OfflineSyncSummary();
+      try {
+        syncSummary = await api.syncPendingOfflineOperations();
+      } catch (_) {
+        // Keep cached work orders visible when the secure outbox cannot be read.
+      }
       final results = await Future.wait([
         api.listWorkOrders(
           assetId: _assetFilterId,
@@ -89,6 +99,20 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         api.listAssetRegistry(),
         api.listFormTemplates(includeInactive: true),
       ]);
+      var assetTypes = <Map<String, dynamic>>[];
+      try {
+        final families = await api.listAssetFamilies();
+        final typeLists = await Future.wait(
+          families.map((family) => api.listAssetTypes(family['id'].toString())),
+        );
+        for (var index = 0; index < typeLists.length; index++) {
+          assetTypes.addAll(typeLists[index].map(
+            (assetType) => {...assetType, 'familyCode': families[index]['code']},
+          ));
+        }
+      } catch (_) {
+        // Equipment-scoped forms remain protected by server validation when type lookup fails.
+      }
       List<Map<String, dynamic>> assignees = [];
       try {
         assignees = await api.listWorkOrderAssignees();
@@ -101,13 +125,67 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         _sites = results[1];
         _assets = results[2];
         _templates = results[3];
+        _assetTypes = assetTypes;
         _assignees = assignees;
+        _offlinePendingCount = syncSummary.pendingCount;
+        _offlineBlockedCount = syncSummary.blockedCount;
       });
     } catch (error) {
       _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String? _assetTypeCodeForAsset(String? assetId) {
+    if (assetId == null) return null;
+    Map<String, dynamic>? asset;
+    for (final item in _assets) {
+      if (item['id'].toString() == assetId) {
+        asset = item;
+        break;
+      }
+    }
+    if (asset == null) return null;
+    for (final type in _assetTypes) {
+      if (type['id'].toString() == asset['assetTypeId']?.toString()) {
+        return type['code']?.toString().trim().toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _templatesForAsset(String? assetId) {
+    final typeCode = _assetTypeCodeForAsset(assetId);
+    return _templates.where((template) {
+      if (template['isActive'] == false) return false;
+      final schema = template['schema'] as Map? ?? const {};
+      final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
+          .map((value) => value.toString().trim().toUpperCase())
+          .where((value) => value.isNotEmpty)
+          .toSet();
+      if (codes.isEmpty) return true;
+      return typeCode != null && codes.contains(typeCode);
+    }).toList(growable: false);
+  }
+
+  Map<String, dynamic>? _recommendedTemplateForAsset(String? assetId) {
+    final candidates = _templatesForAsset(assetId);
+    final typeCode = _assetTypeCodeForAsset(assetId);
+    if (typeCode != null) {
+      for (final template in candidates) {
+        final schema = template['schema'] as Map? ?? const {};
+        final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
+            .map((value) => value.toString().trim().toUpperCase());
+        if (codes.contains(typeCode)) return template;
+      }
+    }
+    for (final template in candidates) {
+      final schema = template['schema'] as Map? ?? const {};
+      final codes = schema['applicableAssetTypeCodes'] as List? ?? const [];
+      if (codes.isEmpty) return template;
+    }
+    return candidates.isEmpty ? null : candidates.first;
   }
 
   Future<void> _createOrder() async {
@@ -124,6 +202,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     String? assetId;
     var type = widget.typeFilter ?? 'corrective';
     var priority = 'medium';
+    String? formTemplateId = _recommendedTemplateForAsset(null)?['id']?.toString();
 
     final body = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -131,7 +210,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('ثبت درخواست / دستورکار'),
           content: SizedBox(
-            width: 520,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 520.0)
+                .toDouble(),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -160,6 +241,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       if (value != null) setDialogState(() {
                         siteId = value;
                         assetId = null;
+                        formTemplateId =
+                            _recommendedTemplateForAsset(null)?['id']?.toString();
                       });
                     },
                   ),
@@ -183,8 +266,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 ),
                               )),
                     ],
-                    onChanged: (value) =>
-                        setDialogState(() => assetId = value),
+                    onChanged: (value) => setDialogState(() {
+                      assetId = value;
+                      formTemplateId =
+                          _recommendedTemplateForAsset(value)?['id']?.toString();
+                    }),
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: type,
@@ -202,9 +288,99 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           value: 'overhaul', child: Text('تعمیرات اساسی / اورهال')),
                     ],
                     onChanged: (value) {
-                      if (value != null) setDialogState(() => type = value);
+                      if (value != null) setDialogState(() {
+                        type = value;
+                        if (type == 'inspection' && formTemplateId == null) {
+                          formTemplateId =
+                              _recommendedTemplateForAsset(assetId)?['id']?.toString();
+                        }
+                      });
                     },
                   ),
+                  if (_templatesForAsset(assetId).isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F6F6),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCE9E9)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.fact_check_rounded,
+                                  size: 18, color: Color(0xFF16777A)),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'چک‌لیست اجرایی متناسب با تجهیز',
+                                  style: TextStyle(
+                                    color: Color(0xFF17434D),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String?>(
+                            initialValue: formTemplateId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'قالب فرم / بازرسی',
+                              helperText:
+                                  'قالب‌های مخصوص نوع تجهیز و قالب عمومی قابل انتخاب‌اند.',
+                            ),
+                            items: [
+                              if (type != 'inspection')
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('بدون فرم متصل'),
+                                ),
+                              ..._templatesForAsset(assetId).map(
+                                (template) => DropdownMenuItem<String?>(
+                                  value: template['id'].toString(),
+                                  child: Text(
+                                    (template['title'] ?? '').toString() +
+                                        ' • ' +
+                                        (template['code'] ?? '').toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) => setDialogState(
+                              () => formTemplateId = value,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (type == 'inspection') ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF5F0),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFF0D7C8)),
+                      ),
+                      child: const Text(
+                        'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
+                        style: TextStyle(
+                          color: Color(0xFF965A34),
+                          fontSize: 10,
+                          height: 1.65,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: priority,
                     decoration: const InputDecoration(labelText: 'اولویت'),
@@ -232,11 +408,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
             FilledButton(
               onPressed: () {
                 if (title.text.trim().isEmpty) return;
+                final compatibleTemplateSelected = _templatesForAsset(assetId)
+                    .any((template) => template['id'].toString() == formTemplateId);
+                if (type == 'inspection' &&
+                    (formTemplateId == null || !compatibleTemplateSelected)) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('برای دستورکار بازرسی، چک‌لیست سازگار با تجهیز را انتخاب کنید.'),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(dialogContext, {
                   'workOrderNumber':
                       'WO-' + DateTime.now().microsecondsSinceEpoch.toString(),
                   'siteId': siteId,
                   'assetId': assetId,
+                  'formTemplateId': formTemplateId,
                   'title': title.text.trim(),
                   'description': description.text.trim().isEmpty
                       ? null
@@ -261,7 +449,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     try {
       await api.createWorkOrder(body);
       await _load();
-      _message('دستورکار با موفقیت ثبت شد.');
+      _message('دستورکار با فرم اجرایی متصل ثبت شد.');
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -286,7 +474,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('ارجاع دستورکار به نیروی اجرایی'),
           content: SizedBox(
-            width: 460,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 460.0)
+                .toDouble(),
             child: DropdownButtonFormField<String>(
               initialValue: selectedUserId,
               isExpanded: true,
@@ -457,8 +647,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext) => AlertDialog(
           title: Text('سوابق دستورکار ' + (order['workOrderNumber'] ?? '').toString()),
           content: SizedBox(
-            width: 520,
-            height: 420,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 520.0)
+                .toDouble(),
+            height: (MediaQuery.sizeOf(dialogContext).height * .58)
+                .clamp(240.0, 420.0)
+                .toDouble(),
             child: history.isEmpty
                 ? const Center(child: Text('سابقه‌ای برای این دستورکار ثبت نشده است.'))
                 : ListView.separated(
@@ -647,20 +841,24 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       _message('برای این دستورکار فرم اجرایی فعال متصل نشده است.');
       return;
     }
-    final values = await showDialog<Map<String, dynamic>>(
+    final submission = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _WorkOrderExecutionFormDialog(template: template),
+      builder: (_) => FormSubmissionDialog(
+        template: template,
+        sites: _sites,
+        assets: _assets,
+        assetTypes: _assetTypes,
+        workOrders: _orders,
+        initialSiteId: order['siteId']?.toString(),
+        initialAssetId: order['assetId']?.toString(),
+        initialWorkOrderId: order['id']?.toString(),
+        lockContext: true,
+      ),
     );
-    if (values == null || !mounted) return;
+    if (submission == null || !mounted) return;
     await _runAction(
-      () => api.createFormSubmission({
-        'templateId': template['id'],
-        'siteId': order['siteId'],
-        'assetId': order['assetId'],
-        'workOrderId': order['id'],
-        'values': values,
-      }),
-      'فرم برگشتی تکنسین به همین دستورکار متصل و در سوابق ثبت شد.',
+      () => api.createFormSubmission(submission),
+      'گزارش بازرسی به همان دستورکار و تجهیز متصل و در سوابق ثبت شد.',
     );
   }
 
@@ -700,9 +898,17 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   ) async {
     setState(() => _loading = true);
     try {
-      await action();
+      final result = await action();
       await _load();
-      _message(successMessage);
+      if (result['queuedOffline'] == true) {
+        _message(_offlineBlockedCount > 0
+            ? 'عملیات روی دستگاه ذخیره شد؛ یک تعارض نیازمند بررسی وجود دارد.'
+            : _offlinePendingCount > 0
+                ? 'عملیات روی دستگاه ذخیره شد؛ هنوز به سرور ارسال نشده است.'
+                : 'عملیات ذخیره محلی و سپس همگام‌سازی شد.');
+      } else {
+        _message(successMessage);
+      }
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -914,6 +1120,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               if (_api == null) _connectionPanel(),
               if (_loading) const LinearProgressIndicator(),
               if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
+              if (_offlinePendingCount > 0 || _offlineBlockedCount > 0)
+                _offlineOutboxBanner(),
               if (_api != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -1256,6 +1464,40 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         visualDensity: VisualDensity.compact,
       );
 
+  Widget _offlineOutboxBanner() {
+    final parts = <String>[];
+    if (_offlinePendingCount > 0) {
+      parts.add('عملیات در انتظار ارسال: $_offlinePendingCount');
+    }
+    if (_offlineBlockedCount > 0) {
+      parts.add('عملیات متعارض/ناموفق: $_offlineBlockedCount');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: Card(
+        color: const Color(0xFFFFF4DE),
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.sync_problem, color: Color(0xFF9B6417)),
+          title: Text(
+            parts.join(' • '),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+          subtitle: const Text(
+            'تا زمان همگام‌سازی، وضعیت نهایی عملیات روی سرور تأیید نشده است.',
+            style: TextStyle(fontSize: 11),
+          ),
+          trailing: IconButton(
+            tooltip: 'تلاش دوباره برای همگام‌سازی',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.sync),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _offlineCacheBanner() => const Card(
         color: Color(0xFFFFF3CD),
         child: ListTile(
@@ -1297,176 +1539,3 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         ),
       );
 }
-class _WorkOrderExecutionFormDialog extends StatefulWidget {
-  const _WorkOrderExecutionFormDialog({required this.template});
-
-  final Map<String, dynamic> template;
-
-  @override
-  State<_WorkOrderExecutionFormDialog> createState() => _WorkOrderExecutionFormDialogState();
-}
-
-class _WorkOrderExecutionFormDialogState extends State<_WorkOrderExecutionFormDialog> {
-  final Map<String, TextEditingController> _controllers = {};
-  final Map<String, String?> _selections = {};
-  final Map<String, bool> _booleans = {};
-  final Set<String> _touchedBooleans = {};
-
-  List<Map<String, dynamic>> get _fields =>
-      ((widget.template['schema'] as Map?)?['fields'] as List? ?? const [])
-          .map((field) => Map<String, dynamic>.from(field as Map))
-          .toList();
-
-  @override
-  void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  void _save() {
-    final values = <String, dynamic>{};
-    for (final field in _fields) {
-      final code = field['code'].toString();
-      final label = field['label'].toString();
-      final type = field['dataType'].toString();
-      final required = field['required'] == true;
-      if (type == 'boolean') {
-        if (required || _touchedBooleans.contains(code)) {
-          values[code] = _booleans[code] ?? false;
-        }
-        continue;
-      }
-      if (type == 'enum') {
-        final value = _selections[code];
-        if (required && (value == null || value.isEmpty)) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فیلد «' + label + '» را انتخاب کنید.')));
-          return;
-        }
-        if (value != null && value.isNotEmpty) values[code] = value;
-        continue;
-      }
-      final raw = _controllers.putIfAbsent(code, TextEditingController.new).text.trim();
-      if (raw.isEmpty) {
-        if (required) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فیلد الزامی «' + label + '» تکمیل نشده است.')));
-          return;
-        }
-        continue;
-      }
-      if (type == 'integer') {
-        final parsed = int.tryParse(raw);
-        if (parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مقدار «' + label + '» باید عدد صحیح باشد.')));
-          return;
-        }
-        values[code] = parsed;
-      } else if (type == 'decimal') {
-        final parsed = double.tryParse(raw.replaceAll(',', '.'));
-        if (parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مقدار «' + label + '» باید عددی باشد.')));
-          return;
-        }
-        values[code] = parsed;
-      } else if (type == 'date') {
-        final parsed = DateTime.tryParse(raw);
-        if (parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تاریخ «' + label + '» باید YYYY-MM-DD باشد.')));
-          return;
-        }
-        values[code] = parsed.toIso8601String().substring(0, 10);
-      } else {
-        values[code] = raw;
-      }
-    }
-    Navigator.of(context).pop(values);
-  }
-
-  Widget _field(Map<String, dynamic> field) {
-    final code = field['code'].toString();
-    final label = field['label'].toString() + (field['required'] == true ? ' *' : '');
-    final type = field['dataType'].toString();
-    if (type == 'boolean') {
-      return SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        value: _booleans[code] ?? false,
-        onChanged: (value) => setState(() {
-          _booleans[code] = value;
-          _touchedBooleans.add(code);
-        }),
-      );
-    }
-    if (type == 'enum') {
-      final options = (field['options'] as List? ?? const []).map((x) => x.toString()).toList();
-      final selected = _selections[code];
-      return DropdownButtonFormField<String?>(
-        initialValue: selected,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          if (field['required'] != true)
-            const DropdownMenuItem<String?>(value: null, child: Text('انتخاب نشده')),
-          ...options.map((value) => DropdownMenuItem<String?>(value: value, child: Text(value))),
-        ],
-        onChanged: (value) => setState(() => _selections[code] = value),
-      );
-    }
-    final controller = _controllers.putIfAbsent(code, TextEditingController.new);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: TextField(
-        controller: controller,
-        keyboardType: type == 'integer'
-            ? TextInputType.number
-            : type == 'decimal'
-                ? const TextInputType.numberWithOptions(decimal: true)
-                : TextInputType.text,
-        minLines: type == 'text' ? 2 : 1,
-        maxLines: type == 'text' ? 4 : 1,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: type == 'date' ? 'YYYY-MM-DD' : null,
-          border: const OutlineInputBorder(),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text('ثبت فرم برگشتی — ' + widget.template['title'].toString()),
-          content: SizedBox(
-            width: 620,
-            height: 560,
-            child: ListView(
-              children: [
-                Text(
-                  widget.template['code'].toString() + '  •  نسخه ' + widget.template['version'].toString(),
-                  style: const TextStyle(color: Color(0xFF71858E), fontSize: 11),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'اطلاعات را از برگه تکمیل‌شده تکنسین وارد کنید. مقادیر اندازه‌گیری‌شده باید همراه واحد، محل/شرایط اندازه‌گیری و مرجع پذیرش ثبت شوند.',
-                  style: TextStyle(fontSize: 11, height: 1.6),
-                ),
-                const Divider(height: 22),
-                for (final field in _fields) _field(field),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
-            FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('ثبت فرم و اتصال به دستورکار'),
-            ),
-          ],
-        ),
-      );
-}
-

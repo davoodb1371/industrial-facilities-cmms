@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'access_management_page.dart';
 import 'api_client.dart';
+import 'oidc_auth_service.dart';
 import 'asset_registry_page.dart';
 import 'dashboard_visuals.dart';
 import 'forms_documents_page.dart';
@@ -24,18 +27,166 @@ class _AppHomePageState extends State<AppHomePage> {
   bool _loading = false;
   bool _connected = false;
   DateTime? _lastUpdated;
+  bool _sessionAvailable = false;
+  bool _authBusy = false;
+  String? _authError;
+  final TextEditingController _issuerController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    if (Platform.isWindows) _issuerController.text = DemoApiSession.baseUrl;
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDashboard());
   }
 
   Future<void> _restoreDashboard() async {
-    await DemoApiSession.restoreSession();
-    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
-    await _loadDashboard();
+    final restored = await DemoApiSession.restoreSession();
+    if (!mounted) return;
+    setState(() => _sessionAvailable = restored);
+    if (restored) {
+      if (_issuerController.text.trim().isEmpty) _issuerController.text = DemoApiSession.baseUrl;
+      await _loadDashboard();
+    }
   }
+
+  Future<void> _signIn() async {
+    final issuer = _issuerController.text.trim();
+    if (issuer.isEmpty) {
+      setState(() => _authError = 'نشانی سرور سازمان را وارد کنید.');
+      return;
+    }
+    setState(() { _authBusy = true; _authError = null; });
+    try {
+      final tokens = await DaberiaOidcAuthService.authorize(issuer);
+      await DemoApiSession.configureOidc(issuer: issuer, tokens: tokens);
+      if (!mounted) return;
+      setState(() => _sessionAvailable = true);
+      await _loadDashboard();
+    } catch (error) {
+      if (mounted) setState(() => _authError = error.toString());
+    } finally {
+      if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
+  Future<void> _signInLocalDemo() async {
+    final url = _issuerController.text.trim();
+    if (!DemoApiSession.canUseLocalDemoAt(url)) {
+      setState(() => _authError = 'ورود دمو فقط به API محلی ویندوز در 127.0.0.1:5080 مجاز است.');
+      return;
+    }
+    setState(() { _authBusy = true; _authError = null; });
+    try {
+      final token = await requestDevelopmentToken(
+        baseUrl: url,
+        username: 'demo-admin',
+        password: 'Demo-Only-2026!',
+      );
+      await DemoApiSession.configure(url: url, token: token, localDemo: true);
+      if (!mounted) return;
+      setState(() => _sessionAvailable = true);
+      await _loadDashboard();
+    } catch (error) {
+      if (mounted) setState(() => _authError = error.toString());
+    } finally {
+      if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    final serverRevoked = await DemoApiSession.signOut();
+    if (!mounted) return;
+    setState(() {
+      _sessionAvailable = false;
+      _connected = false;
+      _assets = [];
+      _orders = [];
+      _duePlans = [];
+      _lastUpdated = null;
+    });
+    if (!serverRevoked && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('نشست از این دستگاه پاک شد، اما سرور در دسترس نبود و ابطال آنلاین تأیید نشد.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _issuerController.dispose();
+    super.dispose();
+  }
+
+  Widget _authenticationGate(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFDCE6EA)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.factory_rounded, size: 44, color: Color(0xFF16877F)),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'ورود به DABERIA',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 22),
+                  TextField(
+                    controller: _issuerController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'نشانی سرور سازمان',
+                      hintText: 'https://cmms.example.com',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() => _authError = null),
+                  ),
+                  if (_authError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _authError!,
+                      style: const TextStyle(color: Colors.red),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  ElevatedButton.icon(
+                    onPressed: _authBusy ? null : _signIn,
+                    icon: _authBusy
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.lock_open_rounded),
+                    label: const Text('ورود سازمانی امن'),
+                  ),
+                  if (Platform.isWindows && DemoApiSession.canUseLocalDemoAt(_issuerController.text)) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _authBusy ? null : _signInLocalDemo,
+                      icon: const Icon(Icons.developer_mode_rounded),
+                      label: const Text('ورود دمو محلی (توسعه)'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _loadDashboard() async {
     if (DemoApiSession.bearerToken.isEmpty) {
@@ -149,17 +300,25 @@ class _AppHomePageState extends State<AppHomePage> {
               ],
             ),
             actions: [
-              IconButton(
-                tooltip: 'به‌روزرسانی داشبورد',
-                onPressed: _loading ? null : _loadDashboard,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
+              if (_sessionAvailable)
+                IconButton(
+                  tooltip: 'به‌روزرسانی داشبورد',
+                  onPressed: _loading ? null : _loadDashboard,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              if (_sessionAvailable)
+                IconButton(
+                  tooltip: 'خروج از حساب',
+                  onPressed: _loading ? null : _signOut,
+                  icon: const Icon(Icons.logout_rounded),
+                ),
               const SizedBox(width: 8),
             ],
           ),
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
+                if (!_sessionAvailable) return _authenticationGate(context);
                 final isWide = constraints.maxWidth >= 1000;
                 final isTablet = constraints.maxWidth >= 650;
                 final horizontal = isWide ? 34.0 : (isTablet ? 26.0 : 16.0);

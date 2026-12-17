@@ -72,6 +72,34 @@ class IndustrialFacilitiesApp extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           ),
         ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: .65,
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
+            side: const BorderSide(color: Color(0xFFE5ECF0)),
+          ),
+        ),
+        listTileTheme: ListTileThemeData(
+          iconColor: teal,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+          minVerticalPadding: 9,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+        ),
+        dividerTheme: const DividerThemeData(
+          color: Color(0xFFE7EDF0),
+          thickness: 1,
+          space: 22,
+        ),
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: teal,
+          linearTrackColor: Color(0xFFE5EEF0),
+          circularTrackColor: Color(0xFFE5EEF0),
+        ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),

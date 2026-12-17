@@ -9,6 +9,9 @@ public static partial class SpecificationSchemaValidator
     private static readonly HashSet<string> SupportedTypes =
         ["text", "decimal", "integer", "boolean", "date", "enum"];
 
+    private static readonly HashSet<string> SupportedSeverities =
+        ["minor", "major", "critical"];
+
     public static bool TryValidateSchema(JsonElement schema, out string? error)
     {
         error = null;
@@ -19,6 +22,23 @@ public static partial class SpecificationSchemaValidator
         {
             error = "Specification schema must be an object containing a fields array.";
             return false;
+        }
+
+        if (schema.TryGetProperty("applicableAssetTypeCodes", out var applicableTypes))
+        {
+            if (applicableTypes.ValueKind != JsonValueKind.Array ||
+                applicableTypes.EnumerateArray().Any(item =>
+                    item.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(item.GetString()) ||
+                    item.GetString()!.Length > 40) ||
+                applicableTypes.EnumerateArray()
+                    .Select(item => item.GetString()!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count() != applicableTypes.GetArrayLength())
+            {
+                error = "applicableAssetTypeCodes must be an array of unique equipment type codes; an empty array means all equipment types.";
+                return false;
+            }
         }
 
         var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -54,6 +74,144 @@ public static partial class SpecificationSchemaValidator
             {
                 error = $"Enum field '{code}' must define at least one string option.";
                 return false;
+            }
+
+            if (!ValidateOptionalText(field, "section", 100, out error) ||
+                !ValidateOptionalText(field, "instruction", 800, out error) ||
+                !ValidateOptionalText(field, "unit", 24, out error) ||
+                !ValidateOptionalText(field, "acceptanceCriteria", 500, out error))
+            {
+                return false;
+            }
+
+            if (field.TryGetProperty("severity", out var severity) &&
+                (severity.ValueKind != JsonValueKind.String ||
+                 !SupportedSeverities.Contains(severity.GetString() ?? string.Empty)))
+            {
+                error = $"Field '{code}' has an unsupported severity. Use minor, major or critical.";
+                return false;
+            }
+
+            if (field.TryGetProperty("conditionalRequired", out var conditionalRequired) &&
+                conditionalRequired.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                error = $"Field '{code}' conditionalRequired must be a boolean.";
+                return false;
+            }
+
+            if (field.TryGetProperty("responseStyle", out var responseStyle))
+            {
+                if (responseStyle.ValueKind != JsonValueKind.String)
+                {
+                    error = $"Field '{code}' uses an invalid responseStyle.";
+                    return false;
+                }
+
+                var style = responseStyle.GetString();
+                if (style == "inspection-state")
+                {
+                    if (dataType != "enum" ||
+                        !field.TryGetProperty("options", out var responseOptions) ||
+                        responseOptions.ValueKind != JsonValueKind.Array ||
+                        !responseOptions.EnumerateArray().Any(option => option.GetString() == "مطلوب") ||
+                        !responseOptions.EnumerateArray().Any(option => option.GetString() == "نامطلوب") ||
+                        !responseOptions.EnumerateArray().Any(option => option.GetString() == "قابل اعمال نیست") ||
+                        !field.TryGetProperty("required", out var requiredPoint) ||
+                        requiredPoint.ValueKind != JsonValueKind.True ||
+                        !field.TryGetProperty("severity", out var pointSeverity) ||
+                        pointSeverity.ValueKind != JsonValueKind.String ||
+                        !SupportedSeverities.Contains(pointSeverity.GetString() ?? string.Empty) ||
+                        !TryGetString(field, "instruction", out _) ||
+                        !TryGetString(field, "acceptanceCriteria", out _))
+                    {
+                        error = $"Inspection point '{code}' must be mandatory, define all three outcomes, severity, instructions and acceptance criteria.";
+                        return false;
+                    }
+                }
+                else if (style == "measurement")
+                {
+                    if (dataType is not ("decimal" or "integer") ||
+                        !TryGetString(field, "unit", out _) ||
+                        !TryGetString(field, "instruction", out _) ||
+                        !TryGetString(field, "acceptanceCriteria", out _))
+                    {
+                        error = $"Measurement field '{code}' must be numeric and define a unit, instruction and acceptance criteria.";
+                        return false;
+                    }
+                }
+                else
+                {
+                    error = $"Field '{code}' uses unsupported responseStyle '{style}'.";
+                    return false;
+                }
+            }
+
+            if (field.TryGetProperty("noteRequiredFor", out var noteRequiredFor) &&
+                (noteRequiredFor.ValueKind != JsonValueKind.Array ||
+                 noteRequiredFor.GetArrayLength() == 0 ||
+                 noteRequiredFor.EnumerateArray().Any(option => option.ValueKind != JsonValueKind.String)))
+            {
+                error = $"Field '{code}' noteRequiredFor must be a non-empty array of strings.";
+                return false;
+            }
+
+            var hasConditionalParent = field.TryGetProperty("conditionalOnField", out var conditionalOnField);
+            var isConditionallyRequired = field.TryGetProperty("conditionalRequired", out var conditionalRequiredValue) &&
+                                          conditionalRequiredValue.ValueKind == JsonValueKind.True;
+            if ((hasConditionalParent &&
+                 (conditionalOnField.ValueKind != JsonValueKind.String ||
+                  !TryGetString(field, "conditionalOnValue", out _))) ||
+                (isConditionallyRequired && !hasConditionalParent))
+            {
+                error = $"Field '{code}' must define a valid conditional parent and value when conditionalRequired is enabled.";
+                return false;
+            }
+        }
+
+        var definitions = fields.EnumerateArray().ToDictionary(
+            field => field.GetProperty("code").GetString()!,
+            field => field,
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var field in definitions.Values)
+        {
+            var code = field.GetProperty("code").GetString()!;
+            if (field.TryGetProperty("noteField", out var noteField))
+            {
+                if (noteField.ValueKind != JsonValueKind.String ||
+                    !definitions.TryGetValue(noteField.GetString() ?? string.Empty, out var noteDefinition) ||
+                    noteDefinition.GetProperty("dataType").GetString() != "text" ||
+                    !noteDefinition.TryGetProperty("conditionalOnField", out var noteParent) ||
+                    noteParent.ValueKind != JsonValueKind.String ||
+                    !string.Equals(noteParent.GetString(), code, StringComparison.OrdinalIgnoreCase) ||
+                    !field.TryGetProperty("noteRequiredFor", out var requiredFor) ||
+                    requiredFor.ValueKind != JsonValueKind.Array ||
+                    !field.TryGetProperty("options", out var parentOptions) ||
+                    requiredFor.EnumerateArray().Any(requiredValue =>
+                        requiredValue.ValueKind != JsonValueKind.String ||
+                        !parentOptions.EnumerateArray().Any(option =>
+                            option.GetString() == requiredValue.GetString())) ||
+                    !noteDefinition.TryGetProperty("conditionalOnValue", out var noteCondition) ||
+                    noteCondition.ValueKind != JsonValueKind.String ||
+                    requiredFor.GetArrayLength() != 1 ||
+                    noteCondition.GetString() != requiredFor[0].GetString())
+                {
+                    error = $"Inspection field '{code}' references an invalid note field or noteRequiredFor option.";
+                    return false;
+                }
+            }
+
+            if (field.TryGetProperty("conditionalOnField", out var parentCode))
+            {
+                var parentName = parentCode.GetString() ?? string.Empty;
+                if (!definitions.TryGetValue(parentName, out var parentDefinition) ||
+                    parentDefinition.GetProperty("dataType").GetString() != "enum" ||
+                    !parentDefinition.GetProperty("options").EnumerateArray().Any(
+                        option => option.GetString() == field.GetProperty("conditionalOnValue").GetString()))
+                {
+                    error = $"Conditional field '{code}' references an unknown parent field or option.";
+                    return false;
+                }
             }
         }
 
@@ -104,11 +262,64 @@ public static partial class SpecificationSchemaValidator
             var code = definition.GetProperty("code").GetString()!;
             var required = definition.TryGetProperty("required", out var requiredElement) &&
                            requiredElement.ValueKind == JsonValueKind.True;
-            if (required && !values.TryGetProperty(code, out _))
+            var conditionMatches = IsConditionSatisfied(definition, values);
+            var conditionalRequired = definition.TryGetProperty("conditionalRequired", out var conditionalElement) &&
+                                      conditionalElement.ValueKind == JsonValueKind.True &&
+                                      conditionMatches;
+            if ((required || conditionalRequired) && !values.TryGetProperty(code, out _))
             {
                 error = $"Required specification '{code}' is missing.";
                 return false;
             }
+
+            if (definition.TryGetProperty("noteField", out var noteField) &&
+                values.TryGetProperty(code, out var response) &&
+                response.ValueKind == JsonValueKind.String &&
+                definition.TryGetProperty("noteRequiredFor", out var noteRequiredFor) &&
+                noteRequiredFor.EnumerateArray().Any(option => option.GetString() == response.GetString()))
+            {
+                var noteCode = noteField.GetString()!;
+                if (!values.TryGetProperty(noteCode, out var note) ||
+                    note.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(note.GetString()))
+                {
+                    error = $"A finding or action note is required for inspection point '{code}'.";
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsConditionSatisfied(JsonElement definition, JsonElement values)
+    {
+        if (!definition.TryGetProperty("conditionalOnField", out var parentCode) ||
+            !definition.TryGetProperty("conditionalOnValue", out var expectedValue) ||
+            parentCode.ValueKind != JsonValueKind.String ||
+            expectedValue.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        return values.TryGetProperty(parentCode.GetString()!, out var parentValue) &&
+               parentValue.ValueKind == JsonValueKind.String &&
+               parentValue.GetString() == expectedValue.GetString();
+    }
+
+    private static bool ValidateOptionalText(
+        JsonElement field,
+        string name,
+        int maximumLength,
+        out string? error)
+    {
+        error = null;
+        if (!field.TryGetProperty(name, out var value)) return true;
+        if (value.ValueKind != JsonValueKind.String ||
+            (value.GetString()?.Length ?? 0) > maximumLength)
+        {
+            error = $"Field metadata '{name}' must be a string of at most {maximumLength} characters.";
+            return false;
         }
 
         return true;

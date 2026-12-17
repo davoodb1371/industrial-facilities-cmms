@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'offline_operation_queue.dart';
+import 'oidc_auth_service.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -22,14 +27,72 @@ class DemoApiSession {
   static const _authModeKey = 'ifcmms.session.authMode';
   static const _localDemoAuthMode = 'local-demo';
   static const _manualAuthMode = 'manual';
+  static const _oidcAuthMode = 'oidc';
+  static const _refreshTokenKey = 'ifcmms.session.refreshToken';
+  static const _identityTokenKey = 'ifcmms.session.identityToken';
+  static const _oidcIssuerKey = 'ifcmms.session.oidcIssuer';
+  static const _accessTokenExpiryKey = 'ifcmms.session.accessTokenExpiry';
+  static const _identityUserIdKey = 'ifcmms.session.identityUserId';
+  static const _identityTenantIdKey = 'ifcmms.session.identityTenantId';
 
   static String baseUrl = 'http://127.0.0.1:5080';
   static String bearerToken = '';
   static bool offlineReadOnlyMode = false;
   static bool localDemoMode = false;
+  static bool oidcMode = false;
+  static String oidcIssuer = '';
+  static String refreshToken = '';
+  static String identityToken = '';
+  static DateTime? accessTokenExpiresAtUtc;
+  static String cacheUserId = '';
+  static String cacheTenantId = '';
   static bool _legacyLocalDemoCandidate = false;
 
-  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static String? get offlineSessionScope {
+    if (oidcMode) {
+      if (cacheUserId.isEmpty || cacheTenantId.isEmpty) return null;
+      return sha256
+          .convert(utf8.encode(baseUrl + '|' + cacheTenantId + '|' + cacheUserId))
+          .toString();
+    }
+    return offlineSessionScopeFor(baseUrl, bearerToken);
+  }
+
+  /// Returns a stable local cache namespace for the same API, tenant and user.
+  /// JWT timestamps, token IDs and signatures intentionally do not affect it.
+  static String? offlineSessionScopeFor(String url, String token) {
+    try {
+      final parts = token.trim().split('.');
+      if (parts.length != 3) return null;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (payload is! Map) return null;
+      final subject = payload['sub']?.toString();
+      final tenant = payload['tenant_id']?.toString();
+      if (subject == null || subject.isEmpty || tenant == null || tenant.isEmpty) {
+        return null;
+      }
+      final normalizedUrl = url.trim().replaceFirst(RegExp(r'/+$'), '');
+      return sha256
+          .convert(utf8.encode(normalizedUrl + '|' + tenant + '|' + subject))
+          .toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(
+      // Keep Android's RSA-OAEP key wrapping + AES-GCM data encryption.
+      // Back up an encrypted credential set before any future algorithm migration.
+      migrateOnAlgorithmChange: true,
+      migrateWithBackup: true,
+    ),
+    // Current Windows storage uses encrypted files with a key protected
+    // by the Windows Credential Manager; do not read legacy storage implicitly.
+    wOptions: WindowsOptions(useBackwardCompatibility: false),
+  );
   static void beginReadCycle() => offlineReadOnlyMode = false;
 
   static Future<void> configure({
@@ -41,7 +104,20 @@ class DemoApiSession {
     bearerToken = token.trim();
     offlineReadOnlyMode = false;
     localDemoMode = localDemo;
+    oidcMode = false;
+    oidcIssuer = '';
+    refreshToken = '';
+    identityToken = '';
+    accessTokenExpiresAtUtc = null;
+    cacheUserId = '';
+    cacheTenantId = '';
     _legacyLocalDemoCandidate = false;
+    await _secureStorage.delete(key: _refreshTokenKey);
+    await _secureStorage.delete(key: _identityTokenKey);
+    await _secureStorage.delete(key: _oidcIssuerKey);
+    await _secureStorage.delete(key: _accessTokenExpiryKey);
+    await _secureStorage.delete(key: _identityUserIdKey);
+    await _secureStorage.delete(key: _identityTenantIdKey);
     await _secureStorage.write(key: 'ifcmms.session.baseUrl', value: baseUrl);
     await _secureStorage.write(key: _authModeKey, value: localDemo ? _localDemoAuthMode : _manualAuthMode);
     if (localDemo) {
@@ -57,15 +133,36 @@ class DemoApiSession {
       final savedUrl = await _secureStorage.read(key: 'ifcmms.session.baseUrl');
       final savedAuthMode = await _secureStorage.read(key: _authModeKey);
       final savedToken = await _secureStorage.read(key: 'ifcmms.session.bearerToken');
+      final savedRefreshToken = await _secureStorage.read(key: _refreshTokenKey);
+      final savedIdentityToken = await _secureStorage.read(key: _identityTokenKey);
+      final savedIssuer = await _secureStorage.read(key: _oidcIssuerKey);
+      final savedExpiry = await _secureStorage.read(key: _accessTokenExpiryKey);
+      final savedIdentityUserId = await _secureStorage.read(key: _identityUserIdKey);
+      final savedIdentityTenantId = await _secureStorage.read(key: _identityTenantIdKey);
       if (savedUrl != null && savedUrl.trim().isNotEmpty) {
         baseUrl = savedUrl.trim().replaceFirst(RegExp(r'/+$'), '');
       }
       localDemoMode = savedAuthMode == _localDemoAuthMode;
+      oidcMode = savedAuthMode == _oidcAuthMode;
       _legacyLocalDemoCandidate = savedAuthMode == null &&
           savedToken != null &&
           _isBundledWindowsApi(baseUrl) &&
           _looksLikeLegacyDemoToken(savedToken);
       if (localDemoMode) return await refreshLocalDemoSession();
+      if (oidcMode) {
+        oidcIssuer = savedIssuer?.trim() ?? (baseUrl + '/');
+        refreshToken = savedRefreshToken?.trim() ?? '';
+        identityToken = savedIdentityToken?.trim() ?? '';
+        cacheUserId = savedIdentityUserId?.trim() ?? '';
+        cacheTenantId = savedIdentityTenantId?.trim() ?? '';
+        accessTokenExpiresAtUtc = DateTime.tryParse(savedExpiry ?? '')?.toUtc();
+        bearerToken = savedToken?.trim() ?? '';
+        if (refreshToken.isEmpty) return false;
+        final expiresSoon = accessTokenExpiresAtUtc == null ||
+            accessTokenExpiresAtUtc!.isBefore(DateTime.now().toUtc().add(const Duration(minutes: 2)));
+        if (bearerToken.isEmpty || expiresSoon) return await refreshOidcSession();
+        return true;
+      }
       if (savedToken == null || savedToken.trim().isEmpty) return false;
       bearerToken = savedToken;
       return true;
@@ -78,6 +175,187 @@ class DemoApiSession {
   }
 
   static bool get canRefreshLocalDemo => localDemoMode || _legacyLocalDemoCandidate;
+  static bool canUseLocalDemoAt(String value) => _isBundledWindowsApi(value);
+
+  static Future<void> configureOidc({
+    required String issuer,
+    required DaberiaOidcTokens tokens,
+  }) async {
+    final normalizedIssuer =
+        issuer.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (normalizedIssuer.isEmpty ||
+        tokens.accessToken.isEmpty ||
+        tokens.refreshToken.isEmpty) {
+      throw const FormatException('نشست سازمانی ناقص است.');
+    }
+
+    final sessionIdentity = await DaberiaOidcAuthService.fetchSessionIdentity(
+      issuer: normalizedIssuer,
+      accessToken: tokens.accessToken,
+    );
+
+    baseUrl = normalizedIssuer;
+    bearerToken = tokens.accessToken;
+    refreshToken = tokens.refreshToken;
+    identityToken = tokens.identityToken ?? '';
+    cacheUserId = sessionIdentity['userId']!;
+    cacheTenantId = sessionIdentity['tenantId']!;
+    oidcIssuer = '$normalizedIssuer/';
+    accessTokenExpiresAtUtc = tokens.expiresAtUtc.toUtc();
+    localDemoMode = false;
+    oidcMode = true;
+    offlineReadOnlyMode = false;
+    _legacyLocalDemoCandidate = false;
+
+    await _secureStorage.write(
+      key: 'ifcmms.session.baseUrl',
+      value: baseUrl,
+    );
+    await _secureStorage.write(key: _authModeKey, value: _oidcAuthMode);
+    await _secureStorage.write(
+      key: 'ifcmms.session.bearerToken',
+      value: bearerToken,
+    );
+    await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+    await _secureStorage.write(key: _identityTokenKey, value: identityToken);
+    await _secureStorage.write(key: _oidcIssuerKey, value: oidcIssuer);
+    await _secureStorage.write(
+      key: _accessTokenExpiryKey,
+      value: accessTokenExpiresAtUtc!.toIso8601String(),
+    );
+    await _secureStorage.write(key: _identityUserIdKey, value: cacheUserId);
+    await _secureStorage.write(key: _identityTenantIdKey, value: cacheTenantId);
+  }
+
+  static Future<bool> refreshOidcSession() async {
+    if (!oidcMode || refreshToken.trim().isEmpty || oidcIssuer.trim().isEmpty) {
+      return false;
+    }
+
+    try {
+      final tokens = await DaberiaOidcAuthService.refresh(
+        issuer: oidcIssuer,
+        refreshToken: refreshToken,
+        previousIdentityToken: identityToken,
+      );
+      bearerToken = tokens.accessToken;
+      refreshToken = tokens.refreshToken;
+      identityToken = tokens.identityToken ?? identityToken;
+      accessTokenExpiresAtUtc = tokens.expiresAtUtc.toUtc();
+
+      // Refresh rotation invalidates the previous credential at the server.
+      // Persist the replacement immediately, before any follow-up API request
+      // (such as resolving the current tenant) can fail or the app can be closed.
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+      await _secureStorage.write(key: _identityTokenKey, value: identityToken);
+      await _secureStorage.write(
+        key: 'ifcmms.session.bearerToken',
+        value: bearerToken,
+      );
+      await _secureStorage.write(
+        key: _accessTokenExpiryKey,
+        value: accessTokenExpiresAtUtc!.toIso8601String(),
+      );
+
+      final sessionIdentity = await DaberiaOidcAuthService.fetchSessionIdentity(
+        issuer: oidcIssuer,
+        accessToken: bearerToken,
+      );
+      cacheUserId = sessionIdentity['userId']!;
+      cacheTenantId = sessionIdentity['tenantId']!;
+
+      await _secureStorage.write(
+        key: 'ifcmms.session.bearerToken',
+        value: bearerToken,
+      );
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+      await _secureStorage.write(key: _identityTokenKey, value: identityToken);
+      await _secureStorage.write(
+        key: _accessTokenExpiryKey,
+        value: accessTokenExpiresAtUtc!.toIso8601String(),
+      );
+      await _secureStorage.write(key: _identityUserIdKey, value: cacheUserId);
+      await _secureStorage.write(key: _identityTenantIdKey, value: cacheTenantId);
+      return true;
+    } catch (_) {
+      bearerToken = '';
+      return false;
+    }
+  }
+
+  static Future<bool> signOut() async {
+    final revokeOnServer = oidcMode && refreshToken.trim().isNotEmpty;
+    final previousRefreshToken = refreshToken;
+    final previousIssuer = oidcIssuer;
+    var serverRevoked = !revokeOnServer;
+
+    if (oidcMode) {
+      final clientId = Platform.isAndroid
+          ? DaberiaOidcAuthService.androidClientId
+          : Platform.isWindows
+              ? DaberiaOidcAuthService.windowsClientId
+              : '';
+      serverRevoked = clientId.isNotEmpty;
+
+      if (identityToken.trim().isNotEmpty && clientId.isNotEmpty) {
+        try {
+          await DaberiaOidcAuthService.endSession(
+            issuer: previousIssuer,
+            identityToken: identityToken,
+          );
+        } catch (_) {
+          serverRevoked = false;
+        }
+      } else {
+        serverRevoked = false;
+      }
+
+      if (revokeOnServer && clientId.isNotEmpty) {
+        try {
+          await DaberiaOidcAuthService.revokeRefreshToken(
+            issuer: previousIssuer,
+            refreshToken: previousRefreshToken,
+            clientId: clientId,
+          );
+        } catch (_) {
+          serverRevoked = false;
+        }
+      } else {
+        serverRevoked = false;
+      }
+    }
+
+    try {
+      // Local session cleanup must complete even when the identity provider is unavailable.
+    } finally {
+      bearerToken = '';
+      refreshToken = '';
+      identityToken = '';
+      oidcIssuer = '';
+      accessTokenExpiresAtUtc = null;
+      cacheUserId = '';
+      cacheTenantId = '';
+      localDemoMode = false;
+      oidcMode = false;
+      offlineReadOnlyMode = false;
+      _legacyLocalDemoCandidate = false;
+
+      for (final key in <String>[
+        _authModeKey,
+        'ifcmms.session.baseUrl',
+        'ifcmms.session.bearerToken',
+        _refreshTokenKey,
+        _identityTokenKey,
+        _oidcIssuerKey,
+        _accessTokenExpiryKey,
+        _identityUserIdKey,
+        _identityTenantIdKey,
+      ]) {
+        await _secureStorage.delete(key: key);
+      }
+    }
+    return serverRevoked;
+  }
 
   static bool _isBundledWindowsApi(String url) {
     if (!Platform.isWindows) return false;
@@ -126,6 +404,8 @@ class DemoApiSession {
 }
 
 class PreventiveMaintenanceApiClient {
+  static final OfflineOperationQueue _offlineQueue = OfflineOperationQueue();
+  static const Duration _idempotencyRetention = Duration(days: 30);
   PreventiveMaintenanceApiClient({
     required String baseUrl,
     required this.bearerToken,
@@ -193,6 +473,36 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetRegistry() =>
       _getList('/api/v1/assets');
 
+  Future<List<Map<String, dynamic>>> listAssetMeterReadings(
+    String assetId,
+  ) => _getList('/api/v1/assets/' + assetId + '/meter-readings');
+
+  Future<Map<String, dynamic>> createAssetMeterReading(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/meter-readings',
+        body: body,
+        allowOfflineQueue: true,
+      ));
+
+  Future<List<Map<String, dynamic>>> listAssetFailureEvents(
+    String assetId,
+  ) => _getList('/api/v1/assets/' + assetId + '/failure-events');
+
+  Future<Map<String, dynamic>> createAssetFailureEvent(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/failure-events',
+        body: body,
+        allowOfflineQueue: true,
+      ));
+
   Future<List<Map<String, dynamic>>> listWorkOrders({
     String? assetId,
     bool assignedToMe = false,
@@ -234,6 +544,30 @@ class PreventiveMaintenanceApiClient {
 
   Future<List<Map<String, dynamic>>> listTenantMembers() =>
       _getList('/api/v1/access/members');
+
+  Future<List<Map<String, dynamic>>> listTenantInvitations() =>
+      _getList('/api/v1/access/members/invitations');
+
+  Future<Map<String, dynamic>> createTenantInvitation({
+    required String displayName,
+    required String email,
+    required List<String> roleCodes,
+  }) async => _asMap(await _request(
+        'POST',
+        '/api/v1/access/members/invitations',
+        body: {
+          'displayName': displayName,
+          'email': email,
+          'roleCodes': roleCodes,
+        },
+      ));
+
+  Future<void> revokeTenantInvitation(String invitationId) async {
+    await _request(
+      'DELETE',
+      '/api/v1/access/members/invitations/' + invitationId,
+    );
+  }
 
   Future<Map<String, dynamic>> saveTenantMember(
     String userId, {
@@ -448,8 +782,176 @@ class PreventiveMaintenanceApiClient {
     );
   }
 
+
+  Future<OfflineSyncSummary> syncPendingOfflineOperations({int maximum = 20}) async {
+    final sessionScope = DemoApiSession.offlineSessionScope;
+    if (sessionScope == null) return const OfflineSyncSummary();
+
+    final operations = await _offlineQueue.forSession(sessionScope);
+    var syncedCount = 0;
+    for (final operation in operations.take(maximum)) {
+      if (operation.status == OfflineQueueStatus.conflict ||
+          operation.status == OfflineQueueStatus.failed ||
+          operation.status == OfflineQueueStatus.expired) {
+        break;
+      }
+
+      if (DateTime.now().toUtc().difference(operation.createdAtUtc) >
+          _idempotencyRetention) {
+        await _offlineQueue.update(operation.copyWith(
+          status: OfflineQueueStatus.expired,
+          lastError: 'مهلت امن تکرار عملیات به پایان رسیده است؛ بررسی انسانی لازم است.',
+        ));
+        break;
+      }
+
+      await _offlineQueue.update(operation.copyWith(
+        status: OfflineQueueStatus.syncing,
+        attemptCount: operation.attemptCount + 1,
+        clearLastError: true,
+      ));
+
+      try {
+        await _request(
+          operation.method,
+          operation.path,
+          body: operation.body,
+          idempotencyKey: operation.idempotencyKey,
+          allowDemoReauthentication: true,
+          allowOfflineQueue: false,
+        );
+        await _offlineQueue.remove(operation.idempotencyKey);
+        syncedCount++;
+      } on ApiException catch (error) {
+        final status = error.statusCode == 409
+            ? OfflineQueueStatus.conflict
+            : error.statusCode >= 500
+                ? OfflineQueueStatus.pending
+                : OfflineQueueStatus.failed;
+        await _offlineQueue.update(operation.copyWith(
+          status: status,
+          lastError: error.message,
+        ));
+        break;
+      } catch (error) {
+        await _offlineQueue.update(operation.copyWith(
+          status: OfflineQueueStatus.pending,
+          lastError: error.toString(),
+        ));
+        break;
+      }
+    }
+
+    return OfflineSyncSummary(
+      syncedCount: syncedCount,
+      pendingCount: await _offlineQueue.pendingCount(sessionScope),
+      blockedCount: await _offlineQueue.conflictCount(sessionScope),
+    );
+  }
+
+  Future<int> pendingOfflineOperationCount() async {
+    final scope = DemoApiSession.offlineSessionScope;
+    if (scope == null) return 0;
+    return _offlineQueue.pendingCount(scope);
+  }
+
+  Future<int> blockedOfflineOperationCount() async {
+    final scope = DemoApiSession.offlineSessionScope;
+    if (scope == null) return 0;
+    return _offlineQueue.conflictCount(scope);
+  }
+
+  Future<void> discardBlockedOfflineOperation(String idempotencyKey) async {
+    final scope = DemoApiSession.offlineSessionScope;
+    if (scope == null) return;
+    final operations = await _offlineQueue.forSession(scope);
+    OfflineQueueOperation? operation;
+    for (final item in operations) {
+      if (item.idempotencyKey == idempotencyKey) {
+        operation = item;
+        break;
+      }
+    }
+    if (operation == null ||
+        (operation.status != OfflineQueueStatus.conflict &&
+         operation.status != OfflineQueueStatus.failed &&
+         operation.status != OfflineQueueStatus.expired)) {
+      throw StateError('فقط عملیات متعارض یا ناموفق پس از بررسی قابل حذف است.');
+    }
+    await _offlineQueue.remove(idempotencyKey);
+  }
+
+  Future<Object?> _queueOfflineOperation({
+    required String method,
+    required String path,
+    required Map<String, dynamic> body,
+    required String idempotencyKey,
+    required Object cause,
+  }) async {
+    final scope = DemoApiSession.offlineSessionScope;
+    if (scope == null) {
+      throw StateError(
+        'برای ذخیره آفلاین، توکن باید شناسه کاربر و tenant را در claimهای sub و tenant_id داشته باشد.',
+      );
+    }
+
+    final isTransition = RegExp(
+      r'^/api/v1/work-orders/([^/]+)/(start|hold|resume|complete)$',
+    ).firstMatch(path);
+    final formWorkOrderId = body['workOrderId']?.toString();
+    final category = isTransition != null
+        ? 'work-order-transition'
+        : 'work-order-form';
+    final resourceId = isTransition?.group(1) ??
+        ((formWorkOrderId == null || formWorkOrderId.isEmpty)
+            ? null
+            : formWorkOrderId);
+
+    await _offlineQueue.enqueue(OfflineQueueOperation(
+      idempotencyKey: idempotencyKey,
+      sessionScope: scope,
+      method: method.toUpperCase(),
+      path: path,
+      body: Map<String, dynamic>.from(body),
+      category: category,
+      resourceId: resourceId,
+      createdAtUtc: DateTime.now().toUtc(),
+    ));
+
+    return <String, dynamic>{
+      'queuedOffline': true,
+      'idempotencyKey': idempotencyKey,
+      'queueStatus': 'pending',
+      'message': 'عملیات روی دستگاه امن ذخیره شد و پس از اتصال همگام می‌شود.',
+      'cause': cause.toString(),
+    };
+  }
+
+  bool _isQueueableOperation(
+    String method,
+    String path,
+    Map<String, dynamic>? body,
+  ) {
+    if (method.toUpperCase() != 'POST' || body == null) return false;
+    if (RegExp(
+      r'^/api/v1/work-orders/[^/]+/(start|hold|resume|complete)$',
+    ).hasMatch(path)) {
+      return true;
+    }
+    return path == '/api/v1/forms/submissions' &&
+        body['workOrderId'] != null &&
+        body['workOrderId'].toString().isNotEmpty;
+  }
+
+  bool _isTransientNetworkError(Object error) =>
+      error is SocketException ||
+      error is HttpException ||
+      error is HandshakeException ||
+      error is TlsException ||
+      error is TimeoutException;
+
   Future<List<Map<String, dynamic>>> _getList(String path) async {
-    final accountFingerprint =
+    final accountFingerprint = DemoApiSession.offlineSessionScope ??
         sha256.convert(utf8.encode(bearerToken)).toString().substring(0, 24);
     final resourceFingerprint =
         sha256.convert(utf8.encode(baseUrl + '|' + path)).toString();
@@ -488,6 +990,12 @@ class PreventiveMaintenanceApiClient {
     }
   }
 
+
+  String _newIdempotencyKey() {
+    final random = math.Random.secure();
+    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+  }
+
   Map<String, dynamic> _asMap(Object? value) {
     if (value is Map) return Map<String, dynamic>.from(value);
     throw const FormatException('پاسخ سرور در قالب شیء JSON نیست.');
@@ -497,8 +1005,15 @@ class PreventiveMaintenanceApiClient {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    String? idempotencyKey,
     bool allowDemoReauthentication = true,
+    bool allowOfflineQueue = true,
   }) async {
+    final isMutation = method.toUpperCase() != 'GET' &&
+        method.toUpperCase() != 'HEAD';
+    final operationKey = isMutation
+        ? (idempotencyKey ?? _newIdempotencyKey())
+        : null;
     final uri = Uri.parse(baseUrl + path);
     if (!uri.hasScheme ||
         (uri.scheme != 'http' && uri.scheme != 'https') ||
@@ -522,6 +1037,9 @@ class PreventiveMaintenanceApiClient {
         HttpHeaders.authorizationHeader,
         'Bearer ' + bearerToken.trim(),
       );
+      if (operationKey != null) {
+        request.headers.set('Idempotency-Key', operationKey);
+      }
       if (body != null) {
         request.headers.set(
           HttpHeaders.contentTypeHeader,
@@ -546,17 +1064,19 @@ class PreventiveMaintenanceApiClient {
         }
       }
 
-      if (response.statusCode == 401 &&
-          allowDemoReauthentication &&
-          DemoApiSession.canRefreshLocalDemo) {
-        final renewed = await DemoApiSession.refreshLocalDemoSession();
+      if (response.statusCode == 401 && allowDemoReauthentication) {
+        final renewed = DemoApiSession.canRefreshLocalDemo
+            ? await DemoApiSession.refreshLocalDemoSession()
+            : (DemoApiSession.oidcMode ? await DemoApiSession.refreshOidcSession() : false);
         if (renewed) {
           bearerToken = DemoApiSession.bearerToken;
           return await _request(
             method,
             path,
             body: body,
+            idempotencyKey: operationKey,
             allowDemoReauthentication: false,
+            allowOfflineQueue: allowOfflineQueue,
           );
         }
       }
@@ -583,10 +1103,48 @@ class PreventiveMaintenanceApiClient {
         throw ApiException(response.statusCode, message);
       }
       return decoded;
+    } on ApiException catch (error) {
+      if (allowOfflineQueue &&
+          error.statusCode >= 500 &&
+          _isQueueableOperation(method, path, body)) {
+        return _queueOfflineOperation(
+          method: method,
+          path: path,
+          body: body!,
+          idempotencyKey: operationKey!,
+          cause: error,
+        );
+      }
+      rethrow;
+    } catch (error) {
+      if (allowOfflineQueue &&
+          _isTransientNetworkError(error) &&
+          _isQueueableOperation(method, path, body)) {
+        return _queueOfflineOperation(
+          method: method,
+          path: path,
+          body: body!,
+          idempotencyKey: operationKey!,
+          cause: error,
+        );
+      }
+      rethrow;
     } finally {
       client.close(force: true);
     }
   }
+}
+
+class OfflineSyncSummary {
+  const OfflineSyncSummary({
+    this.syncedCount = 0,
+    this.pendingCount = 0,
+    this.blockedCount = 0,
+  });
+
+  final int syncedCount;
+  final int pendingCount;
+  final int blockedCount;
 }
 
 Future<String> requestDevelopmentToken({

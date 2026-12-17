@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:industrial_facilities_cmms/src/inspection_form_logic.dart';
+
+void main() {
+  group('InspectionFormLogic', () {
+    const finding = <String, dynamic>{
+      'code': 'leakFinding',
+      'dataType': 'text',
+      'conditionalOnField': 'leakage',
+      'conditionalOnValue': 'نامطلوب',
+      'conditionalRequired': true,
+    };
+    const leakage = <String, dynamic>{
+      'code': 'leakage',
+      'required': true,
+    };
+
+    test('hides nonconformance detail until the inspection point fails', () {
+      expect(InspectionFormLogic.isVisible(finding, {}), isFalse);
+      expect(
+        InspectionFormLogic.isVisible(finding, {'leakage': 'مطلوب'}),
+        isFalse,
+      );
+      expect(
+        InspectionFormLogic.isVisible(finding, {'leakage': 'نامطلوب'}),
+        isTrue,
+      );
+      expect(
+        InspectionFormLogic.isRequired(finding, {'leakage': 'نامطلوب'}),
+        isTrue,
+      );
+    });
+
+    test('supports multiple conditional parent outcomes', () {
+      const field = <String, dynamic>{
+        'conditionalOnField': 'condition',
+        'conditionalOnValues': ['نامطلوب', 'نیازمند بررسی'],
+      };
+      expect(
+        InspectionFormLogic.isVisible(field, {'condition': 'نیازمند بررسی'}),
+        isTrue,
+      );
+      expect(
+        InspectionFormLogic.isVisible(field, {'condition': 'مطلوب'}),
+        isFalse,
+      );
+    });
+
+    test('counts an explicit false answer but not an untouched boolean', () {
+      expect(InspectionFormLogic.hasAnswer(null), isFalse);
+      expect(InspectionFormLogic.hasAnswer(false), isTrue);
+      expect(InspectionFormLogic.hasAnswer(true), isTrue);
+    });
+
+    test('recalculates required progress when a conditional field appears', () {
+      final fields = <Map<String, dynamic>>[
+        leakage,
+        finding,
+        {'code': 'optional', 'required': false},
+      ];
+      expect(InspectionFormLogic.requiredFieldCount(fields, {}), 1);
+      expect(
+        InspectionFormLogic.completedRequiredCount(fields, {'leakage': 'مطلوب'}),
+        1,
+      );
+      expect(
+        InspectionFormLogic.requiredFieldCount(
+          fields,
+          {'leakage': 'نامطلوب'},
+        ),
+        2,
+      );
+      expect(
+        InspectionFormLogic.completedRequiredCount(
+          fields,
+          {'leakage': 'نامطلوب', 'leakFinding': 'نشتی در فلنج'},
+        ),
+        2,
+      );
+    });
+
+    test('returns only fields whose conditions currently apply', () {
+      final fields = <Map<String, dynamic>>[
+        leakage,
+        finding,
+        {'code': 'temperature', 'dataType': 'decimal'},
+      ];
+      final visible = InspectionFormLogic.visibleFields(
+        fields,
+        {'leakage': 'مطلوب'},
+      );
+      expect(visible.map((field) => field['code']),
+          ['leakage', 'temperature']);
+    });
+  });
+}

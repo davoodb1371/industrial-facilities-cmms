@@ -1839,7 +1839,9 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
     _pages = [];
     var start = 0;
     while (start < fields.length) {
-      final capacity = _pages.isEmpty ? 8 : 13;
+      // Printed inspection rows now include instructions and acceptance criteria.
+      // Keep fewer rows per A4 page so the text remains readable and writable.
+      final capacity = _pages.isEmpty ? 4 : 6;
       final end = (start + capacity).clamp(0, fields.length);
       _pages.add(fields.sublist(start, end));
       start = end;
@@ -1870,38 +1872,205 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
     return value.toString();
   }
 
-  Widget _fieldRow(Map<String, dynamic> field, int index) => Container(
-        constraints: const BoxConstraints(minHeight: 65),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        decoration: BoxDecoration(
-          color: index.isEven ? const Color(0xFFF4F6F7) : Colors.white,
-          border: Border.all(color: const Color(0xFFBAC6CB), width: .7),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 250,
-              child: Text(
-                field['label'].toString(),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.black87),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _fieldValue(field),
-                style: const TextStyle(fontSize: 11, color: Colors.black87),
-              ),
-            ),
-            if (widget.submission == null)
-              const SizedBox(
-                width: 70,
-                child: Text('□ قبول  □ رد', style: TextStyle(fontSize: 9, color: Colors.black54)),
-              ),
-          ],
+  String _fieldSectionTitle(Map<String, dynamic> field) {
+    final section = field['section']?.toString().trim() ?? '';
+    if (section.isEmpty) return 'اطلاعات تکمیلی';
+    for (final rawGroup in (_schema['groups'] as List? ?? const [])) {
+      if (rawGroup is! Map) continue;
+      if (rawGroup['code']?.toString() == section) {
+        final title = rawGroup['title']?.toString().trim();
+        if (title != null && title.isNotEmpty) return title;
+      }
+    }
+    return section;
+  }
+
+  String _severityLabel(Object? severity) {
+    switch (severity?.toString()) {
+      case 'critical':
+        return 'بحرانی';
+      case 'major':
+        return 'مهم';
+      case 'minor':
+        return 'جزئی';
+      default:
+        return '';
+    }
+  }
+
+  Color _severityColor(Object? severity) {
+    switch (severity?.toString()) {
+      case 'critical':
+        return const Color(0xFFB64D48);
+      case 'major':
+        return const Color(0xFFB87935);
+      case 'minor':
+        return const Color(0xFF557E8A);
+      default:
+        return const Color(0xFF647780);
+    }
+  }
+
+  Widget _fieldRow(Map<String, dynamic> field, int index) {
+    final instruction = field['instruction']?.toString().trim() ?? '';
+    final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
+    final severity = field['severity'];
+    final severityLabel = _severityLabel(severity);
+    final unit = field['unit']?.toString().trim() ?? '';
+    final responseStyle = field['responseStyle']?.toString() ?? '';
+    final dataType = field['dataType']?.toString() ?? '';
+    final options = (field['options'] as List? ?? const [])
+        .map((option) => option.toString())
+        .toList();
+
+    Widget response;
+    if (widget.submission != null) {
+      response = Text(
+        'نتیجه ثبت‌شده: ' +
+            _fieldValue(field) +
+            (unit.isEmpty ? '' : ' $unit'),
+        style: const TextStyle(
+          fontSize: 10,
+          color: Colors.black87,
+          fontWeight: FontWeight.w900,
         ),
       );
+    } else if (responseStyle == 'inspection-state' || dataType == 'enum') {
+      final labels = options.isEmpty
+          ? const ['مطلوب', 'نامطلوب', 'نیازمند بررسی']
+          : options;
+      response = Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        children: labels
+            .map(
+              (option) => Text(
+                '□ $option',
+                style: const TextStyle(
+                  fontSize: 9,
+                  color: Colors.black87,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+            .toList(),
+      );
+    } else if (dataType == 'boolean') {
+      response = const Text(
+        '□ بله     □ خیر',
+        style: TextStyle(
+          fontSize: 9,
+          color: Colors.black87,
+          fontWeight: FontWeight.w700,
+        ),
+      );
+    } else if (responseStyle == 'measurement') {
+      response = Text(
+        'قرائت: __________________________________' +
+            (unit.isEmpty ? '' : '  $unit'),
+        style: const TextStyle(fontSize: 9, color: Colors.black87),
+      );
+    } else {
+      response = const Text(
+        'نتیجه / شرح یافته: __________________________________________________',
+        style: TextStyle(fontSize: 9, color: Colors.black87),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: index.isEven ? const Color(0xFFF4F6F7) : Colors.white,
+        border: Border.all(color: const Color(0xFFBAC6CB), width: .7),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  field['label'].toString(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.black87,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              if (severityLabel.isNotEmpty)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _severityColor(severity).withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: _severityColor(severity).withValues(alpha: .38),
+                    ),
+                  ),
+                  child: Text(
+                    'ریسک $severityLabel',
+                    style: TextStyle(
+                      color: _severityColor(severity),
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              if (unit.isNotEmpty && responseStyle != 'measurement')
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(
+                    unit,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      color: Color(0xFF476C9A),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (instruction.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              'راهنمای اجرا: $instruction',
+              style: const TextStyle(
+                fontSize: 8.5,
+                color: Color(0xFF354D58),
+                height: 1.4,
+              ),
+            ),
+          ],
+          if (criteria.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'معیار پذیرش: $criteria',
+              style: const TextStyle(
+                fontSize: 8.5,
+                color: Color(0xFF354D58),
+                fontWeight: FontWeight.w700,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF0F2),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: response,
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _signature(String label) => Expanded(
         child: Column(
@@ -2022,10 +2191,25 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
               padding: EdgeInsets.only(bottom: 8),
               child: Text('ادامه چک‌لیست اجرایی', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
             ),
-          if (pageFields.isNotEmpty)
-            for (var row = 0; row < pageFields.length; row++)
-              _fieldRow(pageFields[row], row)
-          else
+          if (pageFields.isNotEmpty) ...[
+            for (var row = 0; row < pageFields.length; row++) ...[
+              if (row == 0 ||
+                  _fieldSectionTitle(pageFields[row]) !=
+                      _fieldSectionTitle(pageFields[row - 1]))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 4),
+                  child: Text(
+                    _fieldSectionTitle(pageFields[row]),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ),
+              _fieldRow(pageFields[row], row),
+            ],
+          ] else
             Container(
               height: 160,
               alignment: Alignment.center,
