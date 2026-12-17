@@ -48,15 +48,15 @@ public class ApiFactory : WebApplicationFactory<Program>
             });
         });
 
-        if (UseTestAuthenticationForIntegrationTests)
+        builder.ConfigureTestServices(services =>
         {
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<ITransactionalEmailSender>();
-                services.AddSingleton<TestTransactionalEmailSender>();
-                services.AddSingleton<ITransactionalEmailSender>(
-                    provider => provider.GetRequiredService<TestTransactionalEmailSender>());
+            services.RemoveAll<ITransactionalEmailSender>();
+            services.AddSingleton<TestTransactionalEmailSender>();
+            services.AddSingleton<ITransactionalEmailSender>(
+                provider => provider.GetRequiredService<TestTransactionalEmailSender>());
 
+            if (UseTestAuthenticationForIntegrationTests)
+            {
                 services.AddAuthentication(options =>
                 {
                     options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
@@ -65,8 +65,8 @@ public class ApiFactory : WebApplicationFactory<Program>
                 })
                 .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
                     TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
-            });
-        }
+            }
+        });
     }
 
     public HttpClient CreateAuthenticatedClient(Guid? tenantId = null, Guid? userId = null)
