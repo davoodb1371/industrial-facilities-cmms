@@ -230,31 +230,194 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     ],
                     onChanged: category.text == 'inspection'
                         ? (value) {
-                      if (value == null) return;
-                      setDialogState(() {
-                        for (final draft in drafts) {
-                          draft.dispose();
-                        }
-                        drafts.clear();
-                        selectedPresetId = value;
-                        if (value == 'custom') {
-                          code.clear();
-                          title.clear();
-                          description.clear();
-                        } else {
-                          final preset = InspectionChecklistCatalog.byId(value);
-                          code.text = preset.code;
-                          title.text = preset.title;
-                          description.text = preset.description;
-                          category.text = 'inspection';
-                          drafts.addAll(
-                            preset.fields.map(_FormFieldDraft.fromDefinition),
-                          );
-                        }
-                      });
-                    }
+                            if (value == null) return;
+                            setDialogState(() {
+                              for (final draft in drafts) {
+                                draft.dispose();
+                              }
+                              drafts.clear();
+                              selectedPresetId = value;
+                              if (value == 'custom') {
+                                code.clear();
+                                title.clear();
+                                description.clear();
+                              } else {
+                                final preset =
+                                    InspectionChecklistCatalog.byId(value);
+                                code.text = preset.code;
+                                title.text = preset.title;
+                                description.text = preset.description;
+                                category.text = 'inspection';
+                                drafts.addAll(
+                                  preset.fields.map(
+                                    _FormFieldDraft.fromDefinition,
+                                  ),
+                                );
+                              }
+                            });
+                          }
                         : null,
                   ),
+                  if (selectedPresetId != 'custom')
+                    Builder(
+                      builder: (context) {
+                        final preset = InspectionChecklistCatalog.byId(
+                          selectedPresetId,
+                        );
+                        final pointCount = preset.fields
+                            .where((field) =>
+                                field['responseStyle'] == 'inspection-state')
+                            .length;
+                        final measurementCount = preset.fields
+                            .where((field) =>
+                                field['responseStyle'] == 'measurement')
+                            .length;
+                        final criticalCount = preset.fields
+                            .where((field) =>
+                                field['responseStyle'] == 'inspection-state' &&
+                                field['severity'] == 'critical')
+                            .length;
+                        const assetNames = <String, String>{
+                          'SCREW-COMPRESSOR': 'کمپرسور اسکرو',
+                          'RECIPROCATING-COMPRESSOR': 'کمپرسور پیستونی',
+                          'CENTRIFUGAL-PUMP': 'پمپ سانتریفیوژ',
+                          'ELECTRIC-MOTOR': 'الکتروموتور',
+                          'GEARBOX': 'گیربکس صنعتی',
+                          'INDUSTRIAL-FAN': 'فن صنعتی',
+                          'AIR-DRYER': 'درایر هوای فشرده',
+                          'AIR-RECEIVER': 'مخزن هوای فشرده',
+                        };
+                        final applicableTypes =
+                            preset.applicableAssetTypeCodes.isEmpty
+                                ? 'قابل استفاده برای همه خانواده‌های تجهیز'
+                                : preset.applicableAssetTypeCodes
+                                    .map((value) =>
+                                        assetNames[value] ?? value)
+                                    .join('، ');
+                        Widget metric(
+                          IconData icon,
+                          String value,
+                          Color color,
+                        ) =>
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: .08),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: color.withValues(alpha: .16),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(icon, size: 14, color: color),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    value,
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                        return Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0F6F6),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: const Color(0xFFDCE9E9),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.engineering_rounded,
+                                    color: Color(0xFF16777A),
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  const Expanded(
+                                    child: Text(
+                                      'خلاصه الگوی مهندسی انتخاب‌شده',
+                                      style: TextStyle(
+                                        color: Color(0xFF17434D),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    preset.code,
+                                    style: const TextStyle(
+                                      color: Color(0xFF65818A),
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                preset.description,
+                                style: const TextStyle(
+                                  color: Color(0xFF526D78),
+                                  fontSize: 10,
+                                  height: 1.65,
+                                ),
+                              ),
+                              const SizedBox(height: 9),
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 7,
+                                children: [
+                                  metric(
+                                    Icons.checklist_rounded,
+                                    pointCount.toString() + ' قلم بازرسی',
+                                    const Color(0xFF16836D),
+                                  ),
+                                  metric(
+                                    Icons.speed_rounded,
+                                    measurementCount.toString() + ' اندازه‌گیری',
+                                    const Color(0xFF4779B9),
+                                  ),
+                                  metric(
+                                    Icons.warning_amber_rounded,
+                                    criticalCount.toString() + ' کنترل بحرانی',
+                                    const Color(0xFFB95C52),
+                                  ),
+                                  metric(
+                                    Icons.view_agenda_outlined,
+                                    preset.groups.length.toString() + ' بخش',
+                                    const Color(0xFF607D8B),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'تجهیزات مجاز: ' + applicableTypes,
+                                style: const TextStyle(
+                                  color: Color(0xFF496772),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   const Divider(height: 28),
                   Row(
                     children: [
