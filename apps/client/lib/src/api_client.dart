@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'offline_operation_queue.dart';
+import 'package:oidc/oidc.dart';
 import 'oidc_auth_service.dart';
 
 class ApiException implements Exception {
@@ -741,10 +742,11 @@ class PreventiveMaintenanceApiClient {
           bearerToken = renewed;
           DemoApiSession.bearerToken = renewed;
         }
+      } on OidcInteractionRequiredException catch (error) {
+        throw ApiException(401, 'نشست سازمانی نیاز به ورود دوباره دارد: $error');
       } catch (error) {
         // If refresh cannot run because the device is offline, keep the last
         // access token only to partition the local outbox and attempt the API;
-        // the failed network call will queue permitted technician operations.
         final cached = DaberiaOidcAuthService.instance.cachedAccessToken;
         if (cached != null && cached.isNotEmpty) {
           bearerToken = cached;
