@@ -225,7 +225,11 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         Assert.Contains("تأیید دومرحله‌ای", challengeHtml, StringComparison.Ordinal);
 
         // A password-only session must not authorize the native client.
-        using var unauthorizedAuthorization = await client.GetAsync(authorizationPath);
+        // Probe the authorization endpoint with a separate browser context. Keeping
+        // the MFA-pending cookie isolated prevents the unauthenticated probe from
+        // altering the in-progress second-factor transaction.
+        using var unauthenticatedClient = CreateHttpsClient();
+        using var unauthorizedAuthorization = await unauthenticatedClient.GetAsync(authorizationPath);
         Assert.Equal(HttpStatusCode.Redirect, unauthorizedAuthorization.StatusCode);
         Assert.StartsWith(
             "/account/login?returnUrl=",
