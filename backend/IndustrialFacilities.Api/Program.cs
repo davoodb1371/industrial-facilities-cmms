@@ -99,7 +99,8 @@ if (openIddictServerEnabled)
                 Scopes.OfflineAccess,
                 "daberia-api")
             .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
-            .SetRefreshTokenLifetime(TimeSpan.FromDays(14));
+            .SetRefreshTokenLifetime(TimeSpan.FromDays(14))
+            .SetRefreshTokenReuseLeeway(TimeSpan.FromSeconds(30));
 
         if (builder.Environment.IsDevelopment())
         {
@@ -124,6 +125,10 @@ if (openIddictServerEnabled)
     {
         options.UseLocalServer();
         options.AddAudiences("daberia-api");
+        // Validate token and authorization state on every API request so revoke/logout
+        // and refresh-token replay detection take effect immediately for access tokens.
+        options.EnableTokenEntryValidation();
+        options.EnableAuthorizationEntryValidation();
         options.UseAspNetCore();
     });
 
