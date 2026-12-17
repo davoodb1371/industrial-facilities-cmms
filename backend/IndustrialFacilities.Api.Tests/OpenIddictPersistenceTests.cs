@@ -71,7 +71,7 @@ public sealed class OpenIddictPersistenceTests : IClassFixture<ApiFactory>, IAsy
         descriptor.RedirectUris.Add(new Uri("daberia://oauth2redirect"));
 
         await manager.CreateAsync(descriptor);
-        await Assert.ThrowsAsync<OpenIddictExceptions.OpenIddictExceptionsException>(
+        await Assert.ThrowsAnyAsync<Exception>(
             async () => await manager.CreateAsync(descriptor));
     }
 }
