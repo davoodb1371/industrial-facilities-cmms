@@ -852,7 +852,8 @@ public static class OpenIddictAuthorizationEndpoints
         SignInManager<ApplicationUser> signInManager,
         IOpenIddictAuthorizationManager authorizations,
         FacilitiesDbContext db,
-        IAntiforgery antiforgery)
+        IAntiforgery antiforgery,
+        ILoggerFactory loggerFactory)
     {
         if (!context.Request.HasFormContentType)
             return Results.BadRequest("A form-encoded MFA setup request is required.");
@@ -861,9 +862,26 @@ public static class OpenIddictAuthorizationEndpoints
         {
             await antiforgery.ValidateRequestAsync(context);
         }
-        catch (AntiforgeryValidationException)
+        catch (AntiforgeryValidationException exception)
         {
-            return Results.BadRequest("The MFA setup form expired. Reload the page and try again.");
+            var form = await context.Request.ReadFormAsync(context.RequestAborted);
+            var antiForgeryCookiePresent = context.Request.Cookies.ContainsKey("DABERIA.AntiForgery");
+            var requestTokenPresent = form.ContainsKey("__RequestVerificationToken") &&
+                                      !string.IsNullOrWhiteSpace(form["__RequestVerificationToken"]);
+            var authenticated = context.User.Identity?.IsAuthenticated == true;
+            loggerFactory.CreateLogger("DABERIA.Identity.Mfa")
+                .LogWarning(
+                    exception,
+                    "MFA antiforgery validation failed. CookiePresent={CookiePresent}, RequestTokenPresent={RequestTokenPresent}, Authenticated={Authenticated}",
+                    antiForgeryCookiePresent,
+                    requestTokenPresent,
+                    authenticated);
+
+            var diagnostic = context.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
+                ? $" [antiForgeryCookiePresent={antiForgeryCookiePresent}; requestTokenPresent={requestTokenPresent}; authenticated={authenticated}]"
+                : string.Empty;
+            return Results.BadRequest(
+                "The MFA setup form expired. Reload the page and try again." + diagnostic);
         }
 
         var authentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
