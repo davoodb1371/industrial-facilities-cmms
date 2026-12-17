@@ -196,13 +196,13 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
     {
         var template = await CreateTemplateAsync("IDEMPOTENT-FORM");
         var key = "form-submit-" + Guid.NewGuid().ToString("N");
-        using var firstRequest = CreateIdempotentSubmissionRequest(key, template.Id, "pass");
+        using var firstRequest = CreateIdempotentSubmissionRequest(key, template.Id, "pass", ApiFactory.SiteA);
         using var firstResponse = await _client.SendAsync(firstRequest);
         Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
         var first = await firstResponse.Content.ReadFromJsonAsync<FormSubmissionResponse>(JsonOptions);
         Assert.NotNull(first);
 
-        using var retryRequest = CreateIdempotentSubmissionRequest(key, template.Id, "pass");
+        using var retryRequest = CreateIdempotentSubmissionRequest(key, template.Id, "pass", ApiFactory.SiteA);
         using var retryResponse = await _client.SendAsync(retryRequest);
         Assert.Equal(HttpStatusCode.Created, retryResponse.StatusCode);
         Assert.True(retryResponse.Headers.Contains("Idempotency-Replayed"));
