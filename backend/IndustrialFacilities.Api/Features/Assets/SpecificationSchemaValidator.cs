@@ -27,7 +27,6 @@ public static partial class SpecificationSchemaValidator
         if (schema.TryGetProperty("applicableAssetTypeCodes", out var applicableTypes))
         {
             if (applicableTypes.ValueKind != JsonValueKind.Array ||
-                applicableTypes.GetArrayLength() == 0 ||
                 applicableTypes.EnumerateArray().Any(item =>
                     item.ValueKind != JsonValueKind.String ||
                     string.IsNullOrWhiteSpace(item.GetString()) ||
@@ -37,7 +36,7 @@ public static partial class SpecificationSchemaValidator
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count() != applicableTypes.GetArrayLength())
             {
-                error = "applicableAssetTypeCodes must be a non-empty array of unique equipment type codes.";
+                error = "applicableAssetTypeCodes must be an array of unique equipment type codes; an empty array means all equipment types.";
                 return false;
             }
         }
