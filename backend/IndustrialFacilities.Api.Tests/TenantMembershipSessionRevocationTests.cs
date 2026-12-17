@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
