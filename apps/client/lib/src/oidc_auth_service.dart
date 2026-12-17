@@ -52,18 +52,30 @@ class DaberiaOidcAuthService {
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment) {
-      throw const FormatException('نشانی سرور باید یک URL معتبر و بدون اطلاعات کاربری یا query باشد.');
+      throw const FormatException(
+        'نشانی سرور باید یک URL معتبر و بدون اطلاعات کاربری یا query باشد.',
+      );
     }
 
     final host = uri.host.toLowerCase();
-    final isLoopback = host == 'localhost' ||
-        host == '127.0.0.1' ||
-        host == '::1';
+    final isLoopback =
+        host == 'localhost' || host == '127.0.0.1' || host == '::1';
     if (uri.scheme != 'https' && !(uri.scheme == 'http' && isLoopback)) {
-      throw const FormatException('برای سرور سازمانی HTTPS الزامی است؛ HTTP فقط برای localhost مجاز است.');
+      throw const FormatException(
+        'برای سرور سازمانی HTTPS الزامی است؛ HTTP فقط برای localhost مجاز است.',
+      );
     }
 
-    final normalizedPath = uri.path.replaceFirst(RegExp(r'/+
+    var normalizedPath = uri.path;
+    while (normalizedPath.endsWith('/')) {
+      normalizedPath = normalizedPath.substring(0, normalizedPath.length - 1);
+    }
+
+    return uri.replace(
+      path: normalizedPath + '/',
+      query: null,
+      fragment: null,
+    );
   }
 
   static Future<String?> readSavedIssuer() async {
