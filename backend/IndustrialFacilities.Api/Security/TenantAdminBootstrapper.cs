@@ -52,14 +52,14 @@ public sealed class TenantAdminBootstrapper(
                     $"Organization '{normalizedOrganizationCode}' does not exist. Create the organization before bootstrapping its administrator.");
 
             var alreadyHasAdministrator = await (
-                from membership in db.TenantMemberships.AsNoTracking()
+                from candidateMembership in db.TenantMemberships.AsNoTracking()
                 join role in db.TenantMembershipRoles.AsNoTracking()
-                    on membership.Id equals role.MembershipId
-                where membership.TenantId == tenant.Id &&
-                      membership.IsActive &&
-                      membership.RevokedAtUtc == null &&
+                    on candidateMembership.Id equals role.MembershipId
+                where candidateMembership.TenantId == tenant.Id &&
+                      candidateMembership.IsActive &&
+                      candidateMembership.RevokedAtUtc == null &&
                       role.RoleCode == TenantRoleCodes.TenantAdmin
-                select membership.Id).AnyAsync(cancellationToken);
+                select candidateMembership.Id).AnyAsync(cancellationToken);
 
             if (alreadyHasAdministrator)
                 throw new InvalidOperationException(
