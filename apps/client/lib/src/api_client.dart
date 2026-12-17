@@ -100,6 +100,8 @@ class DemoApiSession {
         !apiUri.isAbsolute ||
         apiUri.host.isEmpty ||
         apiUri.userInfo.isNotEmpty ||
+        apiUri.hasQuery ||
+        apiUri.hasFragment ||
         (apiUri.scheme != 'https' && !(apiUri.scheme == 'http' && isLoopback))) {
       throw const FormatException(
         'نشانی API باید HTTPS باشد؛ HTTP فقط برای localhost مجاز است.',
