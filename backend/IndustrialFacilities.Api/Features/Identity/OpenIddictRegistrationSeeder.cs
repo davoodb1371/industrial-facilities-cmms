@@ -39,9 +39,9 @@ public sealed class OpenIddictRegistrationSeeder(
             clientId: "daberia-android",
             displayName: "DABERIA Android",
             redirectUri: configuration["Identity:Oidc:AndroidRedirectUri"]
-                ?? "com.ifcmms.daberia:/oauth2redirect",
+                ?? "com.ifcmms.daberia://oauth2redirect",
             postLogoutRedirectUri: configuration["Identity:Oidc:AndroidPostLogoutRedirectUri"]
-                ?? "com.ifcmms.daberia:/logout",
+                ?? "com.ifcmms.daberia://logout",
             cancellationToken);
 
         await RegisterPublicClientAsync(
