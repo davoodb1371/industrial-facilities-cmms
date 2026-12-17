@@ -336,7 +336,263 @@ class _MemberRoleDialog extends StatefulWidget {
 
 class _MemberRoleDialogState extends State<_MemberRoleDialog> {
   bool _validEmail(String value) =>
-      const RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+.hasMatch(value);
+      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+
+
+  late final TextEditingController _userId;
+  late final TextEditingController _displayName;
+  late final TextEditingController _email;
+  late final Set<String> _roles;
+  static const _rolesCatalog = <(String, String, String)>[
+    ('TenantAdmin', 'مدیر سازمان', 'مدیریت اعضا و همه دسترسی‌ها'),
+    ('AssetManager', 'مدیر دارایی', 'مدیریت تجهیزات و دستورکارها'),
+    ('MaintenancePlanner', 'برنامه‌ریز نگهداری', 'مدیریت برنامه‌ها و ارجاع کار'),
+    ('Technician', 'تکنسین', 'کارهای ارجاعی، فرم اجرا و تکمیل کار'),
+    ('AssetViewer', 'مشاهده‌گر', 'فقط مشاهده اطلاعات'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _userId = TextEditingController(text: widget.userId ?? '');
+    _displayName = TextEditingController(text: widget.displayName ?? '');
+    _email = TextEditingController(text: widget.email ?? '');
+    _roles = Set<String>.from(
+      widget.roles.isEmpty && widget.userId == null
+          ? const ['Technician']
+          : widget.roles,
+    );
+  }
+
+  @override
+  void dispose() {
+    _userId.dispose();
+    _displayName.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(widget.userId == null ? 'دعوت عضو سازمان' : 'ویرایش نقش‌های عضو'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.userId != null) ...[
+                    TextField(
+                      controller: _userId,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'شناسه کاربر',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    const Text(
+                      'پس از ارسال، پیوند پذیرش فقط به ایمیل گیرنده فرستاده می‌شود. دعوت تا ۴۸ ساعت و فقط یک‌بار معتبر است.',
+                      style: TextStyle(fontSize: 11, height: 1.6),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(
+                    controller: _displayName,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'نام و نام خانوادگی',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _email,
+                    onChanged: (_) => setState(() {}),
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: widget.userId == null ? 'ایمیل سازمانی (اجباری)' : 'ایمیل سازمانی',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('نقش‌های این عضو', style: TextStyle(fontWeight: FontWeight.w900)),
+                  for (final role in _rolesCatalog)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _roles.contains(role.$1),
+                      title: Text(role.$2),
+                      subtitle: Text(role.$3),
+                      onChanged: (value) => setState(() {
+                        if (value == true) {
+                          _roles.add(role.$1);
+                        } else {
+                          _roles.remove(role.$1);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+            FilledButton.icon(
+              onPressed: _displayName.text.trim().isEmpty ||
+                      _roles.isEmpty ||
+                      (widget.userId == null && !_validEmail(_email.text.trim()))
+                  ? null
+                  : () {
+                      final id = _userId.text.trim();
+                      final name = _displayName.text.trim();
+                      final email = _email.text.trim();
+                      if (name.isEmpty || (widget.userId != null && id.isEmpty)) return;
+                      Navigator.pop(context, {
+                        if (widget.userId != null) 'userId': id,
+                        'displayName': name,
+                        'email': email.isEmpty ? null : email,
+                        'roleCodes': _roles.toList(),
+                      });
+                    },
+              icon: Icon(widget.userId == null ? Icons.send_outlined : Icons.save_outlined),
+              label: Text(widget.userId == null ? 'ارسال دعوت' : 'ذخیره دسترسی‌ها'),
+            ),
+          ],
+        ),
+      );
+}
+).hasMatch(value);
+
+  late final TextEditingController _userId;
+  late final TextEditingController _displayName;
+  late final TextEditingController _email;
+  late final Set<String> _roles;
+  static const _rolesCatalog = <(String, String, String)>[
+    ('TenantAdmin', 'مدیر سازمان', 'مدیریت اعضا و همه دسترسی‌ها'),
+    ('AssetManager', 'مدیر دارایی', 'مدیریت تجهیزات و دستورکارها'),
+    ('MaintenancePlanner', 'برنامه‌ریز نگهداری', 'مدیریت برنامه‌ها و ارجاع کار'),
+    ('Technician', 'تکنسین', 'کارهای ارجاعی، فرم اجرا و تکمیل کار'),
+    ('AssetViewer', 'مشاهده‌گر', 'فقط مشاهده اطلاعات'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _userId = TextEditingController(text: widget.userId ?? '');
+    _displayName = TextEditingController(text: widget.displayName ?? '');
+    _email = TextEditingController(text: widget.email ?? '');
+    _roles = Set<String>.from(
+      widget.roles.isEmpty && widget.userId == null
+          ? const ['Technician']
+          : widget.roles,
+    );
+  }
+
+  @override
+  void dispose() {
+    _userId.dispose();
+    _displayName.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(widget.userId == null ? 'دعوت عضو سازمان' : 'ویرایش نقش‌های عضو'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.userId != null) ...[
+                    TextField(
+                      controller: _userId,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'شناسه کاربر',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    const Text(
+                      'پس از ارسال، پیوند پذیرش فقط به ایمیل گیرنده فرستاده می‌شود. دعوت تا ۴۸ ساعت و فقط یک‌بار معتبر است.',
+                      style: TextStyle(fontSize: 11, height: 1.6),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(
+                    controller: _displayName,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'نام و نام خانوادگی',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _email,
+                    onChanged: (_) => setState(() {}),
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: widget.userId == null ? 'ایمیل سازمانی (اجباری)' : 'ایمیل سازمانی',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('نقش‌های این عضو', style: TextStyle(fontWeight: FontWeight.w900)),
+                  for (final role in _rolesCatalog)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _roles.contains(role.$1),
+                      title: Text(role.$2),
+                      subtitle: Text(role.$3),
+                      onChanged: (value) => setState(() {
+                        if (value == true) {
+                          _roles.add(role.$1);
+                        } else {
+                          _roles.remove(role.$1);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+            FilledButton.icon(
+              onPressed: _displayName.text.trim().isEmpty ||
+                      _roles.isEmpty ||
+                      (widget.userId == null && !_validEmail(_email.text.trim()))
+                  ? null
+                  : () {
+                      final id = _userId.text.trim();
+                      final name = _displayName.text.trim();
+                      final email = _email.text.trim();
+                      if (name.isEmpty || (widget.userId != null && id.isEmpty)) return;
+                      Navigator.pop(context, {
+                        if (widget.userId != null) 'userId': id,
+                        'displayName': name,
+                        'email': email.isEmpty ? null : email,
+                        'roleCodes': _roles.toList(),
+                      });
+                    },
+              icon: Icon(widget.userId == null ? Icons.send_outlined : Icons.save_outlined),
+              label: Text(widget.userId == null ? 'ارسال دعوت' : 'ذخیره دسترسی‌ها'),
+            ),
+          ],
+        ),
+      );
+}
+).hasMatch(value);
 
   late final TextEditingController _userId;
   late final TextEditingController _displayName;
