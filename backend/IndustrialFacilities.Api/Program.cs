@@ -15,6 +15,7 @@ using IndustrialFacilities.Api.Infrastructure;
 using IndustrialFacilities.Api.Security;
 using OpenIddict.EntityFrameworkCore;
 using OpenIddict.Server.AspNetCore;
+using OpenIddict.Validation.AspNetCore;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -86,7 +87,6 @@ if (openIddictServerEnabled)
             .AllowRefreshTokenFlow()
             .RequireProofKeyForCodeExchange()
             .AcceptAnonymousClients()
-            .DisableAccessTokenEncryption()
             .RegisterScopes(
                 Scopes.OpenId,
                 Scopes.Profile,
@@ -113,6 +113,12 @@ if (openIddictServerEnabled)
 
         options.UseAspNetCore()
             .EnableAuthorizationEndpointPassthrough();
+    });
+
+    openIddictBuilder.AddValidation(options =>
+    {
+        options.UseLocalServer();
+        options.UseAspNetCore();
     });
 
     builder.Services.AddAntiforgery(options =>
@@ -192,9 +198,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
 });
 
+var defaultAuthenticationScheme = openIddictServerEnabled
+    ? OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme
+    : JwtBearerDefaults.AuthenticationScheme;
+
 builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+    .AddAuthentication(defaultAuthenticationScheme)
+    .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
         options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
