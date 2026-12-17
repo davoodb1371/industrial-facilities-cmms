@@ -82,17 +82,31 @@ public static partial class SpecificationSchemaValidator
                 return false;
             }
 
-            if (field.TryGetProperty("responseStyle", out var responseStyle) &&
-                responseStyle.ValueKind == JsonValueKind.String &&
-                responseStyle.GetString() == "inspection-state" &&
-                (dataType != "enum" ||
-                 !field.TryGetProperty("options", out var responseOptions) ||
-                 !responseOptions.EnumerateArray().Any(option => option.GetString() == "مطلوب") ||
-                 !responseOptions.EnumerateArray().Any(option => option.GetString() == "نامطلوب") ||
-                 !responseOptions.EnumerateArray().Any(option => option.GetString() == "قابل اعمال نیست")))
+            if (field.TryGetProperty("responseStyle", out var responseStyle))
             {
-                error = $"Inspection point '{code}' must offer مطلوب، نامطلوب and قابل اعمال نیست responses.";
-                return false;
+                if (responseStyle.ValueKind != JsonValueKind.String ||
+                    responseStyle.GetString() != "inspection-state")
+                {
+                    error = $"Field '{code}' uses an unsupported responseStyle.";
+                    return false;
+                }
+
+                if (dataType != "enum" ||
+                    !field.TryGetProperty("options", out var responseOptions) ||
+                    !responseOptions.EnumerateArray().Any(option => option.GetString() == "مطلوب") ||
+                    !responseOptions.EnumerateArray().Any(option => option.GetString() == "نامطلوب") ||
+                    !responseOptions.EnumerateArray().Any(option => option.GetString() == "قابل اعمال نیست") ||
+                    !field.TryGetProperty("required", out var requiredPoint) ||
+                    requiredPoint.ValueKind != JsonValueKind.True ||
+                    !field.TryGetProperty("severity", out var pointSeverity) ||
+                    pointSeverity.ValueKind != JsonValueKind.String ||
+                    !SupportedSeverities.Contains(pointSeverity.GetString() ?? string.Empty) ||
+                    !TryGetString(field, "instruction", out _) ||
+                    !TryGetString(field, "acceptanceCriteria", out _))
+                {
+                    error = $"Inspection point '{code}' must be mandatory, define all three outcomes, severity, instructions and acceptance criteria.";
+                    return false;
+                }
             }
 
             if (field.TryGetProperty("noteRequiredFor", out var noteRequiredFor) &&
@@ -104,11 +118,15 @@ public static partial class SpecificationSchemaValidator
                 return false;
             }
 
-            if (field.TryGetProperty("conditionalOnField", out var conditionalOnField) &&
-                (conditionalOnField.ValueKind != JsonValueKind.String ||
-                 !TryGetString(field, "conditionalOnValue", out _)))
+            var hasConditionalParent = field.TryGetProperty("conditionalOnField", out var conditionalOnField);
+            var isConditionallyRequired = field.TryGetProperty("conditionalRequired", out var conditionalRequiredValue) &&
+                                          conditionalRequiredValue.ValueKind == JsonValueKind.True;
+            if ((hasConditionalParent &&
+                 (conditionalOnField.ValueKind != JsonValueKind.String ||
+                  !TryGetString(field, "conditionalOnValue", out _))) ||
+                (isConditionallyRequired && !hasConditionalParent))
             {
-                error = $"Field '{code}' must define both conditionalOnField and conditionalOnValue.";
+                error = $"Field '{code}' must define a valid conditional parent and value when conditionalRequired is enabled.";
                 return false;
             }
         }
@@ -126,13 +144,20 @@ public static partial class SpecificationSchemaValidator
                 if (noteField.ValueKind != JsonValueKind.String ||
                     !definitions.TryGetValue(noteField.GetString() ?? string.Empty, out var noteDefinition) ||
                     noteDefinition.GetProperty("dataType").GetString() != "text" ||
+                    !noteDefinition.TryGetProperty("conditionalOnField", out var noteParent) ||
+                    noteParent.ValueKind != JsonValueKind.String ||
+                    !string.Equals(noteParent.GetString(), code, StringComparison.OrdinalIgnoreCase) ||
                     !field.TryGetProperty("noteRequiredFor", out var requiredFor) ||
                     requiredFor.ValueKind != JsonValueKind.Array ||
                     !field.TryGetProperty("options", out var parentOptions) ||
                     requiredFor.EnumerateArray().Any(requiredValue =>
                         requiredValue.ValueKind != JsonValueKind.String ||
                         !parentOptions.EnumerateArray().Any(option =>
-                            option.GetString() == requiredValue.GetString())))
+                            option.GetString() == requiredValue.GetString())) ||
+                    !noteDefinition.TryGetProperty("conditionalOnValue", out var noteCondition) ||
+                    noteCondition.ValueKind != JsonValueKind.String ||
+                    requiredFor.GetArrayLength() != 1 ||
+                    noteCondition.GetString() != requiredFor[0].GetString()
                 {
                     error = $"Inspection field '{code}' references an invalid note field or noteRequiredFor option.";
                     return false;
