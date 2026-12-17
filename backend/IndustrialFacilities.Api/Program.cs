@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
 using IndustrialFacilities.Api.Data;
+using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Features.Access;
 using IndustrialFacilities.Api.Features.Development;
