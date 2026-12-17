@@ -45,7 +45,10 @@ void main() {
           final note = fieldsByCode[noteCode]!;
           expect(note['dataType'], 'text');
           expect(note['conditionalOnField'], point['code']);
-          expect(note['conditionalOnValue'], 'نامطلوب');
+          expect(
+            note['conditionalOnValues'],
+            ['نامطلوب', 'قابل اعمال نیست'],
+          );
           expect(note['conditionalRequired'], isTrue);
         }
       }

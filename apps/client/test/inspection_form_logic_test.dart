@@ -31,6 +31,29 @@ void main() {
       );
     });
 
+    test('requires a reason when an inspection point is not applicable', () {
+      const note = <String, dynamic>{
+        'code': 'pointReason',
+        'dataType': 'text',
+        'conditionalOnField': 'point',
+        'conditionalOnValues': ['نامطلوب', 'قابل اعمال نیست'],
+        'conditionalRequired': true,
+      };
+
+      expect(
+        InspectionFormLogic.isVisible(note, {'point': 'قابل اعمال نیست'}),
+        isTrue,
+      );
+      expect(
+        InspectionFormLogic.isRequired(note, {'point': 'قابل اعمال نیست'}),
+        isTrue,
+      );
+      expect(
+        InspectionFormLogic.isVisible(note, {'point': 'مطلوب'}),
+        isFalse,
+      );
+    });
+
     test('supports multiple conditional parent outcomes', () {
       const field = <String, dynamic>{
         'conditionalOnField': 'condition',
