@@ -24,7 +24,7 @@ public sealed class RequestIdempotencyMiddleware(RequestDelegate next)
         ILogger<RequestIdempotencyMiddleware> logger)
     {
         if (!IsMutation(context.Request.Method) ||
-            !context.Request.Path.StartsWithSegments("/api/v1") ||
+            !IsSupportedPath(context.Request.Path) ||
             !context.Request.Headers.TryGetValue("Idempotency-Key", out var headerValues))
         {
             await next(context);
@@ -240,6 +240,10 @@ public sealed class RequestIdempotencyMiddleware(RequestDelegate next)
     private static bool IsMutation(string method) =>
         HttpMethods.IsPost(method) || HttpMethods.IsPut(method) ||
         HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method);
+
+    private static bool IsSupportedPath(PathString path) =>
+        path.StartsWithSegments("/api/v1/work-orders") ||
+        path.Equals(new PathString("/api/v1/forms/submissions"));
 
     private static bool IsValidKey(string key) =>
         key.Length is > 0 and <= 128 &&
