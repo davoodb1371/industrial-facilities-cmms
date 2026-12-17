@@ -823,6 +823,8 @@ public static class OpenIddictAuthorizationEndpoints
     private static async Task<IResult> EnableMfaAsync(
         HttpContext context,
         UserManager<ApplicationUser> users,
+        SignInManager<ApplicationUser> signInManager,
+        IOpenIddictAuthorizationManager authorizations,
         FacilitiesDbContext db,
         IAntiforgery antiforgery)
     {
@@ -865,16 +867,49 @@ public static class OpenIddictAuthorizationEndpoints
                 key,
                 "کد واردشده معتبر نیست؛ ساعت دستگاه و کد برنامه Authenticator را بررسی کنید.");
 
+        await using var transaction = await db.Database.BeginTransactionAsync(context.RequestAborted);
         var enabled = await users.SetTwoFactorEnabledAsync(user, true);
         if (!enabled.Succeeded)
+        {
+            await transaction.RollbackAsync(context.RequestAborted);
             return RenderMfaSetupPage(
                 context,
                 antiforgery,
                 user,
                 key,
                 "فعال‌سازی ورود دومرحله‌ای انجام نشد.");
+        }
 
         var recoveryCodes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+        var stampResult = await users.UpdateSecurityStampAsync(user);
+        if (!stampResult.Succeeded)
+        {
+            await transaction.RollbackAsync(context.RequestAborted);
+            return Results.Conflict(new
+            {
+                error = "نشست‌های قبلی به‌طور کامل باطل نشدند؛ فعال‌سازی MFA ذخیره نشد."
+            });
+        }
+
+        // A refresh token issued before MFA was enabled must not bypass the new
+        // second-factor requirement. Revoke every prior grant for this identity.
+        var revokedAuthorizationCount = 0;
+        await foreach (var authorization in authorizations.FindBySubjectAsync(
+            user.Id.ToString("D"),
+            context.RequestAborted))
+        {
+            if (!await authorizations.TryRevokeAsync(authorization, context.RequestAborted))
+            {
+                await transaction.RollbackAsync(context.RequestAborted);
+                return Results.Conflict(new
+                {
+                    error = "نشست‌های قبلی به‌طور کامل لغو نشدند؛ فعال‌سازی MFA ذخیره نشد."
+                });
+            }
+
+            revokedAuthorizationCount++;
+        }
+
         var tenantIdValue = authentication.Principal.FindFirstValue(TenantClaim);
         if (Guid.TryParse(tenantIdValue, out var tenantId))
         {
@@ -888,10 +923,13 @@ public static class OpenIddictAuthorizationEndpoints
                 Action = "MfaEnabled",
                 OccurredAtUtc = DateTimeOffset.UtcNow,
                 CorrelationId = context.TraceIdentifier,
-                DetailsJson = "{}"
+                DetailsJson = JsonSerializer.Serialize(new { revokedAuthorizationCount })
             });
-            await db.SaveChangesAsync(context.RequestAborted);
         }
+
+        await db.SaveChangesAsync(context.RequestAborted);
+        await transaction.CommitAsync(context.RequestAborted);
+        await signInManager.RefreshSignInAsync(user);
 
         // Recovery codes are credentials. Prevent intermediary/browser caches and
         // suppress Referer propagation while the one-time values are rendered.
