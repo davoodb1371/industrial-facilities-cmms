@@ -816,9 +816,28 @@ public static class OpenIddictAuthorizationEndpoints
             key = await users.GetAuthenticatorKeyAsync(user);
 
             // ResetAuthenticatorKeyAsync rotates the Identity security stamp.
-            // Refresh the current application cookie now, or the next POST to
-            // enable MFA will reject the stale cookie as unauthorized.
-            await signInManager.RefreshSignInAsync(user);
+            // Reissue the exact application principal (including its tenant claim)
+            // and set HttpContext.User to that same principal before generating the
+            // antiforgery request token. Otherwise the cookie and request token can
+            // be bound to different claim sets and the enable POST is rejected.
+            var refreshedPrincipal = await signInManager.CreateUserPrincipalAsync(user);
+            if (authentication.Principal.FindFirst(TenantClaim) is { } tenantClaim &&
+                refreshedPrincipal.Identity is ClaimsIdentity refreshedIdentity &&
+                !refreshedIdentity.HasClaim(tenantClaim.Type, tenantClaim.Value))
+            {
+                refreshedIdentity.AddClaim(tenantClaim);
+            }
+
+            var properties = authentication.Properties ?? new AuthenticationProperties();
+            properties.IssuedUtc = DateTimeOffset.UtcNow;
+            properties.ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8);
+            properties.IsPersistent = true;
+            properties.AllowRefresh = true;
+            await context.SignInAsync(
+                IdentityConstants.ApplicationScheme,
+                refreshedPrincipal,
+                properties);
+            context.User = refreshedPrincipal;
         }
 
         if (string.IsNullOrWhiteSpace(key))
