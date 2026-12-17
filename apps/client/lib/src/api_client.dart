@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -557,9 +558,13 @@ class PreventiveMaintenanceApiClient {
     final scope = DemoApiSession.offlineSessionScope;
     if (scope == null) return;
     final operations = await _offlineQueue.forSession(scope);
-    final operation = operations
-        .where((item) => item.idempotencyKey == idempotencyKey)
-        .firstOrNull;
+    OfflineQueueOperation? operation;
+    for (final item in operations) {
+      if (item.idempotencyKey == idempotencyKey) {
+        operation = item;
+        break;
+      }
+    }
     if (operation == null ||
         (operation.status != OfflineQueueStatus.conflict &&
          operation.status != OfflineQueueStatus.failed &&
