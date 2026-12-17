@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'inspection_checklist_catalog.dart';
 
 class FormsDocumentsPage extends StatefulWidget {
   const FormsDocumentsPage({super.key});
@@ -115,25 +116,15 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
   Future<void> _createTemplate() async {
     final api = _api;
     if (api == null) return;
-    final code = TextEditingController();
-    final title = TextEditingController();
+    final initialPreset = InspectionChecklistCatalog.byId('general');
+    var selectedPresetId = initialPreset.id;
+    final code = TextEditingController(text: initialPreset.code);
+    final title = TextEditingController(text: initialPreset.title);
     final category = TextEditingController(text: 'inspection');
-    final description = TextEditingController();
-    final drafts = <_FormFieldDraft>[
-      _FormFieldDraft(
-        codeValue: 'inspectionResult',
-        labelValue: 'نتیجه بازرسی',
-        dataTypeValue: 'enum',
-        optionsValue: 'مطلوب، نیازمند اقدام، نامنطبق',
-        requiredValue: true,
-      ),
-      _FormFieldDraft(
-        codeValue: 'findings',
-        labelValue: 'شرح یافته‌ها و مشاهدات',
-        dataTypeValue: 'text',
-        requiredValue: false,
-      ),
-    ];
+    final description = TextEditingController(text: initialPreset.description);
+    final drafts = initialPreset.fields
+        .map(_FormFieldDraft.fromDefinition)
+        .toList();
 
     final body = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -182,6 +173,51 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     decoration: const InputDecoration(
                       labelText: 'هدف فرم و راهنمای ثبت گزارش',
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedPresetId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'الگوی مهندسی پیشنهادی',
+                      helperText: 'الگوی تجهیز را انتخاب کنید؛ همه بندها و معیارها قابل ویرایش‌اند.',
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'custom',
+                        child: Text('طراحی از صفر'),
+                      ),
+                      ...InspectionChecklistCatalog.presets.map(
+                        (preset) => DropdownMenuItem(
+                          value: preset.id,
+                          child: Text(preset.title),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setDialogState(() {
+                        for (final draft in drafts) {
+                          draft.dispose();
+                        }
+                        drafts.clear();
+                        selectedPresetId = value;
+                        if (value == 'custom') {
+                          code.clear();
+                          title.clear();
+                          description.clear();
+                        } else {
+                          final preset = InspectionChecklistCatalog.byId(value);
+                          code.text = preset.code;
+                          title.text = preset.title;
+                          description.text = preset.description;
+                          category.text = 'inspection';
+                          drafts.addAll(
+                            preset.fields.map(_FormFieldDraft.fromDefinition),
+                          );
+                        }
+                      });
+                    },
                   ),
                   const Divider(height: 28),
                   Row(
@@ -253,7 +289,11 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                               ],
                               onChanged: (value) {
                                 if (value != null) {
-                                  setDialogState(() => drafts[index].dataType = value);
+                                  setDialogState(() {
+                                    if (!drafts[index].inspectionPoint || value == 'enum') {
+                                      drafts[index].dataType = value;
+                                    }
+                                  });
                                 }
                               },
                             ),
@@ -265,6 +305,85 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                   hintText: 'مطلوب، نامطلوب، نیازمند بررسی',
                                 ),
                               ),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: drafts[index].inspectionPoint,
+                              onChanged: (value) => setDialogState(() {
+                                final draft = drafts[index];
+                                draft.inspectionPoint = value ?? false;
+                                if (draft.inspectionPoint) {
+                                  draft.dataType = 'enum';
+                                  draft.required = true;
+                                  draft.options.text =
+                                      InspectionChecklistCatalog.inspectionStates.join('، ');
+                                  draft.severity = 'major';
+                                }
+                              }),
+                              title: const Text(
+                                'این فیلد یک قلم بازرسی است (مطلوب / نامطلوب / قابل اعمال نیست)',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              controlAffinity: ListTileControlAffinity.leading,
+                            ),
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              title: const Text('راهنمای مهندسی، معیار پذیرش و جزئیات'),
+                              children: [
+                                TextField(
+                                  controller: drafts[index].section,
+                                  decoration: const InputDecoration(
+                                    labelText: 'بخش / گروه بازرسی',
+                                    hintText: 'مثلاً روانکاری و فیلتراسیون',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].instruction,
+                                  minLines: 2,
+                                  maxLines: 3,
+                                  decoration: const InputDecoration(
+                                    labelText: 'دستورالعمل انجام بازرسی',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].unit,
+                                  decoration: const InputDecoration(
+                                    labelText: 'واحد اندازه‌گیری (برای مقدار عددی)',
+                                    hintText: 'bar، °C، A، mm/s، h',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].acceptanceCriteria,
+                                  minLines: 2,
+                                  maxLines: 3,
+                                  decoration: const InputDecoration(
+                                    labelText: 'معیار پذیرش / مرجع فنی',
+                                    hintText: 'حد مجاز سازنده یا استاندارد مصوب سایت',
+                                  ),
+                                ),
+                                if (drafts[index].inspectionPoint)
+                                  DropdownButtonFormField<String>(
+                                    initialValue: drafts[index].severity,
+                                    decoration: const InputDecoration(
+                                      labelText: 'شدت عدم‌انطباق',
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(value: 'minor', child: Text('جزئی')),
+                                      DropdownMenuItem(value: 'major', child: Text('مهم')),
+                                      DropdownMenuItem(value: 'critical', child: Text('بحرانی')),
+                                    ],
+                                    onChanged: (value) {
+                                      if (value != null) {
+                                        setDialogState(
+                                          () => drafts[index].severity = value,
+                                        );
+                                      }
+                                    },
+                                  ),
+                              ],
+                            ),
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
                               value: drafts[index].required,
@@ -304,6 +423,13 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
 
                   final schemaFields = <Map<String, dynamic>>[];
                   final codes = <String>{};
+                  String generatedFindingCode(String fieldCode) {
+                    final prefix = fieldCode.length > 55
+                        ? fieldCode.substring(0, 55)
+                        : fieldCode;
+                    return prefix + 'Finding';
+                  }
+
                   for (final draft in drafts) {
                     final fieldCode = draft.code.text.trim();
                     final fieldLabel = draft.label.text.trim();
@@ -341,7 +467,93 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       }
                       definition['options'] = options;
                     }
+
+                    if (draft.section.text.trim().isNotEmpty) {
+                      definition['section'] = draft.section.text.trim();
+                    }
+                    if (draft.instruction.text.trim().isNotEmpty) {
+                      definition['instruction'] = draft.instruction.text.trim();
+                    }
+                    if (draft.unit.text.trim().isNotEmpty) {
+                      definition['unit'] = draft.unit.text.trim();
+                    }
+                    if (draft.acceptanceCriteria.text.trim().isNotEmpty) {
+                      definition['acceptanceCriteria'] =
+                          draft.acceptanceCriteria.text.trim();
+                    }
+                    if (draft.inspectionPoint) {
+                      final requiredStates =
+                          InspectionChecklistCatalog.inspectionStates;
+                      final options = (definition['options'] as List? ?? const [])
+                          .map((value) => value.toString())
+                          .toSet();
+                      if (!requiredStates.every(options.contains)) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'قلم بازرسی باید سه پاسخ مطلوب، نامطلوب و قابل اعمال نیست داشته باشد.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      definition['responseStyle'] = 'inspection-state';
+                      definition['severity'] = draft.severity;
+                      final noteCode = draft.noteField ??
+                          generatedFindingCode(fieldCode);
+                      definition['noteField'] = noteCode;
+                      definition['noteRequiredFor'] = const ['نامطلوب'];
+                    }
+                    if (draft.conditionalOnField != null) {
+                      definition['conditionalOnField'] =
+                          draft.conditionalOnField;
+                      definition['conditionalOnValue'] =
+                          draft.conditionalOnValue;
+                      definition['conditionalRequired'] =
+                          draft.conditionalRequired;
+                    }
                     schemaFields.add(definition);
+                  }
+
+                  for (final draft in drafts.where((item) => item.inspectionPoint)) {
+                    final fieldCode = draft.code.text.trim();
+                    final noteCode = draft.noteField ??
+                        generatedFindingCode(fieldCode);
+                    if (!codes.contains(noteCode.toLowerCase())) {
+                      if (!RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,63}$')
+                          .hasMatch(noteCode) ||
+                          !codes.add(noteCode.toLowerCase())) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('شناسه فیلد شرح عدم‌انطباق معتبر یا یکتا نیست.'),
+                          ),
+                        );
+                        return;
+                      }
+                      schemaFields.add({
+                        'code': noteCode,
+                        'label': 'شرح عدم‌انطباق / اقدام پیشنهادی برای ' +
+                            draft.label.text.trim(),
+                        'dataType': 'text',
+                        'required': false,
+                        if (draft.section.text.trim().isNotEmpty)
+                          'section': draft.section.text.trim(),
+                        'conditionalOnField': fieldCode,
+                        'conditionalOnValue': 'نامطلوب',
+                        'conditionalRequired': true,
+                      });
+                    }
+                  }
+
+                  final schema = <String, dynamic>{'fields': schemaFields};
+                  if (selectedPresetId != 'custom') {
+                    final preset = InspectionChecklistCatalog.byId(
+                      selectedPresetId,
+                    );
+                    schema['kind'] = 'inspection-checklist';
+                    schema['groups'] = preset.groups;
+                    schema['applicableAssetTypeCodes'] =
+                        preset.applicableAssetTypeCodes;
                   }
 
                   Navigator.pop(dialogContext, {
@@ -351,7 +563,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     'description': description.text.trim().isEmpty
                         ? null
                         : description.text.trim(),
-                    'schema': {'fields': schemaFields},
+                    'schema': schema,
                   });
                 },
                 child: const Text('انتشار نسخه ۱'),
@@ -543,6 +755,143 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
+  Widget _inspectionOverviewCard() {
+    var pointCount = 0;
+    var measurementCount = 0;
+    var criticalCount = 0;
+    for (final template in _templates) {
+      final schema = template['schema'] as Map? ?? const {};
+      final fields = schema['fields'] as List? ?? const [];
+      for (final raw in fields) {
+        if (raw is! Map) continue;
+        if (raw['responseStyle'] == 'inspection-state') {
+          pointCount++;
+          if (raw['severity'] == 'critical') criticalCount++;
+        }
+        if (raw['responseStyle'] == 'measurement') measurementCount++;
+      }
+    }
+
+    Widget metric(String value, String label, IconData icon) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: Colors.white.withValues(alpha: .13)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: const Color(0xFF9BE5D8)),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFFD6E8E8),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF123441), Color(0xFF0F7778)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1C123441),
+            blurRadius: 22,
+            offset: Offset(0, 9),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.fact_check_rounded,
+                  color: Color(0xFFA5E6DA),
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مرکز کنترل بازرسی و فرم‌های اجرایی',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'چک‌لیست مهندسی، اندازه‌گیری، عدم‌انطباق و سوابق نسخه‌دار',
+                      style: TextStyle(
+                        color: Color(0xFFD0E4E4),
+                        fontSize: 10,
+                        height: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              metric(_templates.length.toString(), 'قالب فعال', Icons.library_books_outlined),
+              metric(pointCount.toString(), 'قلم بازرسی', Icons.checklist_rounded),
+              metric(measurementCount.toString(), 'فیلد اندازه‌گیری', Icons.speed_rounded),
+              metric(criticalCount.toString(), 'کنترل بحرانی', Icons.warning_amber_rounded),
+            ],
+          ),
+          const SizedBox(height: 13),
+          const Text(
+            'هر قلم بازرسی دستورالعمل، معیار پذیرش و سطح اهمیت دارد؛ رد شدن یک قلم بدون ثبت یافته و اقدام پیشنهادی قابل ثبت نیست.',
+            style: TextStyle(
+              color: Color(0xFFE1EEEE),
+              fontSize: 11,
+              height: 1.7,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -583,32 +932,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           child: ListView(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                             children: [
-                              const Card(
-                                color: Color(0xFFF2F7F7),
-                                child: Padding(
-                                  padding: EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'تفاوت قالب و گزارش چیست؟',
-                                        style: TextStyle(fontWeight: FontWeight.w800),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      const Text(
-                                        'قالب اجرایی، چک‌لیست و فیلدهایی را تعریف می‌کند که باید ثبت شوند. گزارش ثبت‌شده، نتیجه واقعی یک بازدید یا کار انجام‌شده است که به سایت، تجهیز و در صورت انتخاب، دستورکار متصل می‌شود.',
-                                        style: TextStyle(height: 1.65, fontSize: 12),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      const Text(
-                                        'این بخش فعلاً مخزن دفترچه‌های OEM، نقشه‌ها و فایل‌های فنی نیست؛ اینجا قالب‌ها و گزارش‌های اجرای آن‌ها مدیریت می‌شوند.',
-                                        style: TextStyle(height: 1.6, fontSize: 11, color: Color(0xFF637780)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
+                              _inspectionOverviewCard(),
+                              const SizedBox(height: 14),
                               Text(
                                 'قالب‌های آماده ثبت گزارش (' + _templates.length.toString() + ')',
                                 style: Theme.of(context).textTheme.titleLarge,
@@ -742,9 +1067,47 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     }
   }
 
+  Widget _templateMetric(String label, IconData icon, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: .17)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _templateCard(Map<String, dynamic> template) {
     final schema = template['schema'] as Map? ?? const {};
     final fields = schema['fields'] as List? ?? const [];
+    final points = fields.where(
+      (field) => field is Map && field['responseStyle'] == 'inspection-state',
+    ).length;
+    final measurements = fields.where(
+      (field) => field is Map && field['responseStyle'] == 'measurement',
+    ).length;
+    final criticalPoints = fields.where(
+      (field) => field is Map &&
+          field['responseStyle'] == 'inspection-state' &&
+          field['severity'] == 'critical',
+    ).length;
+    final groups = schema['groups'] as List? ?? const [];
+    final applicableTypes =
+        schema['applicableAssetTypeCodes'] as List? ?? const [];
     final accent = _formCategoryColor(template['category']);
     return Card(
       color: Colors.white,
@@ -814,13 +1177,23 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               ),
             ],
             const SizedBox(height: 5),
-            Text(
-              'فیلدهای قابل ثبت: ' + fields.length.toString(),
-              style: const TextStyle(
-                color: Color(0xFF536F7B),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                if (points > 0) _templateMetric(points.toString() + ' قلم بازرسی', Icons.checklist_rounded, accent),
+                if (measurements > 0) _templateMetric(measurements.toString() + ' اندازه‌گیری', Icons.speed_rounded, const Color(0xFF4779B9)),
+                if (criticalPoints > 0) _templateMetric(criticalPoints.toString() + ' کنترل بحرانی', Icons.warning_amber_rounded, const Color(0xFFB95C52)),
+                if (groups.isNotEmpty) _templateMetric(groups.length.toString() + ' بخش', Icons.view_agenda_outlined, const Color(0xFF607D8B)),
+                if (applicableTypes.isNotEmpty)
+                  _templateMetric(
+                    'تجهیز: ' + applicableTypes.map((value) => value.toString()).join('، '),
+                    Icons.precision_manufacturing_outlined,
+                    const Color(0xFF607D8B),
+                  ),
+                if (points == 0 && measurements == 0)
+                  _templateMetric(fields.length.toString() + ' فیلد', Icons.article_outlined, accent),
+              ],
             ),
             const SizedBox(height: 11),
             Align(
@@ -1468,11 +1841,43 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
   String? _assetId;
   String? _workOrderId;
 
+  Map<String, dynamic> get _schema =>
+      widget.template['schema'] as Map<String, dynamic>? ?? const {};
+
   List<Map<String, dynamic>> get _fields {
-    final schema = widget.template['schema'] as Map? ?? const {};
-    final items = schema['fields'] as List? ?? const [];
+    final items = _schema['fields'] as List? ?? const [];
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
+
+  bool _isVisible(Map<String, dynamic> field) {
+    final parent = field['conditionalOnField']?.toString();
+    if (parent == null || parent.isEmpty) return true;
+    return _values[parent]?.toString() ==
+        field['conditionalOnValue']?.toString();
+  }
+
+  List<Map<String, dynamic>> get _visibleFields =>
+      _fields.where(_isVisible).toList(growable: false);
+
+  Map<String, List<Map<String, dynamic>>> get _groupedFields {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final field in _visibleFields) {
+      final section = field['section']?.toString().trim();
+      final title = section == null || section.isEmpty
+          ? 'اطلاعات تکمیلی'
+          : section;
+      grouped.putIfAbsent(title, () => []).add(field);
+    }
+    return grouped;
+  }
+
+  List<Map<String, dynamic>> get _inspectionPoints => _fields
+      .where((field) => field['responseStyle'] == 'inspection-state')
+      .toList(growable: false);
+
+  int get _completedPoints => _inspectionPoints
+      .where((field) => _values[field['code'].toString()] != null)
+      .length;
 
   @override
   void initState() {
@@ -1485,7 +1890,11 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
         _values[code] = false;
       } else if (type == 'enum') {
         final options = (field['options'] as List?) ?? const [];
-        _values[code] = options.isEmpty ? null : options.first.toString();
+        _values[code] = field['responseStyle'] == 'inspection-state'
+            ? null
+            : options.isEmpty
+                ? null
+                : options.first.toString();
       } else {
         _controllers[code] = TextEditingController();
       }
@@ -1500,40 +1909,233 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
     super.dispose();
   }
 
+  Color _severityColor(Object? severity) {
+    switch (severity?.toString()) {
+      case 'critical':
+        return const Color(0xFFB94E47);
+      case 'major':
+        return const Color(0xFFB87935);
+      default:
+        return const Color(0xFF557E8A);
+    }
+  }
+
+  String _severityLabel(Object? severity) {
+    switch (severity?.toString()) {
+      case 'critical':
+        return 'بحرانی';
+      case 'major':
+        return 'مهم';
+      default:
+        return 'جزئی';
+    }
+  }
+
   Widget _buildField(Map<String, dynamic> field) {
     final code = field['code'].toString();
     final label = field['label'].toString();
     final type = field['dataType'].toString();
-    final required = field['required'] == true;
-    if (type == 'boolean') {
-      return SwitchListTile(
+    final required = field['required'] == true ||
+        (field['conditionalRequired'] == true && _isVisible(field));
+    final isInspectionPoint = field['responseStyle'] == 'inspection-state';
+    final unit = field['unit']?.toString();
+    final instruction = field['instruction']?.toString() ?? '';
+    final criteria = field['acceptanceCriteria']?.toString() ?? '';
+    Widget answer;
+
+    if (isInspectionPoint) {
+      final options = ((field['options'] as List?) ?? const [])
+          .map((item) => item.toString())
+          .toList();
+      answer = Wrap(
+        spacing: 7,
+        runSpacing: 7,
+        children: [
+          for (final option in options)
+            ChoiceChip(
+              selected: _values[code] == option,
+              label: Text(option),
+              avatar: Icon(
+                option == 'مطلوب'
+                    ? Icons.check_circle_outline_rounded
+                    : option == 'نامطلوب'
+                        ? Icons.cancel_outlined
+                        : Icons.remove_circle_outline_rounded,
+                size: 16,
+              ),
+              selectedColor: option == 'نامطلوب'
+                  ? const Color(0xFFFFE8E5)
+                  : option == 'مطلوب'
+                      ? const Color(0xFFE2F3EC)
+                      : const Color(0xFFEAF0F2),
+              onSelected: (selected) => setState(
+                () => _values[code] = selected ? option : null,
+              ),
+            ),
+        ],
+      );
+    } else if (type == 'boolean') {
+      answer = SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(label + (required ? ' *' : '')),
         value: _values[code] as bool? ?? false,
         onChanged: (value) => setState(() => _values[code] = value),
       );
-    }
-    if (type == 'enum') {
+    } else if (type == 'enum') {
       final options = ((field['options'] as List?) ?? const [])
           .map((item) => item.toString())
           .toList();
-      return DropdownButtonFormField<String>(
+      answer = DropdownButtonFormField<String>(
         initialValue: _values[code] as String?,
-        decoration: InputDecoration(labelText: label + (required ? ' *' : '')),
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label + (required ? ' *' : ''),
+        ),
         items: options
             .map((item) => DropdownMenuItem(value: item, child: Text(item)))
             .toList(),
         onChanged: (value) => setState(() => _values[code] = value),
       );
+    } else {
+      final controller =
+          _controllers.putIfAbsent(code, TextEditingController.new);
+      answer = TextField(
+        controller: controller,
+        minLines: type == 'text' ? 2 : 1,
+        maxLines: type == 'text' ? 4 : 1,
+        keyboardType: type == 'decimal' || type == 'integer'
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        decoration: InputDecoration(
+          labelText: label + (required ? ' *' : ''),
+          hintText: type == 'date' ? 'YYYY-MM-DD' : null,
+          suffixText: unit == null || unit.isEmpty ? null : unit,
+        ),
+      );
     }
-    return TextField(
-      controller: _controllers[code],
-      keyboardType: type == 'decimal' || type == 'integer'
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      decoration: InputDecoration(
-        labelText: label + (required ? ' *' : ''),
-        hintText: type == 'date' ? 'YYYY-MM-DD' : null,
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: isInspectionPoint
+              ? const Color(0xFFDCE8E9)
+              : const Color(0xFFE8EEF1),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x070E3440),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  label + (required ? ' *' : ''),
+                  style: const TextStyle(
+                    color: Color(0xFF173B48),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              if (isInspectionPoint)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _severityColor(field['severity']).withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _severityLabel(field['severity']),
+                    style: TextStyle(
+                      color: _severityColor(field['severity']),
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              if (unit != null && unit.isNotEmpty && isInspectionPoint == false)
+                Text(
+                  unit,
+                  style: const TextStyle(
+                    color: Color(0xFF4779B9),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 10,
+                  ),
+                ),
+            ],
+          ),
+          if (instruction.trim().isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 15,
+                  color: Color(0xFF5C8590),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    instruction,
+                    style: const TextStyle(
+                      color: Color(0xFF5E737D),
+                      fontSize: 10,
+                      height: 1.65,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (criteria.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F6F7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'معیار پذیرش: ' + criteria,
+                style: const TextStyle(
+                  color: Color(0xFF486773),
+                  fontSize: 10,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ],
+          if (field['conditionalRequired'] == true) ...[
+            const SizedBox(height: 7),
+            const Text(
+              'برای ثبت عدم‌انطباق، شرح یافته و اقدام پیشنهادی الزامی است.',
+              style: TextStyle(
+                color: Color(0xFFB94E47),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          answer,
+        ],
       ),
     );
   }
@@ -1541,10 +2143,13 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
   void _submit() {
     final values = <String, dynamic>{};
     for (final field in _fields) {
+      if (!_isVisible(field)) continue;
       final code = field['code'].toString();
       final type = field['dataType'].toString();
-      final required = field['required'] == true;
+      final required = field['required'] == true ||
+          (field['conditionalRequired'] == true && _isVisible(field));
       final raw = _controllers[code]?.text.trim();
+
       if (type == 'text' || type == 'date') {
         if ((raw == null || raw.isEmpty) && required) {
           _message('فیلد الزامی «' + field['label'].toString() + '» تکمیل نشده است.');
@@ -1618,25 +2223,88 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: Text(
-            'ثبت گزارش - ' + widget.template['title'].toString(),
+            'ثبت بازرسی — ' + widget.template['title'].toString(),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           content: SizedBox(
-            width: 560,
-            height: 520,
+            width: 700,
+            height: 620,
             child: ListView(
               children: [
-                const Card(
-                  color: Color(0xFFF2F7F7),
-                  child: Padding(
-                    padding: EdgeInsets.all(11),
-                    child: Text(
-                      'اینجا نتیجه واقعی بازدید یا کاری را که انجام شده ثبت می‌کنید. این فرم به‌تنهایی دستورکار صادر نمی‌کند یا کار را خاتمه نمی‌دهد؛ برای اتصال سوابق، تجهیز و در صورت وجود دستورکار مربوط را انتخاب کنید.',
-                      style: TextStyle(fontSize: 11, height: 1.65),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE7F3F1), Color(0xFFF4F8FA)],
                     ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.fact_check_rounded,
+                            color: Color(0xFF0F7778),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              _inspectionPoints.isEmpty
+                                  ? 'ثبت نتیجه فرم اجرایی'
+                                  : 'پیشرفت بازرسی: ' +
+                                      _completedPoints.toString() +
+                                      ' از ' +
+                                      _inspectionPoints.length.toString() +
+                                      ' قلم',
+                              style: const TextStyle(
+                                color: Color(0xFF174653),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          if (_inspectionPoints.isNotEmpty)
+                            Text(
+                              ((_completedPoints * 100) /
+                                      _inspectionPoints.length)
+                                  .round()
+                                  .toString() +
+                                  '٪',
+                              style: const TextStyle(
+                                color: Color(0xFF0F7778),
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (_inspectionPoints.isNotEmpty) ...[
+                        const SizedBox(height: 9),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: LinearProgressIndicator(
+                            value: _completedPoints / _inspectionPoints.length,
+                            minHeight: 7,
+                            backgroundColor: Colors.white,
+                            color: const Color(0xFF0F7778),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      const Text(
+                        'هر قلم را جداگانه ارزیابی کنید. در صورت انتخاب «نامطلوب»، ثبت شرح یافته و اقدام پیشنهادی اجباری است.',
+                        style: TextStyle(
+                          color: Color(0xFF5E737D),
+                          fontSize: 10,
+                          height: 1.65,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _siteId,
                   decoration: const InputDecoration(labelText: 'سایت محل انجام *'),
@@ -1659,19 +2327,22 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   initialValue: _assetId,
-                  decoration: const InputDecoration(labelText: 'تجهیز مربوط به این گزارش (اختیاری)'),
+                  decoration: const InputDecoration(
+                    labelText: 'تجهیز مربوط به این گزارش',
+                  ),
                   items: [
                     const DropdownMenuItem<String?>(
                       value: null,
                       child: Text('بدون انتخاب تجهیز'),
                     ),
                     ...widget.assets
-                        .where((item) => item['siteId'].toString() == _siteId &&
-                            (_assetId == null || item['id']?.toString() == _assetId))
+                        .where((item) => item['siteId'].toString() == _siteId)
                         .map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(
-                                item['code'].toString() + ' - ' + item['name'].toString(),
+                                item['code'].toString() +
+                                    ' - ' +
+                                    item['name'].toString(),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             )),
@@ -1685,7 +2356,7 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                 DropdownButtonFormField<String?>(
                   initialValue: _workOrderId,
                   decoration: const InputDecoration(
-                    labelText: 'دستورکار مربوط به این گزارش (اختیاری)',
+                    labelText: 'دستورکار مرتبط',
                   ),
                   items: [
                     const DropdownMenuItem<String?>(
@@ -1719,12 +2390,43 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
                     });
                   },
                 ),
-                const Divider(height: 24),
-                for (final field in _fields)
+                const SizedBox(height: 17),
+                for (final section in _groupedFields.entries) ...[
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildField(field),
+                    padding: const EdgeInsets.only(bottom: 8, top: 5),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 5,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F7778),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            section.key,
+                            style: const TextStyle(
+                              color: Color(0xFF1D4653),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          section.value.length.toString() + ' مورد',
+                          style: const TextStyle(
+                            color: Color(0xFF8A9AA2),
+                            fontSize: 9,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  for (final field in section.value) _buildField(field),
+                ],
               ],
             ),
           ),
@@ -1733,15 +2435,15 @@ class _FormSubmissionDialogState extends State<_FormSubmissionDialog> {
               onPressed: () => Navigator.pop(context),
               child: const Text('انصراف'),
             ),
-            FilledButton(
+            FilledButton.icon(
               onPressed: _submit,
-              child: const Text('ثبت گزارش در سوابق'),
+              icon: const Icon(Icons.save_rounded),
+              label: const Text('ثبت گزارش بازرسی'),
             ),
           ],
         ),
       );
 }
-
 
 class _FormFieldDraft {
   _FormFieldDraft({
@@ -1750,6 +2452,13 @@ class _FormFieldDraft {
     String dataTypeValue = 'text',
     String optionsValue = '',
     bool requiredValue = true,
+    this.inspectionPoint = false,
+    this.severity = 'major',
+    this.noteField,
+    this.noteRequiredFor = const ['نامطلوب'],
+    this.conditionalOnField,
+    this.conditionalOnValue,
+    this.conditionalRequired = false,
   }) : dataType = dataTypeValue,
        required = requiredValue {
     code.text = codeValue;
@@ -1757,15 +2466,57 @@ class _FormFieldDraft {
     options.text = optionsValue;
   }
 
+  factory _FormFieldDraft.fromDefinition(Map<String, dynamic> definition) {
+    final draft = _FormFieldDraft(
+      codeValue: definition['code']?.toString() ?? '',
+      labelValue: definition['label']?.toString() ?? '',
+      dataTypeValue: definition['dataType']?.toString() ?? 'text',
+      optionsValue: ((definition['options'] as List?) ?? const [])
+          .map((value) => value.toString())
+          .join('، '),
+      requiredValue: definition['required'] == true,
+      inspectionPoint: definition['responseStyle'] == 'inspection-state',
+      severity: definition['severity']?.toString() ?? 'major',
+      noteField: definition['noteField']?.toString(),
+      noteRequiredFor: ((definition['noteRequiredFor'] as List?) ?? const [])
+          .map((value) => value.toString())
+          .toList(),
+      conditionalOnField: definition['conditionalOnField']?.toString(),
+      conditionalOnValue: definition['conditionalOnValue']?.toString(),
+      conditionalRequired: definition['conditionalRequired'] == true,
+    );
+    draft.section.text = definition['section']?.toString() ?? '';
+    draft.instruction.text = definition['instruction']?.toString() ?? '';
+    draft.unit.text = definition['unit']?.toString() ?? '';
+    draft.acceptanceCriteria.text =
+        definition['acceptanceCriteria']?.toString() ?? '';
+    return draft;
+  }
+
   final code = TextEditingController();
   final label = TextEditingController();
   final options = TextEditingController();
+  final section = TextEditingController();
+  final instruction = TextEditingController();
+  final unit = TextEditingController();
+  final acceptanceCriteria = TextEditingController();
   String dataType;
   bool required;
+  bool inspectionPoint;
+  String severity;
+  String? noteField;
+  List<String> noteRequiredFor;
+  String? conditionalOnField;
+  String? conditionalOnValue;
+  bool conditionalRequired;
 
   void dispose() {
     code.dispose();
     label.dispose();
     options.dispose();
+    section.dispose();
+    instruction.dispose();
+    unit.dispose();
+    acceptanceCriteria.dispose();
   }
 }
