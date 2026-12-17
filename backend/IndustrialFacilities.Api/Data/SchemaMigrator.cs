@@ -40,7 +40,10 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.010_SafeWorkOrderIssueAndRoleManagement.sql"),
         new(
             "011_TenantMemberContactDetails",
-            "IndustrialFacilities.Api.Data.Sql.011_TenantMemberContactDetails.sql")
+            "IndustrialFacilities.Api.Data.Sql.011_TenantMemberContactDetails.sql"),
+        new(
+            "012_IdempotencyRecords",
+            "IndustrialFacilities.Api.Data.Sql.012_IdempotencyRecords.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
