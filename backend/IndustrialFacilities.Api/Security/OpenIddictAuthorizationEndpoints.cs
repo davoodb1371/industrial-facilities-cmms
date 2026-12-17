@@ -182,7 +182,7 @@ public static class OpenIddictAuthorizationEndpoints
         {
             Claims.Name or Claims.Email =>
                 [Destinations.AccessToken, Destinations.IdentityToken],
-            TenantClaim => [Destinations.AccessToken],
+            TenantClaim => [Destinations.AccessToken, Destinations.IdentityToken],
             _ => [Destinations.AccessToken]
         });
 
