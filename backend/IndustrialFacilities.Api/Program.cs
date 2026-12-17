@@ -12,6 +12,7 @@ using IndustrialFacilities.Api.Features.ReferencePlant;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Infrastructure;
 using IndustrialFacilities.Api.Security;
+using OpenIddict.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -51,7 +52,14 @@ builder.Services.AddHttpClient("maintenance-ai", client =>
 });
 
 builder.Services.AddDbContext<FacilitiesDbContext>(options =>
-    options.UseNpgsql(connectionString));
+    options.UseNpgsql(connectionString).UseOpenIddict());
+
+builder.Services.AddOpenIddict()
+    .AddCore(options =>
+    {
+        options.UseEntityFrameworkCore()
+            .UseDbContext<FacilitiesDbContext>();
+    });
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
