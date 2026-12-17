@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Net;
 using IndustrialFacilities.Api.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -394,6 +395,110 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         protectedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var protectedResponse = await client.SendAsync(protectedRequest);
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Password_recovery_sends_generic_response_and_consumes_one_time_token()
+    {
+        const string email = "reset.technician@factory.example";
+        const string oldPassword = "Daberia-Old-2026!";
+        const string newPassword = "Daberia-New-2026!";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                Id = ApiFactory.TestUser,
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true
+            };
+            var created = await users.CreateAsync(user, oldPassword);
+            Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
+        }
+
+        using var client = CreateHttpsClient();
+        using var requestPage = await client.GetAsync("/account/password/forgot");
+        Assert.Equal(HttpStatusCode.OK, requestPage.StatusCode);
+        Assert.Equal("no-store, no-cache, max-age=0", requestPage.Headers.CacheControl?.ToString());
+        var requestHtml = await requestPage.Content.ReadAsStringAsync();
+        var requestAntiforgery = Regex.Match(
+            requestHtml,
+            "name=\\\"__RequestVerificationToken\\\" value=\\\"([^\\\"]+)\\\"");
+        Assert.True(requestAntiforgery.Success);
+
+        using var requestForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = requestAntiforgery.Groups[1].Value,
+            ["email"] = email
+        });
+        using var requestResponse = await client.PostAsync("/account/password/forgot", requestForm);
+        Assert.Equal(HttpStatusCode.OK, requestResponse.StatusCode);
+        var genericNotice = await requestResponse.Content.ReadAsStringAsync();
+        Assert.Contains("درخواست بازیابی دریافت شد", genericNotice, StringComparison.Ordinal);
+        Assert.DoesNotContain(email, genericNotice, StringComparison.OrdinalIgnoreCase);
+
+        var sender = _factory.Services.GetRequiredService<TestTransactionalEmailSender>();
+        var emailMessage = Assert.Single(sender.Messages);
+        Assert.Equal(email, emailMessage.Recipient);
+        var resetLink = Regex.Match(emailMessage.HtmlBody, "href=\\\"([^\\\"]+)\\\"");
+        Assert.True(resetLink.Success, "Recovery email must contain a reset link.");
+        var resetUri = new Uri(WebUtility.HtmlDecode(resetLink.Groups[1].Value));
+        Assert.Equal("/account/password/reset", resetUri.AbsolutePath);
+        var resetParameters = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(resetUri.Query);
+        var protectedToken = resetParameters["token"].ToString();
+        Assert.False(string.IsNullOrWhiteSpace(protectedToken));
+
+        using var resetPage = await client.GetAsync(resetUri.PathAndQuery);
+        Assert.Equal(HttpStatusCode.OK, resetPage.StatusCode);
+        Assert.Equal("no-store, no-cache, max-age=0", resetPage.Headers.CacheControl?.ToString());
+        var resetHtml = await resetPage.Content.ReadAsStringAsync();
+        var resetAntiforgery = Regex.Match(
+            resetHtml,
+            "name=\\\"__RequestVerificationToken\\\" value=\\\"([^\\\"]+)\\\"");
+        Assert.True(resetAntiforgery.Success);
+
+        using var resetForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = resetAntiforgery.Groups[1].Value,
+            ["email"] = email,
+            ["token"] = protectedToken,
+            ["password"] = newPassword,
+            ["confirmPassword"] = newPassword
+        });
+        using var resetResponse = await client.PostAsync("/account/password/reset", resetForm);
+        Assert.Equal(HttpStatusCode.OK, resetResponse.StatusCode);
+        Assert.Contains("رمز عبور با موفقیت تغییر کرد", await resetResponse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using (var verifyScope = _factory.Services.CreateScope())
+        {
+            var users = verifyScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await users.FindByEmailAsync(email);
+            Assert.NotNull(user);
+            Assert.True(await users.CheckPasswordAsync(user, newPassword));
+            Assert.False(await users.CheckPasswordAsync(user, oldPassword));
+        }
+
+        using var replayResponse = await client.PostAsync("/account/password/reset", resetForm);
+        Assert.Equal(HttpStatusCode.BadRequest, replayResponse.StatusCode);
+
+        using (var unknownAccountClient = CreateHttpsClient())
+        {
+            using var unknownPage = await unknownAccountClient.GetAsync("/account/password/forgot");
+            var unknownHtml = await unknownPage.Content.ReadAsStringAsync();
+            var unknownAntiforgery = Regex.Match(
+                unknownHtml,
+                "name=\\\"__RequestVerificationToken\\\" value=\\\"([^\\\"]+)\\\"");
+            Assert.True(unknownAntiforgery.Success);
+            using var unknownForm = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = unknownAntiforgery.Groups[1].Value,
+                ["email"] = "not.registered@factory.example"
+            });
+            using var unknownResponse = await unknownAccountClient.PostAsync("/account/password/forgot", unknownForm);
+            Assert.Equal(genericNotice, await unknownResponse.Content.ReadAsStringAsync());
+        }
     }
 
     private static string GenerateTotp(string base32Secret, DateTimeOffset timestamp)
