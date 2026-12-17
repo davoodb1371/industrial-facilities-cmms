@@ -1,5 +1,11 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using IndustrialFacilities.Api.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using IndustrialFacilities.Api.Security;
 using Xunit;
@@ -134,6 +140,135 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Authorization_code_uses_pkce_and_refresh_token_replay_revokes_the_token_chain()
+    {
+        await SeedClientsAsync();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                Id = ApiFactory.TestUser,
+                UserName = "oidc.technician@factory.example",
+                Email = "oidc.technician@factory.example",
+                EmailConfirmed = true
+            };
+            var created = await users.CreateAsync(user, "Daberia-Strong-2026!");
+            Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
+        }
+
+        using var client = CreateHttpsClient();
+        var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
+        var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        const string redirectUri = "daberia://oauth2redirect";
+        const string state = "oidc-e2e-state";
+
+        var authorizationParameters = new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["response_type"] = "code",
+            ["redirect_uri"] = redirectUri,
+            ["scope"] = "openid profile email offline_access daberia-api",
+            ["state"] = state,
+            ["code_challenge"] = challenge,
+            ["code_challenge_method"] = "S256"
+        };
+        using var authorizationForm = new FormUrlEncodedContent(authorizationParameters);
+        var authorizationPath = "/connect/authorize?" + await authorizationForm.ReadAsStringAsync();
+
+        using var loginPage = await client.GetAsync(
+            "/account/login?returnUrl=" + Uri.EscapeDataString(authorizationPath));
+        Assert.Equal(HttpStatusCode.OK, loginPage.StatusCode);
+        var loginHtml = await loginPage.Content.ReadAsStringAsync();
+        var antiforgeryMatch = Regex.Match(
+            loginHtml,
+            """name="__RequestVerificationToken" value="([^"]+)"""");
+        Assert.True(antiforgeryMatch.Success, "The login form must contain an antiforgery token.");
+
+        using var loginForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = antiforgeryMatch.Groups[1].Value,
+            ["returnUrl"] = authorizationPath,
+            ["email"] = "oidc.technician@factory.example",
+            ["password"] = "Daberia-Strong-2026!",
+            ["organizationCode"] = "TENANT-A"
+        });
+        using var loginResponse = await client.PostAsync("/account/login", loginForm);
+        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
+
+        using var authorizationResponse = await client.GetAsync(authorizationPath);
+        Assert.Equal(HttpStatusCode.Redirect, authorizationResponse.StatusCode);
+        var callback = authorizationResponse.Headers.Location;
+        Assert.NotNull(callback);
+        Assert.Equal("daberia", callback!.Scheme);
+        Assert.Equal(state, callback.Query.TrimStart('?').Split('&')
+            .Select(Uri.UnescapeDataString)
+            .FirstOrDefault(value => value.StartsWith("state=", StringComparison.Ordinal))?["state=".Length..]);
+        var code = callback.Query.TrimStart('?').Split('&')
+            .Select(Uri.UnescapeDataString)
+            .First(value => value.StartsWith("code=", StringComparison.Ordinal))["code=".Length..];
+
+        using var codeForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["grant_type"] = "authorization_code",
+            ["code"] = code,
+            ["redirect_uri"] = redirectUri,
+            ["code_verifier"] = verifier
+        });
+        using var codeResponse = await client.PostAsync("/connect/token", codeForm);
+        Assert.Equal(HttpStatusCode.OK, codeResponse.StatusCode);
+        using var tokenDocument = JsonDocument.Parse(await codeResponse.Content.ReadAsStringAsync());
+        var accessToken = tokenDocument.RootElement.GetProperty("access_token").GetString();
+        var originalRefreshToken = tokenDocument.RootElement.GetProperty("refresh_token").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(accessToken));
+        Assert.False(string.IsNullOrWhiteSpace(originalRefreshToken));
+
+        using var refreshForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = originalRefreshToken!
+        });
+        using var refreshResponse = await client.PostAsync("/connect/token", refreshForm);
+        Assert.Equal(HttpStatusCode.OK, refreshResponse.StatusCode);
+        using var refreshedDocument = JsonDocument.Parse(await refreshResponse.Content.ReadAsStringAsync());
+        var rotatedRefreshToken = refreshedDocument.RootElement.GetProperty("refresh_token").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(rotatedRefreshToken));
+        Assert.NotEqual(originalRefreshToken, rotatedRefreshToken);
+
+        // OpenIddict permits a short retry leeway for transient transport failures.
+        // Reusing the old refresh token after that window must revoke the authorization chain.
+        await Task.Delay(TimeSpan.FromSeconds(31));
+        using var replayForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = originalRefreshToken!
+        });
+        using var replayResponse = await client.PostAsync("/connect/token", replayForm);
+        Assert.Equal(HttpStatusCode.BadRequest, replayResponse.StatusCode);
+
+        using var currentRefreshForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = rotatedRefreshToken!
+        });
+        using var currentRefreshResponse = await client.PostAsync("/connect/token", currentRefreshForm);
+        Assert.Equal(HttpStatusCode.BadRequest, currentRefreshResponse.StatusCode);
+
+        using var protectedRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v1/session/me");
+        protectedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var protectedResponse = await client.SendAsync(protectedRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
+    }
+
+    private static string Base64Url(byte[] value) =>
+        Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     private async Task SeedClientsAsync()
     {
