@@ -264,29 +264,44 @@ class DemoApiSession {
     final previousIssuer = oidcIssuer;
     var serverRevoked = !revokeOnServer;
 
-    try {
-      if (revokeOnServer) {
-        final clientId = Platform.isAndroid
-            ? DaberiaOidcAuthService.androidClientId
-            : Platform.isWindows
-                ? DaberiaOidcAuthService.windowsClientId
-                : '';
-        if (clientId.isEmpty) {
-          throw UnsupportedError('ابطال نشست برای این سیستم‌عامل پشتیبانی نمی‌شود.');
+    if (oidcMode) {
+      final clientId = Platform.isAndroid
+          ? DaberiaOidcAuthService.androidClientId
+          : Platform.isWindows
+              ? DaberiaOidcAuthService.windowsClientId
+              : '';
+      serverRevoked = clientId.isNotEmpty;
+
+      if (identityToken.trim().isNotEmpty && clientId.isNotEmpty) {
+        try {
+          await DaberiaOidcAuthService.endSession(
+            issuer: previousIssuer,
+            identityToken: identityToken,
+          );
+        } catch (_) {
+          serverRevoked = false;
         }
-        await DaberiaOidcAuthService.endSession(
-          issuer: previousIssuer,
-          identityToken: identityToken,
-        );
-        await DaberiaOidcAuthService.revokeRefreshToken(
-          issuer: previousIssuer,
-          refreshToken: previousRefreshToken,
-          clientId: clientId,
-        );
-        serverRevoked = true;
+      } else {
+        serverRevoked = false;
       }
-    } catch (_) {
-      serverRevoked = false;
+
+      if (revokeOnServer && clientId.isNotEmpty) {
+        try {
+          await DaberiaOidcAuthService.revokeRefreshToken(
+            issuer: previousIssuer,
+            refreshToken: previousRefreshToken,
+            clientId: clientId,
+          );
+        } catch (_) {
+          serverRevoked = false;
+        }
+      } else {
+        serverRevoked = false;
+      }
+    }
+
+    try {
+      // Local session cleanup must complete even when the identity provider is unavailable.
     } finally {
       bearerToken = '';
       refreshToken = '';
