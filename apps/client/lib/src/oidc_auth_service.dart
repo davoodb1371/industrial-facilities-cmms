@@ -33,7 +33,7 @@ class DaberiaOidcAuthService {
   static const List<String> scopes = <String>[
     'openid', 'profile', 'email', 'offline_access', 'daberia-api',
   ];
-  static final FlutterAppAuth _appAuth = const FlutterAppAuth();
+  static const FlutterAppAuth _appAuth = FlutterAppAuth();
 
   static Future<DaberiaOidcTokens> authorize(String issuer) async {
     final normalizedIssuer = _normalizeIssuer(issuer);
