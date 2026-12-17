@@ -120,6 +120,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             """
             TRUNCATE TABLE
                 "FormSubmissions",
+                "IdempotencyRecords",
                 "ControlledFormTemplates",
                 "PreventiveMaintenanceOccurrences",
                 "PreventiveMaintenancePlans",
