@@ -52,7 +52,7 @@ public sealed class TenantInvitationTests : IClassFixture<ApiFactory>, IAsyncLif
 
         var linkMatch = Regex.Match(
             email.HtmlBody,
-            "href=\"(https://localhost/account/invitations/accept\?token=[^\"]+)\"");
+            "href=\"(https://localhost/account/invitations/accept\\?token=[^\"]+)\"");
         Assert.True(linkMatch.Success, "The email must contain a HTTPS one-time invitation link.");
         var invitationUri = new Uri(WebUtility.HtmlDecode(linkMatch.Groups[1].Value));
         var invitationToken = HttpUtility.ParseQueryString(invitationUri.Query)["token"];
@@ -156,6 +156,8 @@ public sealed class TenantInvitationTests : IClassFixture<ApiFactory>, IAsyncLif
     [Fact]
     public async Task Member_without_tenant_admin_role_cannot_issue_invitation()
     {
+        var sender = _factory.Services.GetRequiredService<TestTransactionalEmailSender>();
+        var messagesBefore = sender.Messages.Count;
         using var client = _factory.CreateAuthenticatedClient();
         using var response = await client.PostAsJsonAsync(
             "/api/v1/access/members/invitations",
@@ -166,6 +168,6 @@ public sealed class TenantInvitationTests : IClassFixture<ApiFactory>, IAsyncLif
                 roleCodes = new[] { TenantRoleCodes.Technician }
             });
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Empty(_factory.Services.GetRequiredService<TestTransactionalEmailSender>().Messages);
+        Assert.Equal(messagesBefore, sender.Messages.Count);
     }
 }
