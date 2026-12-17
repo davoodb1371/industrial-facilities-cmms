@@ -828,6 +828,18 @@ class PreventiveMaintenanceApiClient {
   }
 }
 
+class OfflineSyncSummary {
+  const OfflineSyncSummary({
+    this.syncedCount = 0,
+    this.pendingCount = 0,
+    this.blockedCount = 0,
+  });
+
+  final int syncedCount;
+  final int pendingCount;
+  final int blockedCount;
+}
+
 Future<String> requestDevelopmentToken({
   required String baseUrl,
   required String username,
