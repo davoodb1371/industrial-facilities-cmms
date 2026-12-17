@@ -185,7 +185,7 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         var loginHtml = await loginPage.Content.ReadAsStringAsync();
         var antiforgeryMatch = Regex.Match(
             loginHtml,
-            """name="__RequestVerificationToken" value="([^"]+)"""");
+            "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
         Assert.True(antiforgeryMatch.Success, "The login form must contain an antiforgery token.");
 
         using var loginForm = new FormUrlEncodedContent(new Dictionary<string, string>
