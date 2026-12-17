@@ -865,10 +865,10 @@ public static class OpenIddictAuthorizationEndpoints
         }
         catch (AntiforgeryValidationException exception)
         {
-            var form = await context.Request.ReadFormAsync(context.RequestAborted);
+            var diagnosticForm = await context.Request.ReadFormAsync(context.RequestAborted);
             var antiForgeryCookiePresent = context.Request.Cookies.ContainsKey("DABERIA.AntiForgery");
-            var requestTokenPresent = form.ContainsKey("__RequestVerificationToken") &&
-                                      !string.IsNullOrWhiteSpace(form["__RequestVerificationToken"]);
+            var requestTokenPresent = diagnosticForm.ContainsKey("__RequestVerificationToken") &&
+                                      !string.IsNullOrWhiteSpace(diagnosticForm["__RequestVerificationToken"]);
             var authenticated = context.User.Identity?.IsAuthenticated == true;
             loggerFactory.CreateLogger("DABERIA.Identity.Mfa")
                 .LogWarning(
