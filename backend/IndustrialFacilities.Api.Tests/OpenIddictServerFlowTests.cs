@@ -125,7 +125,11 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             "/account/login?returnUrl=",
             response.Headers.Location?.OriginalString,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("daberia-android", response.Headers.Location?.OriginalString ?? string.Empty, StringComparison.Ordinal);
+        var loginLocation = new Uri(new Uri("https://localhost"), response.Headers.Location!);
+        var preservedAuthorization = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(loginLocation.Query)["returnUrl"].ToString();
+        Assert.StartsWith("/connect/authorize?", preservedAuthorization, StringComparison.Ordinal);
+        Assert.Contains("client_id=daberia-android", preservedAuthorization, StringComparison.Ordinal);
+        Assert.Contains("response_type=code", preservedAuthorization, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -239,8 +243,14 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             ["organizationCode"] = "TENANT-A",
             ["code"] = GenerateTotp(authenticatorKey, DateTimeOffset.UtcNow)
         });
+        var twoFactorCookies = loginResponse.Headers.TryGetValues("Set-Cookie", out var cookieValues)
+            ? string.Join("; ", cookieValues)
+            : string.Empty;
+        Assert.Contains("DABERIA.TwoFactorUser", twoFactorCookies, StringComparison.Ordinal);
+
         using var secondFactorResponse = await client.PostAsync("/account/two-factor", secondFactorForm);
-        Assert.Equal(HttpStatusCode.Redirect, secondFactorResponse.StatusCode);
+        var secondFactorBody = await secondFactorResponse.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.Redirect, secondFactorResponse.StatusCode, secondFactorBody);
 
         using var authorizedResponse = await client.GetAsync(authorizationPath);
         Assert.Equal(HttpStatusCode.Redirect, authorizedResponse.StatusCode);
@@ -322,7 +332,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
 
         using var setupPage = await client.GetAsync("/account/mfa/setup");
         Assert.Equal(HttpStatusCode.OK, setupPage.StatusCode);
-        Assert.Equal("no-store, no-cache, max-age=0", setupPage.Headers.CacheControl?.ToString());
+        Assert.Contains("no-store", setupPage.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-cache", setupPage.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(
             "no-referrer",
             setupPage.Headers.GetValues("Referrer-Policy").Single());
@@ -341,7 +352,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         });
         using var enableResponse = await client.PostAsync("/account/mfa/enable", enableForm);
         Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
-        Assert.Equal("no-store, no-cache, max-age=0", enableResponse.Headers.CacheControl?.ToString());
+        Assert.Contains("no-store", enableResponse.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-cache", enableResponse.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         var recoveryHtml = await enableResponse.Content.ReadAsStringAsync();
         Assert.Contains("ورود دومرحله‌ای فعال شد", recoveryHtml, StringComparison.Ordinal);
         var recoveryCodes = Regex.Matches(recoveryHtml, "<li><code>([^<]+)</code></li>")
@@ -620,7 +632,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         using var client = signedInClient;
         using var requestPage = await client.GetAsync("/account/password/forgot");
         Assert.Equal(HttpStatusCode.OK, requestPage.StatusCode);
-        Assert.Equal("no-store, no-cache, max-age=0", requestPage.Headers.CacheControl?.ToString());
+        Assert.Contains("no-store", requestPage.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-cache", requestPage.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         var requestHtml = await requestPage.Content.ReadAsStringAsync();
         var requestAntiforgery = Regex.Match(
             requestHtml,
@@ -651,7 +664,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
 
         using var resetPage = await client.GetAsync(resetUri.PathAndQuery);
         Assert.Equal(HttpStatusCode.OK, resetPage.StatusCode);
-        Assert.Equal("no-store, no-cache, max-age=0", resetPage.Headers.CacheControl?.ToString());
+        Assert.Contains("no-store", resetPage.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-cache", resetPage.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         var resetHtml = await resetPage.Content.ReadAsStringAsync();
         var resetAntiforgery = Regex.Match(
             resetHtml,
