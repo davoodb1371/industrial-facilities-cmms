@@ -84,6 +84,23 @@ class DaberiaOidcAuthService {
     throw UnsupportedError('تمدید نشست سازمانی برای این پلتفرم پشتیبانی نمی‌شود.');
   }
 
+  static Future<void> revokeRefreshToken({
+    required String issuer,
+    required String refreshToken,
+    required String clientId,
+  }) async {
+    if (refreshToken.trim().isEmpty) return;
+    final normalizedIssuer = _normalizeIssuer(issuer);
+    _validateIssuer(normalizedIssuer);
+    final discovery = await _discover(normalizedIssuer);
+    final revocationEndpoint = _endpoint(discovery, 'revocation_endpoint');
+    await _postForm(revocationEndpoint, <String, String>{
+      'client_id': clientId,
+      'token': refreshToken.trim(),
+      'token_type_hint': 'refresh_token',
+    });
+  }
+
   /// Public so the Windows loopback exchange can be tested without opening a browser.
   static Future<DaberiaOidcTokens> authorizeWindows(
     String issuer, {
@@ -280,6 +297,8 @@ class DaberiaOidcAuthService {
         final error = decoded is Map ? decoded['error']?.toString() : null;
         throw HttpException('تبادل کد ورود ناموفق بود' + (error == null ? '.' : ': ' + error), uri: uri);
       }
+      // RFC 7009 revocation endpoints commonly return HTTP 200 with an empty body.
+      if (body.trim().isEmpty) return <String, dynamic>{};
       if (decoded is! Map) throw const FormatException('پاسخ token endpoint معتبر نیست.');
       return Map<String, dynamic>.from(decoded);
     } finally {
