@@ -1245,6 +1245,63 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     return id.toString();
   }
 
+  String _assetTypeDisplayLabel(Object? value) {
+    switch (value?.toString().trim().toUpperCase()) {
+      case 'SCREW-COMPRESSOR':
+        return 'کمپرسور اسکرو';
+      case 'RECIPROCATING-COMPRESSOR':
+        return 'کمپرسور پیستونی';
+      case 'CENTRIFUGAL-COMPRESSOR':
+        return 'کمپرسور سانتریفیوژ';
+      case 'CENTRIFUGAL-PUMP':
+        return 'پمپ سانتریفیوژ';
+      case 'ELECTRIC-MOTOR':
+        return 'الکتروموتور';
+      case 'GEARBOX':
+        return 'گیربکس صنعتی';
+      case 'INDUSTRIAL-FAN':
+        return 'فن صنعتی';
+      case 'AIR-DRYER':
+        return 'درایر هوا';
+      case 'AIR-RECEIVER':
+        return 'مخزن هوای فشرده';
+      case 'LINE-FILTER':
+        return 'فیلتر خط هوای فشرده';
+      case 'STEAM-BOILER':
+        return 'دیگ بخار';
+      case 'CHILLER':
+        return 'چیلر';
+      case 'COOLING-TOWER':
+        return 'برج خنک‌کننده';
+      case 'HEAT-EXCHANGER':
+        return 'مبدل حرارتی';
+      case 'POWER-TRANSFORMER':
+        return 'ترانسفورماتور قدرت';
+      case 'DIESEL-GENERATOR':
+        return 'دیزل ژنراتور';
+      case 'MV-LV-SWITCHGEAR':
+        return 'تابلو برق فشار متوسط/ضعیف';
+      case 'UPS':
+        return 'یوپی‌اس';
+      case 'FIRE-PUMP':
+        return 'پمپ آتش‌نشانی';
+      case 'FIRE-EXTINGUISHER':
+        return 'کپسول آتش‌نشانی';
+      case 'GAS-DETECTOR':
+        return 'دتکتور گاز';
+      case 'OVERHEAD-CRANE':
+        return 'جرثقیل سقفی';
+      case 'INDUSTRIAL-ELEVATOR':
+        return 'آسانسور صنعتی';
+      case 'PRESSURE-VESSEL':
+        return 'مخزن تحت فشار';
+      case 'WATER-TREATMENT-UNIT':
+        return 'واحد تصفیه آب';
+      default:
+        return (value ?? 'تجهیز').toString();
+    }
+  }
+
   Color _formCategoryColor(Object? category) {
     switch (category?.toString()) {
       case 'maintenance':
@@ -1393,12 +1450,16 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                 if (measurements > 0) _templateMetric(measurements.toString() + ' اندازه‌گیری', Icons.speed_rounded, const Color(0xFF4779B9)),
                 if (criticalPoints > 0) _templateMetric(criticalPoints.toString() + ' کنترل بحرانی', Icons.warning_amber_rounded, const Color(0xFFB95C52)),
                 if (groups.isNotEmpty) _templateMetric(groups.length.toString() + ' بخش', Icons.view_agenda_outlined, const Color(0xFF607D8B)),
-                if (applicableTypes.isNotEmpty)
-                  _templateMetric(
-                    'تجهیز: ' + applicableTypes.map((value) => value.toString()).join('، '),
-                    Icons.precision_manufacturing_outlined,
-                    const Color(0xFF607D8B),
-                  ),
+                _templateMetric(
+                  applicableTypes.isEmpty
+                      ? 'قالب عمومی'
+                      : 'ویژه: ' +
+                          applicableTypes
+                              .map(_assetTypeDisplayLabel)
+                              .join('، '),
+                  Icons.precision_manufacturing_outlined,
+                  const Color(0xFF607D8B),
+                ),
                 if (points == 0 && measurements == 0)
                   _templateMetric(fields.length.toString() + ' فیلد', Icons.article_outlined, accent),
               ],
