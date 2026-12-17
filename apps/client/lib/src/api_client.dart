@@ -242,6 +242,21 @@ class DemoApiSession {
       refreshToken = tokens.refreshToken;
       identityToken = tokens.identityToken ?? identityToken;
       accessTokenExpiresAtUtc = tokens.expiresAtUtc.toUtc();
+
+      // Refresh rotation invalidates the previous credential at the server.
+      // Persist the replacement immediately, before any follow-up API request
+      // (such as resolving the current tenant) can fail or the app can be closed.
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+      await _secureStorage.write(key: _identityTokenKey, value: identityToken);
+      await _secureStorage.write(
+        key: 'ifcmms.session.bearerToken',
+        value: bearerToken,
+      );
+      await _secureStorage.write(
+        key: _accessTokenExpiryKey,
+        value: accessTokenExpiresAtUtc!.toIso8601String(),
+      );
+
       final sessionIdentity = await DaberiaOidcAuthService.fetchSessionIdentity(
         issuer: oidcIssuer,
         accessToken: bearerToken,
