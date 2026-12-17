@@ -1699,9 +1699,17 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     final item = widget.item;
     final pageFields = _pages[index];
     final pageCount = _pages.length;
-    final siteName = _lookupName(widget.sites, item['siteId']);
-    final assetName = _lookupName(widget.assets, item['assetId']);
-    final workOrderName = _lookupName(widget.workOrders, item['workOrderId']);
+    final isBlank = item['isBlankChecklist'] == true;
+    final siteName = isBlank
+        ? '________________________'
+        : _lookupName(widget.sites, item['siteId']);
+    final assetName = isBlank
+        ? '________________________'
+        : _lookupName(widget.assets, item['assetId']);
+    final workOrderName = isBlank
+        ? '________________________'
+        : _lookupName(widget.workOrders, item['workOrderId']);
+    final registrationDate = isBlank ? '____/____/____   __:__' : _submittedAt();
 
     return Container(
       color: Colors.white,
@@ -1796,7 +1804,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
                 Row(
                   children: [
                     _metaCell('دستورکار', workOrderName),
-                    _metaCell('تاریخ ثبت', _submittedAt()),
+                    _metaCell(isBlank ? 'تاریخ تکمیل' : 'تاریخ ثبت', registrationDate),
                   ],
                 ),
                 const Divider(height: 1, color: Color(0xFFCCD2D8)),
