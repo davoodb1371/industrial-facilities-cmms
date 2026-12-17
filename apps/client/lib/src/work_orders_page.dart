@@ -137,6 +137,57 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     }
   }
 
+  String? _assetTypeCodeForAsset(String? assetId) {
+    if (assetId == null) return null;
+    Map<String, dynamic>? asset;
+    for (final item in _assets) {
+      if (item['id'].toString() == assetId) {
+        asset = item;
+        break;
+      }
+    }
+    if (asset == null) return null;
+    for (final type in _assetTypes) {
+      if (type['id'].toString() == asset['assetTypeId']?.toString()) {
+        return type['code']?.toString().trim().toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _templatesForAsset(String? assetId) {
+    final typeCode = _assetTypeCodeForAsset(assetId);
+    return _templates.where((template) {
+      if (template['isActive'] == false) return false;
+      final schema = template['schema'] as Map? ?? const {};
+      final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
+          .map((value) => value.toString().trim().toUpperCase())
+          .where((value) => value.isNotEmpty)
+          .toSet();
+      if (codes.isEmpty) return true;
+      return typeCode != null && codes.contains(typeCode);
+    }).toList(growable: false);
+  }
+
+  Map<String, dynamic>? _recommendedTemplateForAsset(String? assetId) {
+    final candidates = _templatesForAsset(assetId);
+    final typeCode = _assetTypeCodeForAsset(assetId);
+    if (typeCode != null) {
+      for (final template in candidates) {
+        final schema = template['schema'] as Map? ?? const {};
+        final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
+            .map((value) => value.toString().trim().toUpperCase());
+        if (codes.contains(typeCode)) return template;
+      }
+    }
+    for (final template in candidates) {
+      final schema = template['schema'] as Map? ?? const {};
+      final codes = schema['applicableAssetTypeCodes'] as List? ?? const [];
+      if (codes.isEmpty) return template;
+    }
+    return candidates.isEmpty ? null : candidates.first;
+  }
+
   Future<void> _createOrder() async {
     final api = _api;
     if (api == null) return;
@@ -151,6 +202,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     String? assetId;
     var type = widget.typeFilter ?? 'corrective';
     var priority = 'medium';
+    String? formTemplateId = _recommendedTemplateForAsset(null)?['id']?.toString();
 
     final body = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -187,6 +239,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       if (value != null) setDialogState(() {
                         siteId = value;
                         assetId = null;
+                        formTemplateId =
+                            _recommendedTemplateForAsset(null)?['id']?.toString();
                       });
                     },
                   ),
@@ -210,8 +264,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 ),
                               )),
                     ],
-                    onChanged: (value) =>
-                        setDialogState(() => assetId = value),
+                    onChanged: (value) => setDialogState(() {
+                      assetId = value;
+                      formTemplateId =
+                          _recommendedTemplateForAsset(value)?['id']?.toString();
+                    }),
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: type,
@@ -229,9 +286,99 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           value: 'overhaul', child: Text('تعمیرات اساسی / اورهال')),
                     ],
                     onChanged: (value) {
-                      if (value != null) setDialogState(() => type = value);
+                      if (value != null) setDialogState(() {
+                        type = value;
+                        if (type == 'inspection' && formTemplateId == null) {
+                          formTemplateId =
+                              _recommendedTemplateForAsset(assetId)?['id']?.toString();
+                        }
+                      });
                     },
                   ),
+                  if (_templatesForAsset(assetId).isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F6F6),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCE9E9)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.fact_check_rounded,
+                                  size: 18, color: Color(0xFF16777A)),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'چک‌لیست اجرایی متناسب با تجهیز',
+                                  style: TextStyle(
+                                    color: Color(0xFF17434D),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String?>(
+                            initialValue: formTemplateId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'قالب فرم / بازرسی',
+                              helperText:
+                                  'قالب‌های مخصوص نوع تجهیز و قالب عمومی قابل انتخاب‌اند.',
+                            ),
+                            items: [
+                              if (type != 'inspection')
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('بدون فرم متصل'),
+                                ),
+                              ..._templatesForAsset(assetId).map(
+                                (template) => DropdownMenuItem<String?>(
+                                  value: template['id'].toString(),
+                                  child: Text(
+                                    (template['title'] ?? '').toString() +
+                                        ' • ' +
+                                        (template['code'] ?? '').toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) => setDialogState(
+                              () => formTemplateId = value,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (type == 'inspection') ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF5F0),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFF0D7C8)),
+                      ),
+                      child: const Text(
+                        'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
+                        style: TextStyle(
+                          color: Color(0xFF965A34),
+                          fontSize: 10,
+                          height: 1.65,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: priority,
                     decoration: const InputDecoration(labelText: 'اولویت'),
@@ -259,11 +406,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
             FilledButton(
               onPressed: () {
                 if (title.text.trim().isEmpty) return;
+                final compatibleTemplateSelected = _templatesForAsset(assetId)
+                    .any((template) => template['id'].toString() == formTemplateId);
+                if (type == 'inspection' &&
+                    (formTemplateId == null || !compatibleTemplateSelected)) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('برای دستورکار بازرسی، چک‌لیست سازگار با تجهیز را انتخاب کنید.'),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(dialogContext, {
                   'workOrderNumber':
                       'WO-' + DateTime.now().microsecondsSinceEpoch.toString(),
                   'siteId': siteId,
                   'assetId': assetId,
+                  'formTemplateId': formTemplateId,
                   'title': title.text.trim(),
                   'description': description.text.trim().isEmpty
                       ? null
@@ -288,7 +447,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     try {
       await api.createWorkOrder(body);
       await _load();
-      _message('دستورکار با موفقیت ثبت شد.');
+      _message('دستورکار با فرم اجرایی متصل ثبت شد.');
     } catch (error) {
       _message(_errorText(error));
     } finally {
