@@ -36,6 +36,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 // The hosted scheduler is disabled in integration tests; tests control DB setup explicitly.
                 ["PreventiveMaintenance:SchedulerEnabled"] = "false",
                 ["Identity:Oidc:Enabled"] = "false",
+                ["Identity:Bootstrap:TenantId"] = TenantA.ToString("D"),
+                ["Identity:Bootstrap:UserName"] = "initial-tenant-admin",
+                ["Identity:Bootstrap:Email"] = "tenant-admin@example.invalid",
+                ["Identity:Bootstrap:DisplayName"] = "Initial Tenant Admin",
+                ["Identity:Bootstrap:Password"] = "Daberia-Test-2026!",
                 ["Identity:Oidc:Enabled"] = "false",
                 ["DevelopmentAuth:Username"] = "demo-admin",
                 ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
