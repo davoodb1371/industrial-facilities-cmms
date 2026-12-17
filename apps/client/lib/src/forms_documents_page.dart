@@ -2111,12 +2111,22 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
       _fields.where(_isVisible).toList(growable: false);
 
   Map<String, List<Map<String, dynamic>>> get _groupedFields {
+    final groupTitles = <String, String>{};
+    for (final rawGroup in (_schema['groups'] as List? ?? const [])) {
+      if (rawGroup is! Map) continue;
+      final code = rawGroup['code']?.toString().trim();
+      final title = rawGroup['title']?.toString().trim();
+      if (code != null && code.isNotEmpty && title != null && title.isNotEmpty) {
+        groupTitles[code] = title;
+      }
+    }
+
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final field in _visibleFields) {
       final section = field['section']?.toString().trim();
       final title = section == null || section.isEmpty
           ? 'اطلاعات تکمیلی'
-          : section;
+          : groupTitles[section] ?? section;
       grouped.putIfAbsent(title, () => []).add(field);
     }
     return grouped;
@@ -2598,9 +2608,9 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                           Expanded(
                             child: Text(
                               'پیشرفت الزامات: ' +
-                            _completedRequiredCount.toString() +
-                            ' از ' +
-                            _requiredCount.toString(),
+                                  _completedRequiredCount.toString() +
+                                  ' از ' +
+                                  _requiredCount.toString(),
                               style: const TextStyle(
                                 color: Color(0xFF174653),
                                 fontWeight: FontWeight.w900,
@@ -2608,10 +2618,10 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                               ),
                             ),
                           ),
-                          if (_inspectionPoints.isNotEmpty)
+                          if (_requiredCount > 0)
                             Text(
-                              ((_completedPoints * 100) /
-                                      _inspectionPoints.length)
+                              ((_completedRequiredCount * 100) /
+                                      _requiredCount)
                                   .round()
                                   .toString() +
                                   '٪',
@@ -2639,12 +2649,23 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                         _inspectionPoints.isEmpty
                             ? 'فیلدهای الزامی را تکمیل کنید و قبل از ثبت، مقادیر را بازبینی کنید.'
                             : 'هر قلم را جداگانه ارزیابی کنید. در صورت انتخاب «نامطلوب»، ثبت شرح یافته و اقدام پیشنهادی اجباری است. تکمیل الزامات پنهان‌شده تا زمان فعال شدن شرط لازم نیست.',
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Color(0xFF5E737D),
                           fontSize: 10,
                           height: 1.65,
                         ),
                       ),
+                      if (_inspectionPoints.isNotEmpty) ...[
+                        const SizedBox(height: 7),
+                        Text(
+                          'اقلام بازرسی تعیین‌تکلیف‌شده: $_completedPoints از ${_inspectionPoints.length}',
+                          style: const TextStyle(
+                            color: Color(0xFF5E737D),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
