@@ -2355,6 +2355,9 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
           ))
       .length;
 
+  int get _pendingRequiredCount =>
+      (_requiredCount - _completedRequiredCount).clamp(0, _requiredCount).toInt();
+
   List<Map<String, dynamic>> get _displayFields {
     if (_fieldFilter == 'all') return _visibleFields;
 
@@ -2373,14 +2376,13 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
       if (field['responseStyle'] == 'inspection-state') {
         return selectedPointCodes.contains(field['code'].toString());
       }
-      final parentCode = field['conditionalOnField']?.toString();
-      if (parentCode != null) return selectedPointCodes.contains(parentCode);
+      final code = field['code'].toString();
       if (_fieldFilter == 'pending') {
-        final code = field['code'].toString();
         return _isRequired(field) &&
             !InspectionFormLogic.hasAnswer(_currentValues[code]);
       }
-      return false;
+      final parentCode = field['conditionalOnField']?.toString();
+      return parentCode != null && selectedPointCodes.contains(parentCode);
     }).toList(growable: false);
   }
 
@@ -2410,9 +2412,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
       .where((field) => field['responseStyle'] == 'inspection-state')
       .toList(growable: false);
 
-  int get _completedPoints => _inspectionPoints
-      .where((field) => InspectionFormLogic.hasAnswer(_currentValues[field['code'].toString()]))
-      .length;
+
 
   @override
   void initState() {
@@ -2857,6 +2857,10 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
       );
 
   void _submit() {
+    if (_siteId.isEmpty) {
+      _message('برای ثبت گزارش، ابتدا سایت محل انجام را انتخاب کنید.');
+      return;
+    }
     if (_applicableAssetTypeCodes.isNotEmpty) {
       if (_assetId == null || !_isCompatibleAssetId(_assetId)) {
         _message(
@@ -3339,7 +3343,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                 FilterChip(
                   selected: _fieldFilter == 'pending',
                   avatar: const Icon(Icons.pending_actions_rounded, size: 16),
-                  label: Text('نیازمند تکمیل (' + _pendingPoints.toString() + ')'),
+                  label: Text('نیازمند تکمیل (' + _pendingRequiredCount.toString() + ')'),
                   onSelected: (_) => setState(() => _fieldFilter = 'pending'),
                 ),
                 FilterChip(
