@@ -3,6 +3,7 @@ using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Features.Identity;
 using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -38,6 +39,7 @@ public sealed class IdentitySchemaTests : IClassFixture<ApiFactory>
         Assert.Equal(user.Email, loaded.Email);
         Assert.False(loaded.IsDisabled);
     }
+
     [Fact]
     public async Task One_time_bootstrap_creates_an_identity_user_and_tenant_admin_membership()
     {
@@ -64,5 +66,4 @@ public sealed class IdentitySchemaTests : IClassFixture<ApiFactory>
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => bootstrap.BootstrapTenantAdminAsync());
     }
-
 }
