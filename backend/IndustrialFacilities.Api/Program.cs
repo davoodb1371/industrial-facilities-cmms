@@ -21,6 +21,7 @@ using OpenIddict.Validation.AspNetCore;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -146,6 +147,13 @@ if (openIddictServerEnabled)
             : CookieSecurePolicy.Always;
     });
 
+    builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    {
+        // Password reset, account disablement and explicit sign-out-everywhere
+        // must invalidate browser sessions on the very next authenticated request.
+        options.ValidationInterval = TimeSpan.Zero;
+    });
+
     builder.Services.AddAuthentication()
         .AddCookie(IdentityConstants.ApplicationScheme, options =>
         {
@@ -157,6 +165,51 @@ if (openIddictServerEnabled)
                 : CookieSecurePolicy.Always;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
+            options.Events = new CookieAuthenticationEvents
+            {
+                OnValidatePrincipal = SecurityStampValidator.ValidatePrincipalAsync
+            };
+        })
+        .AddCookie(IdentityConstants.ExternalScheme, options =>
+        {
+            options.Cookie.Name = "DABERIA.External";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+        })
+        .AddCookie(IdentityConstants.TwoFactorUserIdScheme, options =>
+        {
+            options.Cookie.Name = "DABERIA.TwoFactorUser";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+            options.Events = new CookieAuthenticationEvents
+            {
+                OnValidatePrincipal = context =>
+                    SecurityStampValidator.ValidateAsync<ITwoFactorSecurityStampValidator>(context),
+                OnRedirectToReturnUrl = _ => Task.CompletedTask
+            };
+        })
+        .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, options =>
+        {
+            options.Cookie.Name = "DABERIA.TwoFactorRememberMe";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromDays(30);
+            options.Events = new CookieAuthenticationEvents
+            {
+                OnValidatePrincipal = context =>
+                    SecurityStampValidator.ValidateAsync<ITwoFactorSecurityStampValidator>(context)
+            };
         });
 }
 
