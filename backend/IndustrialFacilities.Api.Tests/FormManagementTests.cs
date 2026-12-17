@@ -99,6 +99,94 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
     }
 
     [Fact]
+    public async Task Inspection_checklist_requires_a_finding_when_a_point_is_nonconforming()
+    {
+        using var templateResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/templates",
+            new
+            {
+                code = "INSPECTION-CONDITIONAL",
+                title = "Inspection checklist with conditional finding",
+                category = "inspection",
+                description = "Checklist metadata and conditional findings",
+                schema = new
+                {
+                    kind = "inspection-checklist",
+                    fields = new object[]
+                    {
+                        new
+                        {
+                            code = "guardCondition",
+                            label = "Guard condition",
+                            dataType = "enum",
+                            options = new[] { "مطلوب", "نامطلوب", "قابل اعمال نیست" },
+                            required = true,
+                            responseStyle = "inspection-state",
+                            severity = "critical",
+                            instruction = "Inspect the guard visually.",
+                            acceptanceCriteria = "Guard is present and secure.",
+                            noteField = "guardFinding",
+                            noteRequiredFor = new[] { "نامطلوب" }
+                        },
+                        new
+                        {
+                            code = "guardFinding",
+                            label = "Finding and proposed action",
+                            dataType = "text",
+                            required = false,
+                            conditionalOnField = "guardCondition",
+                            conditionalOnValue = "نامطلوب",
+                            conditionalRequired = true
+                        }
+                    }
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, templateResponse.StatusCode);
+        var template = await templateResponse.Content.ReadFromJsonAsync<FormTemplateResponse>(JsonOptions);
+        Assert.NotNull(template);
+
+        using var missingFinding = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId = (Guid?)null,
+                values = new { guardCondition = "نامطلوب" }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, missingFinding.StatusCode);
+
+        using var recordedFinding = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId = (Guid?)null,
+                values = new
+                {
+                    guardCondition = "نامطلوب",
+                    guardFinding = "Guard fasteners are loose; isolate and raise a corrective work order."
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, recordedFinding.StatusCode);
+
+        using var acceptedPoint = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId = (Guid?)null,
+                workOrderId = (Guid?)null,
+                values = new { guardCondition = "مطلوب" }
+            });
+        Assert.Equal(HttpStatusCode.Created, acceptedPoint.StatusCode);
+    }
+
+    [Fact]
     public async Task Form_submissions_can_be_filtered_by_linked_work_order()
     {
         var template = await CreateTemplateAsync("WO-CHECKLIST");
