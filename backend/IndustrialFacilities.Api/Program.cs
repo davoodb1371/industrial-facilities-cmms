@@ -39,6 +39,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestActor>();
 builder.Services.AddScoped<SchemaMigrator>();
 builder.Services.AddScoped<TenantAdminBootstrapper>();
+builder.Services.AddSingleton<ITransactionalEmailSender, SmtpTransactionalEmailSender>();
 builder.Services.AddScoped<DevelopmentDemoSeeder>();
 builder.Services.AddScoped<PreventiveMaintenanceDueOrderService>();
 if (builder.Configuration.GetValue("PreventiveMaintenance:SchedulerEnabled", true))

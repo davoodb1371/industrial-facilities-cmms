@@ -55,7 +55,10 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.015_AssetMeterReadings.sql"),
         new(
             "016_FailureEvents",
-            "IndustrialFacilities.Api.Data.Sql.016_FailureEvents.sql")
+            "IndustrialFacilities.Api.Data.Sql.016_FailureEvents.sql"),
+        new(
+            "017_TenantInvitations",
+            "IndustrialFacilities.Api.Data.Sql.017_TenantInvitations.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
