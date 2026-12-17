@@ -228,8 +228,34 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
         using var tokenDocument = JsonDocument.Parse(await codeResponse.Content.ReadAsStringAsync());
         var accessToken = tokenDocument.RootElement.GetProperty("access_token").GetString();
         var originalRefreshToken = tokenDocument.RootElement.GetProperty("refresh_token").GetString();
+        var identityToken = tokenDocument.RootElement.GetProperty("id_token").GetString();
         Assert.False(string.IsNullOrWhiteSpace(accessToken));
         Assert.False(string.IsNullOrWhiteSpace(originalRefreshToken));
+        Assert.False(string.IsNullOrWhiteSpace(identityToken));
+
+        using var logoutParameters = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["id_token_hint"] = identityToken!,
+            ["post_logout_redirect_uri"] = "daberia://oauth2logout",
+            ["state"] = "oidc-logout-state"
+        });
+        using var logoutResponse = await client.GetAsync(
+            "/connect/endsession?" + await logoutParameters.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Redirect, logoutResponse.StatusCode);
+        var logoutCallback = logoutResponse.Headers.Location;
+        Assert.NotNull(logoutCallback);
+        Assert.Equal("daberia", logoutCallback!.Scheme);
+        Assert.Contains("oauth2logout", logoutCallback.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("oidc-logout-state", logoutCallback.Query, StringComparison.Ordinal);
+
+        // A server-side end-session request must also clear the ASP.NET Identity cookie.
+        using var signedOutAuthorization = await client.GetAsync(authorizationPath);
+        Assert.Equal(HttpStatusCode.Redirect, signedOutAuthorization.StatusCode);
+        Assert.StartsWith(
+            "/account/login?returnUrl=",
+            signedOutAuthorization.Headers.Location?.OriginalString,
+            StringComparison.Ordinal);
 
         using var refreshForm = new FormUrlEncodedContent(new Dictionary<string, string>
         {
