@@ -162,7 +162,20 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     ],
                     onChanged: (value) {
                       if (value != null) {
-                        setDialogState(() => category.text = value);
+                        setDialogState(() {
+                          category.text = value;
+                          if (value != 'inspection' &&
+                              selectedPresetId != 'custom') {
+                            for (final draft in drafts) {
+                              draft.dispose();
+                            }
+                            drafts.clear();
+                            selectedPresetId = 'custom';
+                            code.clear();
+                            title.clear();
+                            description.clear();
+                          }
+                        });
                       }
                     },
                   ),
@@ -194,7 +207,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                         ),
                       ),
                     ],
-                    onChanged: (value) {
+                    onChanged: category.text == 'inspection'
+                        ? (value) {
                       if (value == null) return;
                       setDialogState(() {
                         for (final draft in drafts) {
@@ -217,7 +231,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           );
                         }
                       });
-                    },
+                    }
+                        : null,
                   ),
                   const Divider(height: 28),
                   Row(
