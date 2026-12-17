@@ -35,6 +35,10 @@ if (builder.Configuration.GetValue("PreventiveMaintenance:SchedulerEnabled", tru
 {
     builder.Services.AddHostedService<PreventiveMaintenanceScheduler>();
 }
+if (builder.Configuration.GetValue("Idempotency:CleanupEnabled", true))
+{
+    builder.Services.AddHostedService<IdempotencyRecordCleanupService>();
+}
 builder.Services.AddScoped<IAuthorizationHandler, TenantMembershipAuthorizationHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
