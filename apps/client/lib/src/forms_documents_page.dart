@@ -490,7 +490,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           draft.acceptanceCriteria.text.trim();
                     }
                     if (draft.inspectionPoint) {
-                      final requiredStates =
+                      const requiredStates =
                           InspectionChecklistCatalog.inspectionStates;
                       final options = (definition['options'] as List? ?? const [])
                           .map((value) => value.toString())
