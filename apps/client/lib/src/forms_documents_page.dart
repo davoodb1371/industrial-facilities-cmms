@@ -1204,15 +1204,50 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               ],
             ),
             const SizedBox(height: 11),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: _loading ? null : () => _fillTemplate(template),
-                icon: const Icon(Icons.edit_note_rounded),
-                label: Text(_submissionActionLabel(template['category'])),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: _loading ? null : () => _fillTemplate(template),
+                  icon: const Icon(Icons.edit_note_rounded),
+                  label: Text(_submissionActionLabel(template['category'])),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : () => _printBlankChecklist(template),
+                  icon: const Icon(Icons.print_outlined),
+                  label: const Text('چاپ چک‌لیست خالی A4'),
+                ),
+              ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _printBlankChecklist(Map<String, dynamic> template) {
+    final blankItem = <String, dynamic>{
+      'id': 'BLANK-' + template['code'].toString(),
+      'templateTitle': template['title'],
+      'templateCode': template['code'],
+      'templateVersion': template['version'],
+      'submittedAtUtc': null,
+      'submittedByUserId': null,
+      'siteId': null,
+      'assetId': null,
+      'workOrderId': null,
+      'values': <String, dynamic>{},
+      'schemaSnapshot': template['schema'] as Map? ?? const {},
+      'isBlankChecklist': true,
+    };
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _PrintableFormPage(
+          item: blankItem,
+          sites: _sites,
+          assets: _assets,
+          workOrders: _orders,
         ),
       ),
     );
@@ -1389,8 +1424,9 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     }
 
     _pages = [];
-    const firstPageCapacity = 12;
-    const nextPageCapacity = 17;
+    // Technical instructions and acceptance criteria need room on paper.
+    const firstPageCapacity = 8;
+    const nextPageCapacity = 10;
     var start = 0;
     while (start < fields.length) {
       final capacity = _pages.isEmpty ? firstPageCapacity : nextPageCapacity;
@@ -1535,8 +1571,48 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     final values = widget.item['values'] as Map? ?? const {};
     final code = field['code'].toString();
     final label = (field['label'] ?? code).toString();
+    final instruction = field['instruction']?.toString().trim() ?? '';
+    final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
+    final unit = field['unit']?.toString().trim() ?? '';
+    final isBlank = widget.item['isBlankChecklist'] == true;
+    final isInspectionPoint = field['responseStyle'] == 'inspection-state';
+    final isMeasurement = field['responseStyle'] == 'measurement';
+    final isFinding = field['conditionalOnField'] != null;
+    final hasResult = values.containsKey(code) && values[code] != null;
+    final result = hasResult ? _valueText(values[code]) : '';
+
+    Widget detail(String prefix, String text) => Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text(
+            prefix + text,
+            style: const TextStyle(
+              fontSize: 8.5,
+              color: Color(0xFF536B74),
+              height: 1.35,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+
+    String responseText() {
+      if (!isBlank && hasResult) {
+        return result + (isMeasurement && unit.isNotEmpty ? ' ' + unit : '');
+      }
+      if (isInspectionPoint) {
+        return '□ مطلوب    □ نامطلوب    □ قابل اعمال نیست';
+      }
+      if (isMeasurement) {
+        return '________________  ' + unit;
+      }
+      if (isFinding) {
+        return 'شرح یافته / اقدام: __________________________';
+      }
+      return '________________________________________';
+    }
+
     return Container(
-      constraints: const BoxConstraints(minHeight: 43),
+      constraints: const BoxConstraints(minHeight: 76),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: rowIndex.isEven ? const Color(0xFFF7F8FA) : Colors.white,
@@ -1545,26 +1621,50 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 235,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.black87,
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (instruction.isNotEmpty) detail('روش انجام: ', instruction),
+                if (criteria.isNotEmpty) detail('معیار پذیرش: ', criteria),
+              ],
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              _valueText(values[code]),
-              style: const TextStyle(fontSize: 12, color: Colors.black87),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+            flex: 2,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsetsDirectional.only(start: 9),
+              decoration: const BoxDecoration(
+                border: BorderDirectional(
+                  start: BorderSide(color: Color(0xFFD8E0E4)),
+                ),
+              ),
+              child: Text(
+                responseText(),
+                style: TextStyle(
+                  fontSize: isInspectionPoint ? 9 : 10,
+                  color: isBlank ? const Color(0xFF526D78) : Colors.black87,
+                  fontWeight: isBlank ? FontWeight.w600 : FontWeight.w800,
+                  height: 1.5,
+                ),
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],
@@ -1702,8 +1802,22 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
                 const Divider(height: 1, color: Color(0xFFCCD2D8)),
                 Row(
                   children: [
-                    _metaCell('شناسه سابقه', item['id'].toString()),
-                    _metaCell('ثبت‌کننده', item['submittedByUserId'].toString()),
+                    _metaCell(
+                      'نوع سند',
+                      item['isBlankChecklist'] == true
+                          ? 'چک‌لیست خالی برای تکمیل دستی'
+                          : 'گزارش ثبت‌شده',
+                    ),
+                    _metaCell(
+                      item['isBlankChecklist'] == true
+                          ? 'کد / نسخه'
+                          : 'شناسه سابقه',
+                      item['isBlankChecklist'] == true
+                          ? item['templateCode'].toString() +
+                              ' / v' +
+                              item['templateVersion'].toString()
+                          : item['id'].toString(),
+                    ),
                   ],
                 ),
               ],
@@ -1711,7 +1825,13 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
           ),
           const SizedBox(height: 14),
           Text(
-            index == 0 ? 'نتایج و مقادیر ثبت‌شده' : 'ادامه نتایج و مقادیر ثبت‌شده',
+            widget.item['isBlankChecklist'] == true
+                ? (index == 0
+                    ? 'قلم‌های بازرسی و محل ثبت پاسخ'
+                    : 'ادامه قلم‌های بازرسی و محل ثبت پاسخ')
+                : (index == 0
+                    ? 'نتایج و مقادیر ثبت‌شده'
+                    : 'ادامه نتایج و مقادیر ثبت‌شده'),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
