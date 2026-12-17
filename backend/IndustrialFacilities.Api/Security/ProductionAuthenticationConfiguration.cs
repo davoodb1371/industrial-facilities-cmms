@@ -27,5 +27,25 @@ public static class ProductionAuthenticationConfiguration
             throw new InvalidOperationException(
                 "Production authentication requires a non-empty Authentication:Audience.");
         }
+
+        if (!configuration.GetValue<bool>("Identity:Oidc:Enabled"))
+        {
+            throw new InvalidOperationException(
+                "Production authentication requires Identity:Oidc:Enabled=true; local demo authentication is not a production identity provider.");
+        }
+
+        RequireCertificateSetting(configuration, "Identity:Oidc:SigningCertificate:Path");
+        RequireCertificateSetting(configuration, "Identity:Oidc:SigningCertificate:Password");
+        RequireCertificateSetting(configuration, "Identity:Oidc:EncryptionCertificate:Path");
+        RequireCertificateSetting(configuration, "Identity:Oidc:EncryptionCertificate:Password");
+    }
+
+    private static void RequireCertificateSetting(IConfiguration configuration, string key)
+    {
+        if (string.IsNullOrWhiteSpace(configuration[key]))
+        {
+            throw new InvalidOperationException(
+                $"Production OIDC requires the external secret configuration value '{key}'.");
+        }
     }
 }
