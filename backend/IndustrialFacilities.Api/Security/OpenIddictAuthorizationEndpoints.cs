@@ -22,6 +22,7 @@ public static class OpenIddictAuthorizationEndpoints
     {
         endpoints.MapGet("/account/login", RenderLoginAsync);
         endpoints.MapPost("/account/login", LoginAsync);
+        endpoints.MapPost("/account/logout", LogoutAsync);
         endpoints.MapMethods(
             "/connect/authorize",
             [HttpMethods.Get, HttpMethods.Post],
@@ -113,6 +114,27 @@ public static class OpenIddictAuthorizationEndpoints
             [new Claim(TenantClaim, tenantId.ToString("D"))]);
 
         return Results.Redirect(returnUrl);
+    }
+
+    private static async Task<IResult> LogoutAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        SignInManager<ApplicationUser> signInManager)
+    {
+        if (!context.Request.HasFormContentType)
+            return Results.BadRequest("A form-encoded sign-out request is required.");
+
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return Results.BadRequest("The sign-out form expired. Reload the page and try again.");
+        }
+
+        await signInManager.SignOutAsync();
+        return Results.Redirect("/account/login");
     }
 
     private static async Task<IResult> AuthorizeAsync(
