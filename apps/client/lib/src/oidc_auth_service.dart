@@ -43,7 +43,7 @@ class DaberiaOidcAuthService {
         launchExternal: (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
       );
     }
-    throw const UnsupportedError('ورود سازمانی فعلاً برای Android و Windows فعال است.');
+    throw UnsupportedError('ورود سازمانی فعلاً برای Android و Windows فعال است.');
   }
 
   static Future<DaberiaOidcTokens> refresh({
@@ -81,7 +81,7 @@ class DaberiaOidcAuthService {
         previousIdentityToken: previousIdentityToken,
       );
     }
-    throw const UnsupportedError('تمدید نشست سازمانی برای این پلتفرم پشتیبانی نمی‌شود.');
+    throw UnsupportedError('تمدید نشست سازمانی برای این پلتفرم پشتیبانی نمی‌شود.');
   }
 
   /// Public so the Windows loopback exchange can be tested without opening a browser.

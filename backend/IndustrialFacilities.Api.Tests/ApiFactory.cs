@@ -58,8 +58,8 @@ public class ApiFactory : WebApplicationFactory<Program>
                 })
                 .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
                     TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
-            })
-        };
+            });
+        }
     }
 
     public HttpClient CreateAuthenticatedClient(Guid? tenantId = null, Guid? userId = null)
