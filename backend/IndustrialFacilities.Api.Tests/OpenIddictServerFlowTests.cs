@@ -1,0 +1,110 @@
+using System.Net;
+using System.Text.Json;
+using IndustrialFacilities.Api.Security;
+using Xunit;
+
+namespace IndustrialFacilities.Api.Tests;
+
+[Collection("Database integration tests")]
+public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerApiFactory>, IAsyncLifetime
+{
+    private readonly OpenIddictServerApiFactory _factory;
+
+    public OpenIddictServerFlowTests(OpenIddictServerApiFactory factory) => _factory = factory;
+
+    public async Task InitializeAsync() => await _factory.ResetDatabaseAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Discovery_advertises_authorization_code_refresh_and_s256_pkce()
+    {
+        using var client = CreateHttpsClient();
+        using var response = await client.GetAsync("/.well-known/openid-configuration");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+
+        Assert.Equal("https://localhost/", root.GetProperty("issuer").GetString());
+        Assert.Contains(
+            "https://localhost/connect/authorize",
+            root.GetProperty("authorization_endpoint").GetString(),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "https://localhost/connect/token",
+            root.GetProperty("token_endpoint").GetString(),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "code",
+            root.GetProperty("response_types_supported").EnumerateArray().Select(value => value.GetString()));
+        Assert.Contains(
+            "authorization_code",
+            root.GetProperty("grant_types_supported").EnumerateArray().Select(value => value.GetString()));
+        Assert.Contains(
+            "refresh_token",
+            root.GetProperty("grant_types_supported").EnumerateArray().Select(value => value.GetString()));
+        Assert.Contains(
+            "S256",
+            root.GetProperty("code_challenge_methods_supported").EnumerateArray().Select(value => value.GetString()));
+    }
+
+    [Fact]
+    public async Task Authorization_request_requires_pkce_and_redirects_unauthenticated_user_to_tenant_login()
+    {
+        await OpenIddictClientSeeder.SeedAsync(_factory.Services);
+        using var client = CreateHttpsClient();
+
+        var query = new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["response_type"] = "code",
+            ["redirect_uri"] = "daberia://oauth2redirect",
+            ["scope"] = "openid daberia-api offline_access",
+            ["state"] = "test-state",
+            ["code_challenge"] = new string('A', 43),
+            ["code_challenge_method"] = "S256"
+        };
+        var authorizationUrl = "/connect/authorize?" + new FormUrlEncodedContent(query)
+            .ReadAsStringAsync().GetAwaiter().GetResult();
+
+        using var response = await client.GetAsync(authorizationUrl);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith(
+            "/account/login?returnUrl=",
+            response.Headers.Location?.OriginalString,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("daberia-android", response.Headers.Location?.OriginalString ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Authorization_request_without_pkce_challenge_is_rejected()
+    {
+        await OpenIddictClientSeeder.SeedAsync(_factory.Services);
+        using var client = CreateHttpsClient();
+
+        var query = new Dictionary<string, string>
+        {
+            ["client_id"] = "daberia-android",
+            ["response_type"] = "code",
+            ["redirect_uri"] = "daberia://oauth2redirect",
+            ["scope"] = "openid daberia-api",
+            ["state"] = "missing-pkce"
+        };
+        var authorizationUrl = "/connect/authorize?" + new FormUrlEncodedContent(query)
+            .ReadAsStringAsync().GetAwaiter().GetResult();
+
+        using var response = await client.GetAsync(authorizationUrl);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private HttpClient CreateHttpsClient() =>
+        _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+}
