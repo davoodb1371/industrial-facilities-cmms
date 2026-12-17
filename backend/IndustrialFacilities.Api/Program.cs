@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
+using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Features.Assets;
 using IndustrialFacilities.Api.Features.Access;
 using IndustrialFacilities.Api.Features.Development;
