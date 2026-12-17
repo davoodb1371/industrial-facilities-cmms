@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace IndustrialFacilities.Api.Tests;
 
@@ -39,6 +40,7 @@ public class ApiFactory : WebApplicationFactory<Program>
                 ["PreventiveMaintenance:SchedulerEnabled"] = "false",
                 ["Idempotency:CleanupEnabled"] = "false",
                 ["OpenIddict:ServerEnabled"] = OpenIddictServerEnabledForTests.ToString(),
+                ["Email:PublicBaseUrl"] = "https://localhost",
                 ["DevelopmentAuth:Username"] = "demo-admin",
                 ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
                 ["DevelopmentAuth:UserId"] = "99999999-9999-4999-8999-999999999999",
@@ -50,6 +52,11 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             builder.ConfigureTestServices(services =>
             {
+                services.RemoveAll<ITransactionalEmailSender>();
+                services.AddSingleton<TestTransactionalEmailSender>();
+                services.AddSingleton<ITransactionalEmailSender>(
+                    provider => provider.GetRequiredService<TestTransactionalEmailSender>());
+
                 services.AddAuthentication(options =>
                 {
                     options.DefaultAuthenticateScheme = TestAuthenticationHandler.SchemeName;
