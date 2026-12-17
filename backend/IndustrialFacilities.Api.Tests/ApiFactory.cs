@@ -33,6 +33,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Authentication:DevelopmentIssuer"] = "ifcmms-local-demo",
                 ["Authentication:DevelopmentAudience"] = "ifcmms-local-client",
                 ["Demo:EnableLocalLogin"] = "true",
+                // The hosted scheduler is disabled in integration tests; tests control DB setup explicitly.
+                ["PreventiveMaintenance:SchedulerEnabled"] = "false",
                 ["DevelopmentAuth:Username"] = "demo-admin",
                 ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
                 ["DevelopmentAuth:UserId"] = "99999999-9999-4999-8999-999999999999",
