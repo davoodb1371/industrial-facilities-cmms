@@ -353,7 +353,8 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
             ["code"] = GenerateTotp(authenticatorKey.Groups[1].Value, DateTimeOffset.UtcNow)
         });
         using var enableResponse = await client.PostAsync("/account/mfa/enable", enableForm);
-        Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
+        var enableBody = await enableResponse.Content.ReadAsStringAsync();
+        Assert.True(enableResponse.StatusCode == HttpStatusCode.OK, enableBody);
         Assert.Contains("no-store", enableResponse.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("no-cache", enableResponse.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         var recoveryHtml = await enableResponse.Content.ReadAsStringAsync();
