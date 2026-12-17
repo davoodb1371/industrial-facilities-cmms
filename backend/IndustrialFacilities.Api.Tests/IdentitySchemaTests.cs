@@ -1,5 +1,7 @@
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Features.Identity;
+using IndustrialFacilities.Api.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -36,4 +38,31 @@ public sealed class IdentitySchemaTests : IClassFixture<ApiFactory>
         Assert.Equal(user.Email, loaded.Email);
         Assert.False(loaded.IsDisabled);
     }
+    [Fact]
+    public async Task One_time_bootstrap_creates_an_identity_user_and_tenant_admin_membership()
+    {
+        await _factory.ResetDatabaseAsync();
+
+        using var scope = _factory.Services.CreateScope();
+        var bootstrap = scope.ServiceProvider.GetRequiredService<IdentityBootstrapService>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var facilities = scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
+
+        await bootstrap.BootstrapTenantAdminAsync();
+
+        var user = await users.FindByNameAsync("initial-tenant-admin");
+        Assert.NotNull(user);
+        Assert.True(user.EmailConfirmed);
+        Assert.False(user.IsDisabled);
+
+        var membership = await facilities.TenantMemberships
+            .SingleAsync(x => x.TenantId == ApiFactory.TenantA && x.UserId == user.Id);
+        var role = await facilities.TenantMembershipRoles
+            .SingleAsync(x => x.MembershipId == membership.Id);
+        Assert.Equal(TenantRoleCodes.TenantAdmin, role.RoleCode);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => bootstrap.BootstrapTenantAdminAsync());
+    }
+
 }
