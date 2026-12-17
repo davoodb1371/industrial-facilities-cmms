@@ -152,7 +152,98 @@ class DemoApiSession {
     required String issuer,
     required DaberiaOidcTokens tokens,
   }) async {
-    final normalizedIssuer = issuer.trim().replaceFirst(RegExp(r'/+
+    final normalizedIssuer = issuer.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (normalizedIssuer.isEmpty ||
+        tokens.accessToken.isEmpty ||
+        tokens.refreshToken.isEmpty) {
+      throw const FormatException('نشست سازمانی ناقص است.');
+    }
+
+    baseUrl = normalizedIssuer;
+    bearerToken = tokens.accessToken;
+    refreshToken = tokens.refreshToken;
+    identityToken = tokens.identityToken ?? '';
+    oidcIssuer = '$normalizedIssuer/';
+    accessTokenExpiresAtUtc = tokens.expiresAtUtc.toUtc();
+    localDemoMode = false;
+    oidcMode = true;
+    offlineReadOnlyMode = false;
+    _legacyLocalDemoCandidate = false;
+
+    await _secureStorage.write(
+      key: 'ifcmms.session.baseUrl',
+      value: baseUrl,
+    );
+    await _secureStorage.write(key: _authModeKey, value: _oidcAuthMode);
+    await _secureStorage.write(
+      key: 'ifcmms.session.bearerToken',
+      value: bearerToken,
+    );
+    await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+    await _secureStorage.write(key: _identityTokenKey, value: identityToken);
+    await _secureStorage.write(key: _oidcIssuerKey, value: oidcIssuer);
+    await _secureStorage.write(
+      key: _accessTokenExpiryKey,
+      value: accessTokenExpiresAtUtc!.toIso8601String(),
+    );
+  }
+
+  static Future<bool> refreshOidcSession() async {
+    if (!oidcMode || refreshToken.trim().isEmpty || oidcIssuer.trim().isEmpty) {
+      return false;
+    }
+
+    try {
+      final tokens = await DaberiaOidcAuthService.refresh(
+        issuer: oidcIssuer,
+        refreshToken: refreshToken,
+        previousIdentityToken: identityToken,
+      );
+      bearerToken = tokens.accessToken;
+      refreshToken = tokens.refreshToken;
+      identityToken = tokens.identityToken ?? identityToken;
+      accessTokenExpiresAtUtc = tokens.expiresAtUtc.toUtc();
+
+      await _secureStorage.write(
+        key: 'ifcmms.session.bearerToken',
+        value: bearerToken,
+      );
+      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+      await _secureStorage.write(key: _identityTokenKey, value: identityToken);
+      await _secureStorage.write(
+        key: _accessTokenExpiryKey,
+        value: accessTokenExpiresAtUtc!.toIso8601String(),
+      );
+      return true;
+    } catch (_) {
+      bearerToken = '';
+      return false;
+    }
+  }
+
+  static Future<void> signOut() async {
+    bearerToken = '';
+    refreshToken = '';
+    identityToken = '';
+    oidcIssuer = '';
+    accessTokenExpiresAtUtc = null;
+    localDemoMode = false;
+    oidcMode = false;
+    offlineReadOnlyMode = false;
+    _legacyLocalDemoCandidate = false;
+
+    for (final key in <String>[
+      _authModeKey,
+      'ifcmms.session.baseUrl',
+      'ifcmms.session.bearerToken',
+      _refreshTokenKey,
+      _identityTokenKey,
+      _oidcIssuerKey,
+      _accessTokenExpiryKey,
+    ]) {
+      await _secureStorage.delete(key: key);
+    }
+  }
 
   static bool _isBundledWindowsApi(String url) {
     if (!Platform.isWindows) return false;
