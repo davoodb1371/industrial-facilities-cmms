@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Security.Cryptography.X509Certificates;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Features.Assets;
@@ -13,6 +14,9 @@ using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Infrastructure;
 using IndustrialFacilities.Api.Security;
 using OpenIddict.EntityFrameworkCore;
+using OpenIddict.Server.AspNetCore;
+using OpenIddict.Abstractions;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -54,12 +58,115 @@ builder.Services.AddHttpClient("maintenance-ai", client =>
 builder.Services.AddDbContext<FacilitiesDbContext>(options =>
     options.UseNpgsql(connectionString).UseOpenIddict());
 
-builder.Services.AddOpenIddict()
+var openIddictBuilder = builder.Services.AddOpenIddict()
     .AddCore(options =>
     {
         options.UseEntityFrameworkCore()
             .UseDbContext<FacilitiesDbContext>();
     });
+
+var openIddictServerEnabled = builder.Configuration.GetValue<bool>("OpenIddict:ServerEnabled");
+if (openIddictServerEnabled)
+{
+    var authority = builder.Configuration["Authentication:Authority"];
+    if (!Uri.TryCreate(authority, UriKind.Absolute, out var issuer) ||
+        string.IsNullOrWhiteSpace(issuer.Host) ||
+        (!builder.Environment.IsDevelopment() && issuer.Scheme != Uri.UriSchemeHttps))
+    {
+        throw new InvalidOperationException(
+            "OpenIddict requires Authentication:Authority to be an absolute HTTPS issuer URL in non-development deployments.");
+    }
+
+    openIddictBuilder.AddServer(options =>
+    {
+        options.SetIssuer(issuer)
+            .SetAuthorizationEndpointUris("/connect/authorize")
+            .SetTokenEndpointUris("/connect/token")
+            .AllowAuthorizationCodeFlow()
+            .AllowRefreshTokenFlow()
+            .RequireProofKeyForCodeExchange()
+            .AcceptAnonymousClients()
+            .DisableAccessTokenEncryption()
+            .RegisterScopes(
+                Scopes.OpenId,
+                Scopes.Profile,
+                Scopes.Email,
+                Scopes.OfflineAccess,
+                "daberia-api")
+            .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
+            .SetRefreshTokenLifetime(TimeSpan.FromDays(14));
+
+        if (builder.Environment.IsDevelopment())
+        {
+            options.AddDevelopmentEncryptionCertificate()
+                .AddDevelopmentSigningCertificate();
+        }
+        else
+        {
+            var signingCertificate = LoadOpenIddictCertificate(
+                builder.Configuration, "OpenIddict:SigningCertificate");
+            var encryptionCertificate = LoadOpenIddictCertificate(
+                builder.Configuration, "OpenIddict:EncryptionCertificate");
+            options.AddSigningCertificate(signingCertificate)
+                .AddEncryptionCertificate(encryptionCertificate);
+        }
+
+        options.UseAspNetCore()
+            .EnableAuthorizationEndpointPassthrough();
+    });
+
+    builder.Services.AddAntiforgery(options =>
+    {
+        options.Cookie.Name = "DABERIA.AntiForgery";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
+    });
+
+    builder.Services.AddAuthentication()
+        .AddCookie(IdentityConstants.ApplicationScheme, options =>
+        {
+            options.Cookie.Name = "DABERIA.Identity";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+        });
+}
+
+static X509Certificate2 LoadOpenIddictCertificate(
+    IConfiguration configuration,
+    string section)
+{
+    var path = configuration[$"{section}:Path"];
+    var password = configuration[$"{section}:Password"];
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || string.IsNullOrWhiteSpace(password))
+    {
+        throw new InvalidOperationException(
+            $"{section}:Path and {section}:Password must reference a provisioned PFX certificate outside the repository.");
+    }
+
+    var certificate = X509CertificateLoader.LoadPkcs12FromFile(
+        path,
+        password,
+        X509KeyStorageFlags.MachineKeySet | X509KeyStorageFlags.EphemeralKeySet);
+
+    if (!certificate.HasPrivateKey ||
+        certificate.NotBefore.ToUniversalTime() > DateTime.UtcNow ||
+        certificate.NotAfter.ToUniversalTime() <= DateTime.UtcNow)
+    {
+        certificate.Dispose();
+        throw new InvalidOperationException(
+            $"{section} must be a currently valid PFX certificate containing its private key.");
+    }
+
+    return certificate;
+}
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
