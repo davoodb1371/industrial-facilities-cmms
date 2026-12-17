@@ -336,7 +336,7 @@ class _MemberRoleDialog extends StatefulWidget {
 
 class _MemberRoleDialogState extends State<_MemberRoleDialog> {
   bool _validEmail(String value) =>
-      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+
+      const RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value);
 
   late final TextEditingController _userId;
   late final TextEditingController _displayName;
