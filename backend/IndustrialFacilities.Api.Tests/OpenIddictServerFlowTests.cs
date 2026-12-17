@@ -18,6 +18,19 @@ public sealed class OpenIddictServerFlowTests : IClassFixture<OpenIddictServerAp
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
+    public async Task OIDC_host_registers_tenant_login_endpoint()
+    {
+        using var client = CreateHttpsClient();
+        using var response = await client.GetAsync(
+            "/account/login?returnUrl=%2Fconnect%2Fauthorize%3Fclient_id%3Ddaberia-android");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("ورود سازمانی", html, StringComparison.Ordinal);
+        Assert.Contains("__RequestVerificationToken", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Discovery_advertises_authorization_code_refresh_and_s256_pkce()
     {
         using var client = CreateHttpsClient();
