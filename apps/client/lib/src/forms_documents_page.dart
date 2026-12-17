@@ -27,6 +27,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
   bool _loading = false;
+  int _offlinePendingCount = 0;
+  int _offlineBlockedCount = 0;
 
   @override
   void initState() {
@@ -80,6 +82,12 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
+      var syncSummary = const OfflineSyncSummary();
+      try {
+        syncSummary = await api.syncPendingOfflineOperations();
+      } catch (_) {
+        // Keep cached records visible when the secure outbox cannot be read.
+      }
       final results = await Future.wait([
         api.listFormTemplates(),
         api.listFormSubmissions(),
@@ -94,6 +102,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         _sites = results[2];
         _assets = results[3];
         _orders = results[4];
+        _offlinePendingCount = syncSummary.pendingCount;
+        _offlineBlockedCount = syncSummary.blockedCount;
       });
     } catch (error) {
       _message(_errorText(error));
@@ -392,9 +402,17 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     if (result == null || !mounted) return;
     setState(() => _loading = true);
     try {
-      await api.createFormSubmission(result);
+      final submission = await api.createFormSubmission(result);
       await _load();
-      _message('گزارش ثبت شد و در سوابق قابل بازیابی است.');
+      if (submission['queuedOffline'] == true) {
+        _message(_offlineBlockedCount > 0
+            ? 'فرم روی دستگاه ذخیره شد؛ یک تعارض در صف نیازمند بررسی است.'
+            : _offlinePendingCount > 0
+                ? 'فرم روی دستگاه امن ذخیره شد؛ هنوز روی سرور ثبت نشده است.'
+                : 'فرم ذخیره محلی و سپس همگام‌سازی شد.');
+      } else {
+        _message('گزارش ثبت شد و در سوابق قابل بازیابی است.');
+      }
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -848,6 +866,40 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         ),
         trailing: const Icon(Icons.chevron_left),
         onTap: () => _showSubmission(item),
+      ),
+    );
+  }
+
+  Widget _offlineOutboxBanner() {
+    final parts = <String>[];
+    if (_offlinePendingCount > 0) {
+      parts.add('عملیات در انتظار ارسال: $_offlinePendingCount');
+    }
+    if (_offlineBlockedCount > 0) {
+      parts.add('عملیات متعارض/ناموفق: $_offlineBlockedCount');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: Card(
+        color: const Color(0xFFFFF4DE),
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.sync_problem, color: Color(0xFF9B6417)),
+          title: Text(
+            parts.join(' • '),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+          subtitle: const Text(
+            'تا زمان همگام‌سازی، وضعیت نهایی عملیات روی سرور تأیید نشده است.',
+            style: TextStyle(fontSize: 11),
+          ),
+          trailing: IconButton(
+            tooltip: 'تلاش دوباره برای همگام‌سازی',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.sync),
+          ),
+        ),
       ),
     );
   }
