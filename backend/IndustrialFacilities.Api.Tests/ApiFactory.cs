@@ -35,6 +35,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Demo:EnableLocalLogin"] = "true",
                 // The hosted scheduler is disabled in integration tests; tests control DB setup explicitly.
                 ["PreventiveMaintenance:SchedulerEnabled"] = "false",
+                ["Identity:Oidc:Enabled"] = "false",
                 ["DevelopmentAuth:Username"] = "demo-admin",
                 ["DevelopmentAuth:Password"] = "Demo-Only-2026!",
                 ["DevelopmentAuth:UserId"] = "99999999-9999-4999-8999-999999999999",
@@ -120,6 +121,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             """
             TRUNCATE TABLE
                 "FormSubmissions",
+                "OpenIddictTokens",
+                "OpenIddictAuthorizations",
+                "OpenIddictApplications",
+                "OpenIddictScopes",
+                "AspNetUserTokens",
+                "AspNetUserLogins",
+                "AspNetUserRoles",
+                "AspNetRoleClaims",
+                "AspNetUserClaims",
+                "AspNetUsers",
+                "AspNetRoles",
                 "IdempotencyRecords",
                 "ControlledFormTemplates",
                 "PreventiveMaintenanceOccurrences",
