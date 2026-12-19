@@ -373,7 +373,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           DropdownButtonFormField<String?>(
                             initialValue: formTemplateId,
                             isExpanded: true,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: type == 'overhaul'
                                   ? 'Job Plan اورهال تجهیز'
                                   : type == 'inspection'

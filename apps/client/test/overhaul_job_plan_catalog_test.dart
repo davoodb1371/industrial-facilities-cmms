@@ -8,10 +8,13 @@ void main() {
         OverhaulJobPlanCatalog.presets.map((plan) => plan.id),
         containsAll([
           'screw-compressor-overhaul',
+          'reciprocating-compressor-overhaul',
           'centrifugal-pump-overhaul',
           'electric-motor-overhaul',
           'gearbox-overhaul',
           'industrial-fan-overhaul',
+          'refrigerated-air-dryer-overhaul',
+          'desiccant-air-dryer-overhaul',
           'air-receiver-overhaul',
         ]),
       );
@@ -42,6 +45,45 @@ void main() {
       }
     });
 
+
+    test('refrigerated and desiccant dryers use different service procedures', () {
+      final refrigerated = OverhaulJobPlanCatalog.byId(
+        'refrigerated-air-dryer-overhaul',
+      );
+      final desiccant = OverhaulJobPlanCatalog.byId(
+        'desiccant-air-dryer-overhaul',
+      );
+      expect(
+        refrigerated.fields.map((field) => field['code']),
+        contains('rDryerRefrigerantRepair'),
+      );
+      expect(
+        desiccant.fields.map((field) => field['code']),
+        contains('dDryerMediaReplace'),
+      );
+      expect(
+        refrigerated.plannerRequirements.join(' '),
+        contains('مبرد'),
+      );
+      expect(
+        desiccant.plannerRequirements.join(' '),
+        contains('مدیای جاذب'),
+      );
+    });
+
+    test('reciprocating compressor plan records cylinder and ring clearances', () {
+      final plan = OverhaulJobPlanCatalog.byId(
+        'reciprocating-compressor-overhaul',
+      );
+      expect(
+        plan.fields.map((field) => field['code']),
+        containsAll(['pistonInspect', 'pistonClearances', 'pistonLubricant']),
+      );
+      expect(
+        plan.plannerRequirements.join(' '),
+        contains('رینگ‌گپ'),
+      );
+    });
     test('compressor lubrication is OEM-gated rather than guessed', () {
       final plan = OverhaulJobPlanCatalog.byId('screw-compressor-overhaul');
       final step = plan.fields.firstWhere(

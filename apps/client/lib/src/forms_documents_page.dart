@@ -1005,6 +1005,29 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       definition['noteField'] = noteCode;
                       definition['noteRequiredFor'] =
                           const ['نامطلوب', 'قابل اعمال نیست'];
+                    } else if (category.text == 'overhaul' &&
+                        definition['dataType'] == 'enum') {
+                      const requiredStatuses = [
+                        'انجام نشد',
+                        'متوقف شد',
+                        'قابل اعمال نیست',
+                      ];
+                      final options = (definition['options'] as List? ?? const [])
+                          .map((value) => value.toString())
+                          .toSet();
+                      if (!requiredStatuses.every(options.contains)) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'هر مرحله اورهال باید وضعیت انجام نشد، متوقف شد و قابل اعمال نیست را پشتیبانی کند.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      definition['noteField'] =
+                          generatedFindingCode(fieldCode);
+                      definition['noteRequiredFor'] = requiredStatuses;
                     }
                     if (draft.conditionalOnField != null) {
                       definition['conditionalOnField'] =
@@ -1023,8 +1046,15 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     schemaFields.add(definition);
                   }
 
-                  for (final draft in drafts.where((item) => item.inspectionPoint)) {
+                  for (final draft in drafts.where((item) =>
+                      item.inspectionPoint ||
+                      (category.text == 'overhaul' && item.dataType == 'enum'))) {
                     final fieldCode = draft.code.text.trim();
+                    final isOverhaulStep =
+                        category.text == 'overhaul' && !draft.inspectionPoint;
+                    final requiredFor = isOverhaulStep
+                        ? const ['انجام نشد', 'متوقف شد', 'قابل اعمال نیست']
+                        : const ['نامطلوب', 'قابل اعمال نیست'];
                     final noteCode = draft.noteField ??
                         generatedFindingCode(fieldCode);
                     if (!codes.contains(noteCode.toLowerCase())) {
@@ -1040,13 +1070,17 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       }
                       schemaFields.add({
                         'code': noteCode,
-                        'label': 'شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی برای ' +
+                        'label': (isOverhaulStep
+                                ? 'شرح عدم انجام / توقف / عدم کاربرد برای '
+                                : 'شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی برای ') +
                             draft.label.text.trim(),
                         'dataType': 'text',
                         'required': false,
                         if (draft.section.text.trim().isNotEmpty)
                           'section': draft.section.text.trim(),
-                        'instruction': 'در حالت مردود، محل دقیق، وضعیت و گستره عیب، شرایط مشاهده، ریسک احتمالی و اقدام پیشنهادی را ثبت کنید؛ در حالت نامرتبط، علت فنی عدم کاربرد این آیتم را بنویسید.',
+                        'instruction': isOverhaulStep
+                            ? 'اگر مرحله انجام نشد، متوقف شد یا قابل اعمال نیست، علت دقیق، مرحله‌ای که کار تا آن انجام شده، وضعیت قطعات، ریسک باقی‌مانده، اقدام ایمن لازم و ارجاع/مجوز موردنیاز را ثبت کنید.'
+                            : 'در حالت مردود، محل دقیق، وضعیت و گستره عیب، شرایط مشاهده، ریسک احتمالی و اقدام پیشنهادی را ثبت کنید؛ در حالت نامرتبط، علت فنی عدم کاربرد این آیتم را بنویسید.',
                         'executionGuide': {
                           'steps': [
                             'محل دقیق و نشانه عیب را توصیف کنید؛ از عبارت کلی استفاده نکنید.',
@@ -1063,10 +1097,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           'reference': 'روش گزارش عدم انطباق و ارجاع دستورکار اصلاحی سایت.',
                         },
                         'conditionalOnField': fieldCode,
-                        'conditionalOnValues': const [
-                          'نامطلوب',
-                          'قابل اعمال نیست',
-                        ],
+                        'conditionalOnValues': requiredFor,
                         'conditionalRequired': true,
                       });
                     }
@@ -3508,8 +3539,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     );
     return Container(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F6F6),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF0F6F6),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFDCE9E9)),
       ),
