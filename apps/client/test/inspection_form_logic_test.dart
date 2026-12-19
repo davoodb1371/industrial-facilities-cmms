@@ -82,6 +82,22 @@ void main() {
       expect(InspectionFormLogic.isInspectionFailure('قابل اعمال نیست'), isFalse);
     });
 
+    test('provides backward-compatible execution guidance for older templates', () {
+      final guide = InspectionFormLogic.executionGuideFor({
+        'code': 'pressureReading',
+        'label': 'فشار خروجی',
+        'dataType': 'decimal',
+        'unit': 'bar',
+        'instruction': 'قرائت را از گیج نصب‌شده ثبت کنید.',
+        'acceptanceCriteria': 'با محدوده OEM مقایسه شود.',
+      });
+      expect(guide['steps'], isNotEmpty);
+      expect((guide['steps'] as List).join(' '), contains('گیج'));
+      expect((guide['record'] as List).join(' '), contains('bar'));
+      expect(guide['safety'], isNotEmpty);
+      expect(guide['stop'], isNotEmpty);
+    });
+
     test('counts an explicit false answer but not an untouched boolean', () {
       expect(InspectionFormLogic.hasAnswer(null), isFalse);
       expect(InspectionFormLogic.hasAnswer(false), isTrue);

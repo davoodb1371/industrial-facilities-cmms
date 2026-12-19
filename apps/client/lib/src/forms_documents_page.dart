@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api_client.dart';
 import 'inspection_checklist_catalog.dart';
 import 'inspection_form_logic.dart';
+import 'overhaul_job_plan_catalog.dart';
 
 class FormsDocumentsPage extends StatefulWidget {
   const FormsDocumentsPage({super.key});
@@ -139,6 +140,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     if (api == null) return;
     final initialPreset = InspectionChecklistCatalog.byId('general');
     var selectedPresetId = initialPreset.id;
+    var selectedOverhaulPlanId = OverhaulJobPlanCatalog.presets.first.id;
     final code = TextEditingController(text: initialPreset.code);
     final title = TextEditingController(text: initialPreset.title);
     final category = TextEditingController(text: 'inspection');
@@ -186,22 +188,39 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       DropdownMenuItem(value: 'quality', child: Text('کنترل کیفیت')),
                     ],
                     onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() {
-                          category.text = value;
-                          if (value != 'inspection' &&
-                              selectedPresetId != 'custom') {
-                            for (final draft in drafts) {
-                              draft.dispose();
-                            }
-                            drafts.clear();
-                            selectedPresetId = 'custom';
-                            code.clear();
-                            title.clear();
-                            description.clear();
-                          }
-                        });
-                      }
+                      if (value == null) return;
+                      setDialogState(() {
+                        category.text = value;
+                        for (final draft in drafts) {
+                          draft.dispose();
+                        }
+                        drafts.clear();
+                        if (value == 'overhaul') {
+                          selectedPresetId = 'custom';
+                          final plan = OverhaulJobPlanCatalog.byId(
+                            selectedOverhaulPlanId,
+                          );
+                          code.text = plan.code;
+                          title.text = plan.title;
+                          description.text = plan.description;
+                          drafts.addAll(
+                            plan.fields.map(_FormFieldDraft.fromDefinition),
+                          );
+                        } else if (value == 'inspection') {
+                          selectedPresetId = initialPreset.id;
+                          code.text = initialPreset.code;
+                          title.text = initialPreset.title;
+                          description.text = initialPreset.description;
+                          drafts.addAll(
+                            initialPreset.fields.map(_FormFieldDraft.fromDefinition),
+                          );
+                        } else {
+                          selectedPresetId = 'custom';
+                          code.clear();
+                          title.clear();
+                          description.clear();
+                        }
+                      });
                     },
                   ),
                   TextField(
@@ -422,6 +441,101 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                         );
                       },
                     ),
+                  if (category.text == 'overhaul') ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedOverhaulPlanId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'کتابخانه Job Plan اورهال',
+                        helperText:
+                            'الگوی نوع تجهیز را انتخاب کنید؛ مقادیر روغن، گشتاور و لقی باید برای مدل/سریال واقعی تأیید شوند.',
+                      ),
+                      items: OverhaulJobPlanCatalog.presets
+                          .map((plan) => DropdownMenuItem<String>(
+                                value: plan.id,
+                                child: Text(plan.title),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() {
+                          for (final draft in drafts) {
+                            draft.dispose();
+                          }
+                          drafts.clear();
+                          selectedOverhaulPlanId = value;
+                          final plan = OverhaulJobPlanCatalog.byId(value);
+                          code.text = plan.code;
+                          title.text = plan.title;
+                          description.text = plan.description;
+                          drafts.addAll(
+                            plan.fields.map(_FormFieldDraft.fromDefinition),
+                          );
+                        });
+                      },
+                    ),
+                    Builder(
+                      builder: (context) {
+                        final plan =
+                            OverhaulJobPlanCatalog.byId(selectedOverhaulPlanId);
+                        return Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF7E8),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: const Color(0xFFEED9AA)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'پیش‌نیازهای مهندسی پیش از صدور/شروع اورهال',
+                                style: TextStyle(
+                                  color: Color(0xFF815A21),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              for (final requirement in plan.plannerRequirements)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 3),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(Icons.check_box_outline_blank,
+                                          size: 15, color: Color(0xFF9B773C)),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          requirement,
+                                          style: const TextStyle(
+                                            color: Color(0xFF765A2D),
+                                            fontSize: 10,
+                                            height: 1.55,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              const SizedBox(height: 5),
+                              const Text(
+                                'تا تکمیل و تأیید این اطلاعات، هیچ مقدار روغن، گشتاور، فشار آزمون یا لقی را حدس نزنید.',
+                                style: TextStyle(
+                                  color: Color(0xFF9A4D32),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   const Divider(height: 28),
                   Row(
                     children: [
@@ -495,6 +609,9 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                   setDialogState(() {
                                     if (!drafts[index].inspectionPoint || value == 'enum') {
                                       drafts[index].dataType = value;
+                                      if (value != 'decimal' && value != 'integer') {
+                                        drafts[index].measurement = false;
+                                      }
                                     }
                                   });
                                 }
@@ -515,6 +632,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                 final draft = drafts[index];
                                 draft.inspectionPoint = value ?? false;
                                 if (draft.inspectionPoint) {
+                                  draft.measurement = false;
                                   draft.dataType = 'enum';
                                   draft.required = true;
                                   draft.options.text =
@@ -524,6 +642,28 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                               }),
                               title: const Text(
                                 'این فیلد یک قلم بازرسی است (مطلوب / نامطلوب / قابل اعمال نیست)',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              controlAffinity: ListTileControlAffinity.leading,
+                            ),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: drafts[index].measurement,
+                              onChanged: drafts[index].inspectionPoint
+                                  ? null
+                                  : (value) => setDialogState(() {
+                                        final draft = drafts[index];
+                                        draft.measurement = value ?? false;
+                                        if (draft.measurement) {
+                                          draft.dataType = 'decimal';
+                                          draft.required = true;
+                                          if (draft.unit.text.trim().isEmpty) {
+                                            draft.unit.text = 'واحد مطابق ابزار';
+                                          }
+                                        }
+                                      }),
+                              title: const Text(
+                                'این فیلد یک نقطه اندازه‌گیری است (ثبت مقدار واقعی و واحد)',
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                               controlAffinity: ListTileControlAffinity.leading,
@@ -564,6 +704,86 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                   decoration: const InputDecoration(
                                     labelText: 'معیار پذیرش / مرجع فنی',
                                     hintText: 'حد مجاز سازنده یا استاندارد مصوب سایت',
+                                  ),
+                                ),
+                                TextField(
+                                  controller: drafts[index].placeholder,
+                                  minLines: 1,
+                                  maxLines: 2,
+                                  decoration: const InputDecoration(
+                                    labelText: 'مثال/توضیح برای تکنسین هنگام ثبت مقدار',
+                                    hintText: 'مثلاً: قرائت را با واحد bar و در شرایط پایدار وارد کنید.',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].guidePurpose,
+                                  decoration: const InputDecoration(
+                                    labelText: 'هدف فعالیت',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].executionSteps,
+                                  minLines: 3,
+                                  maxLines: 6,
+                                  decoration: const InputDecoration(
+                                    labelText: 'مراحل اجرای کار (هر مرحله در یک خط)',
+                                    hintText: '۱) آماده‌سازی و ایمن‌سازی\\n۲) روش بازرسی/بازکردن\\n۳) کنترل نتیجه',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].recordingInstructions,
+                                  minLines: 2,
+                                  maxLines: 5,
+                                  decoration: const InputDecoration(
+                                    labelText: 'چه چیزی، کجا و با چه واحدی ثبت شود؟ (هر مورد در یک خط)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].toolsRequired,
+                                  minLines: 2,
+                                  maxLines: 4,
+                                  decoration: const InputDecoration(
+                                    labelText: 'ابزار و تجهیزات لازم (هر مورد در یک خط)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].safetyPrecautions,
+                                  minLines: 2,
+                                  maxLines: 5,
+                                  decoration: const InputDecoration(
+                                    labelText: 'ایمنی، PPE، مجوز و LOTO (هر مورد در یک خط)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].requiredEvidence,
+                                  minLines: 2,
+                                  maxLines: 4,
+                                  decoration: const InputDecoration(
+                                    labelText: 'شواهد/عکس/مدرک موردنیاز (هر مورد در یک خط)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].stopConditions,
+                                  minLines: 2,
+                                  maxLines: 4,
+                                  decoration: const InputDecoration(
+                                    labelText: 'شرایط توقف و ارجاع (هر مورد در یک خط)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: drafts[index].technicalReference,
+                                  minLines: 2,
+                                  maxLines: 3,
+                                  decoration: const InputDecoration(
+                                    labelText: 'مرجع فنی / سازنده / شماره و بازنگری سند',
                                   ),
                                 ),
                                 if (drafts[index].inspectionPoint)
@@ -692,6 +912,76 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                       definition['acceptanceCriteria'] =
                           draft.acceptanceCriteria.text.trim();
                     }
+                    if (draft.placeholder.text.trim().isNotEmpty) {
+                      definition['placeholder'] = draft.placeholder.text.trim();
+                    }
+                    final guide = <String, dynamic>{};
+                    if (draft.guidePurpose.text.trim().isNotEmpty) {
+                      guide['purpose'] = draft.guidePurpose.text.trim();
+                    }
+                    final steps = _FormFieldDraft._splitGuideLines(
+                      draft.executionSteps.text,
+                    );
+                    final record = _FormFieldDraft._splitGuideLines(
+                      draft.recordingInstructions.text,
+                    );
+                    final tools = _FormFieldDraft._splitGuideLines(
+                      draft.toolsRequired.text,
+                    );
+                    final safety = _FormFieldDraft._splitGuideLines(
+                      draft.safetyPrecautions.text,
+                    );
+                    final evidence = _FormFieldDraft._splitGuideLines(
+                      draft.requiredEvidence.text,
+                    );
+                    final stop = _FormFieldDraft._splitGuideLines(
+                      draft.stopConditions.text,
+                    );
+                    if (steps.isNotEmpty) guide['steps'] = steps;
+                    if (record.isNotEmpty) guide['record'] = record;
+                    if (tools.isNotEmpty) guide['tools'] = tools;
+                    if (safety.isNotEmpty) guide['safety'] = safety;
+                    if (evidence.isNotEmpty) guide['evidence'] = evidence;
+                    if (stop.isNotEmpty) guide['stop'] = stop;
+                    if (draft.technicalReference.text.trim().isNotEmpty) {
+                      guide['reference'] = draft.technicalReference.text.trim();
+                    }
+                    if (guide.isNotEmpty) definition['executionGuide'] = guide;
+
+                    if ((category.text == 'inspection' ||
+                            category.text == 'overhaul') &&
+                        (steps.isEmpty || record.isEmpty || safety.isEmpty)) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'هر فعالیت چک‌لیست/اورهال باید مراحل اجرا، روش ثبت نتیجه و نکات ایمنی داشته باشد.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    if (draft.measurement) {
+                      if (draft.dataType != 'decimal' && draft.dataType != 'integer') {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('نقطه اندازه‌گیری باید عددی باشد.'),
+                          ),
+                        );
+                        return;
+                      }
+                      if (draft.unit.text.trim().isEmpty ||
+                          draft.instruction.text.trim().isEmpty ||
+                          draft.acceptanceCriteria.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('برای اندازه‌گیری، واحد، روش انجام و معیار پذیرش را کامل کنید.'),
+                          ),
+                        );
+                        return;
+                      }
+                      definition['responseStyle'] = 'measurement';
+                    }
+
                     if (draft.inspectionPoint) {
                       const requiredStates =
                           InspectionChecklistCatalog.inspectionStates;
@@ -756,7 +1046,22 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                         'required': false,
                         if (draft.section.text.trim().isNotEmpty)
                           'section': draft.section.text.trim(),
-                        'instruction': 'در حالت مردود، محل و وضعیت عیب و اقدام پیشنهادی را ثبت کنید؛ در حالت نامرتبط، علت فنی عدم کاربرد این آیتم را بنویسید.',
+                        'instruction': 'در حالت مردود، محل دقیق، وضعیت و گستره عیب، شرایط مشاهده، ریسک احتمالی و اقدام پیشنهادی را ثبت کنید؛ در حالت نامرتبط، علت فنی عدم کاربرد این آیتم را بنویسید.',
+                        'executionGuide': {
+                          'steps': [
+                            'محل دقیق و نشانه عیب را توصیف کنید؛ از عبارت کلی استفاده نکنید.',
+                            'شرایط کار تجهیز، شدت و گستره عیب و اثر احتمالی را ثبت کنید.',
+                            'اقدام فوری ایمن و نیاز به دستورکار اصلاحی را مشخص کنید.',
+                          ],
+                          'record': [
+                            'تگ و نقطه دقیق، تاریخ/زمان و شرایط بهره‌برداری.',
+                            'مقدار واقعی و واحد در صورت وجود؛ علت نامرتبط بودن در صورت انتخاب آن نتیجه.',
+                          ],
+                          'evidence': ['عکس واضح و قابل ردیابی از محل عیب.'],
+                          'safety': ['برای عکس‌برداری یا مشاهده، حفاظ یا اتصال را در وضعیت ناایمن باز نکنید.'],
+                          'stop': ['در صورت خطر فوری، کار را متوقف و سرپرست/بهره‌بردار را مطلع کنید.'],
+                          'reference': 'روش گزارش عدم انطباق و ارجاع دستورکار اصلاحی سایت.',
+                        },
                         'conditionalOnField': fieldCode,
                         'conditionalOnValues': const [
                           'نامطلوب',
@@ -768,7 +1073,17 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   }
 
                   final schema = <String, dynamic>{'fields': schemaFields};
-                  if (selectedPresetId != 'custom') {
+                  if (category.text == 'overhaul') {
+                    final plan =
+                        OverhaulJobPlanCatalog.byId(selectedOverhaulPlanId);
+                    schema['kind'] = 'overhaul-job-plan';
+                    schema['groups'] = plan.groups;
+                    schema['applicableAssetTypeCodes'] =
+                        plan.applicableAssetTypeCodes;
+                    schema['plannerRequirements'] = plan.plannerRequirements;
+                    schema['safetyBoundary'] = plan.safetyBoundary;
+                    schema['requiresEngineeringRelease'] = true;
+                  } else if (selectedPresetId != 'custom') {
                     final preset = InspectionChecklistCatalog.byId(
                       selectedPresetId,
                     );
@@ -2534,6 +2849,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     final unit = field['unit']?.toString().trim() ?? '';
     final instruction = field['instruction']?.toString().trim() ?? '';
     final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
+    final executionGuide = InspectionFormLogic.executionGuideFor(field);
     final selectedValue = _currentValues[code];
     final failed = isFinding ||
         InspectionFormLogic.isInspectionFailure(selectedValue);
@@ -2611,13 +2927,15 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
               : isFinding
                   ? 'شرح عیب، محل دقیق و اقدام پیشنهادی *'
                   : label + (required ? ' *' : ''),
-          hintText: isMeasurement
-              ? 'عدد واقعی را از نمایشگر یا ابزار ثبت کنید'
-              : type == 'date'
-                  ? 'YYYY-MM-DD'
-                  : isFinding
-                      ? 'محل، شدت، شرایط مشاهده و اقدام پیشنهادی را بنویسید'
-                      : null,
+          hintText: field['placeholder']?.toString().trim().isNotEmpty == true
+              ? field['placeholder'].toString()
+              : isMeasurement
+                  ? 'عدد واقعی را از نمایشگر یا ابزار ثبت کنید'
+                  : type == 'date'
+                      ? 'YYYY-MM-DD'
+                      : isFinding
+                          ? 'محل، شدت، شرایط مشاهده و اقدام پیشنهادی را بنویسید'
+                          : null,
           suffixText: unit.isEmpty ? null : unit,
           filled: true,
           fillColor: const Color(0xFFFAFCFD),
@@ -2815,6 +3133,10 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
               ),
             ),
           ],
+          if (executionGuide.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _buildExecutionGuideCard(executionGuide),
+          ],
           if (isFinding && instruction.isEmpty) ...[
             const SizedBox(height: 9),
             Container(
@@ -2845,6 +3167,220 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
           ],
           const SizedBox(height: 13),
           answer,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExecutionGuideCard(Map<String, dynamic> guide) {
+    List<String> items(String key) {
+      final raw = guide[key];
+      if (raw is List) {
+        return raw.map((item) => item.toString()).where((item) => item.trim().isNotEmpty).toList();
+      }
+      if (raw is String && raw.trim().isNotEmpty) return [raw.trim()];
+      return const [];
+    }
+
+    Widget section(String title, IconData icon, String key, Color color) {
+      final values = items(key);
+      if (values.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 15, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            for (var index = 0; index < values.length; index++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (index + 1).toString() + '. ',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        values[index],
+                        style: const TextStyle(
+                          color: Color(0xFF4D6670),
+                          fontSize: 10,
+                          height: 1.65,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final purpose = guide['purpose']?.toString().trim() ?? '';
+    final reference = guide['reference']?.toString().trim() ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F8F9),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFDCE7EA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.menu_book_rounded, size: 17, color: Color(0xFF16777A)),
+              SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'راهنمای اجرایی تکنسین',
+                  style: TextStyle(
+                    color: Color(0xFF17434D),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Text(
+                'دستورالعمل',
+                style: TextStyle(color: Color(0xFF6D858D), fontSize: 9),
+              ),
+            ],
+          ),
+          if (purpose.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              purpose,
+              style: const TextStyle(
+                color: Color(0xFF55717B),
+                fontSize: 10,
+                height: 1.6,
+              ),
+            ),
+          ],
+          section('مراحل انجام', Icons.format_list_numbered_rounded, 'steps', const Color(0xFF176D73)),
+          section('چه چیزی و کجا ثبت شود؟', Icons.edit_note_rounded, 'record', const Color(0xFF426FA0)),
+          section('ابزار لازم', Icons.handyman_outlined, 'tools', const Color(0xFF5C7180)),
+          section('ایمنی و PPE', Icons.health_and_safety_outlined, 'safety', const Color(0xFF9A6B25)),
+          section('شواهد و عکس', Icons.photo_camera_back_outlined, 'evidence', const Color(0xFF5D6A9B)),
+          section('شرایط توقف/ارجاع', Icons.stop_circle_outlined, 'stop', const Color(0xFFB34C43)),
+          if (reference.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                'مرجع فنی: ' + reference,
+                style: const TextStyle(
+                  color: Color(0xFF536D77),
+                  fontSize: 9,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlannerRequirements() {
+    final raw = _schema['plannerRequirements'];
+    if (_schema['kind'] != 'overhaul-job-plan' || raw is! List || raw.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final safety = _schema['safetyBoundary'] as List? ?? const [];
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E9),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFEED9AA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'نقاط کنترل مهندسی پیش از شروع اورهال',
+            style: TextStyle(
+              color: Color(0xFF815A21),
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final item in raw)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.rule_outlined, size: 14, color: Color(0xFF9B773C)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      item.toString(),
+                      style: const TextStyle(
+                        color: Color(0xFF765A2D),
+                        fontSize: 10,
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (safety.isNotEmpty) ...[
+            const Divider(height: 17),
+            const Text(
+              'مرزهای ایمنی غیرقابل‌چشم‌پوشی',
+              style: TextStyle(
+                color: Color(0xFF9A4D32),
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            for (final item in safety)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  '• ' + item.toString(),
+                  style: const TextStyle(
+                    color: Color(0xFF805E31),
+                    fontSize: 9,
+                    height: 1.55,
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -3627,6 +4163,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
                                         _buildContextPanel(),
+                                        _buildPlannerRequirements(),
                                         _buildSafetyNote(),
                                         const SizedBox(height: 10),
                                         Container(
@@ -3690,6 +4227,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 _buildContextPanel(),
+                                _buildPlannerRequirements(),
                                 _buildSafetyNote(),
                                 const SizedBox(height: 12),
                                 _buildFilterBar(),
@@ -3753,6 +4291,7 @@ class _FormFieldDraft {
     String optionsValue = '',
     bool requiredValue = true,
     this.inspectionPoint = false,
+    this.measurement = false,
     this.severity = 'major',
     this.noteField,
     this.noteRequiredFor = const ['نامطلوب'],
@@ -3777,6 +4316,7 @@ class _FormFieldDraft {
           .join('، '),
       requiredValue: definition['required'] == true,
       inspectionPoint: definition['responseStyle'] == 'inspection-state',
+      measurement: definition['responseStyle'] == 'measurement',
       severity: definition['severity']?.toString() ?? 'major',
       noteField: definition['noteField']?.toString(),
       noteRequiredFor: ((definition['noteRequiredFor'] as List?) ?? const [])
@@ -3795,8 +4335,30 @@ class _FormFieldDraft {
     draft.unit.text = definition['unit']?.toString() ?? '';
     draft.acceptanceCriteria.text =
         definition['acceptanceCriteria']?.toString() ?? '';
+    draft.placeholder.text = definition['placeholder']?.toString() ?? '';
+    final guide = definition['executionGuide'] is Map
+        ? Map<String, dynamic>.from(definition['executionGuide'] as Map)
+        : const <String, dynamic>{};
+    draft.guidePurpose.text = guide['purpose']?.toString() ?? '';
+    draft.executionSteps.text = _joinGuideLines(guide['steps']);
+    draft.recordingInstructions.text = _joinGuideLines(guide['record']);
+    draft.toolsRequired.text = _joinGuideLines(guide['tools']);
+    draft.safetyPrecautions.text = _joinGuideLines(guide['safety']);
+    draft.requiredEvidence.text = _joinGuideLines(guide['evidence']);
+    draft.stopConditions.text = _joinGuideLines(guide['stop']);
+    draft.technicalReference.text = guide['reference']?.toString() ?? '';
     return draft;
   }
+
+  static String _joinGuideLines(Object? value) => value is List
+      ? value.map((item) => item.toString()).join('\n')
+      : value?.toString() ?? '';
+
+  static List<String> _splitGuideLines(String value) => value
+      .split('\n')
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
 
   final code = TextEditingController();
   final label = TextEditingController();
@@ -3805,9 +4367,19 @@ class _FormFieldDraft {
   final instruction = TextEditingController();
   final unit = TextEditingController();
   final acceptanceCriteria = TextEditingController();
+  final placeholder = TextEditingController();
+  final guidePurpose = TextEditingController();
+  final executionSteps = TextEditingController();
+  final recordingInstructions = TextEditingController();
+  final toolsRequired = TextEditingController();
+  final safetyPrecautions = TextEditingController();
+  final requiredEvidence = TextEditingController();
+  final stopConditions = TextEditingController();
+  final technicalReference = TextEditingController();
   String dataType;
   bool required;
   bool inspectionPoint;
+  bool measurement;
   String severity;
   String? noteField;
   List<String> noteRequiredFor;
@@ -3824,5 +4396,14 @@ class _FormFieldDraft {
     instruction.dispose();
     unit.dispose();
     acceptanceCriteria.dispose();
+    placeholder.dispose();
+    guidePurpose.dispose();
+    executionSteps.dispose();
+    recordingInstructions.dispose();
+    toolsRequired.dispose();
+    safetyPrecautions.dispose();
+    requiredEvidence.dispose();
+    stopConditions.dispose();
+    technicalReference.dispose();
   }
 }

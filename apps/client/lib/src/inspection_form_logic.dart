@@ -78,4 +78,53 @@ class InspectionFormLogic {
               isRequired(field, values) &&
               hasAnswer(values[field['code'].toString()]))
           .length;
+  /// Backward-compatible technician guidance for older and custom templates.
+  /// New catalog items should provide a richer executionGuide in their schema.
+  static Map<String, dynamic> executionGuideFor(
+    Map<String, dynamic> field,
+  ) {
+    final raw = field['executionGuide'];
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+
+    final label = field['label']?.toString() ?? 'این فعالیت';
+    final instruction = field['instruction']?.toString().trim() ?? '';
+    final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
+    final unit = field['unit']?.toString().trim() ?? '';
+    final isMeasurement = field['responseStyle'] == 'measurement' ||
+        field['dataType'] == 'decimal' ||
+        field['dataType'] == 'integer';
+
+    return {
+      'purpose': 'اجرای قابل تکرار فعالیت و ثبت نتیجه قابل ردیابی: $label',
+      'steps': [
+        if (instruction.isNotEmpty) instruction,
+        'تگ تجهیز و محل دقیق انجام فعالیت را با شناسنامه/نقشه تطبیق دهید.',
+        'فعالیت را فقط در شرایط ایمن و با صلاحیت/مجوز لازم انجام دهید؛ سپس نتیجه را با مرجع فنی همان تجهیز مقایسه کنید.',
+      ],
+      'record': [
+        'تگ تجهیز، محل دقیق، تاریخ/زمان و شرایط بهره‌برداری را ثبت کنید.',
+        if (isMeasurement)
+          'مقدار واقعی، واحد${unit.isEmpty ? '' : ' ($unit)'}، شناسه ابزار و وضعیت کالیبراسیون را ثبت کنید.'
+        else
+          'نتیجه، شرح مشاهده و وضعیت قبول/مردود/نامرتبط را ثبت کنید.',
+        if (criteria.isNotEmpty) 'معیار مقایسه: $criteria',
+      ],
+      'tools': [
+        'دستورالعمل/نقشه تجهیز و ابزار مناسب فعالیت؛ ابزار اندازه‌گیری باید کالیبراسیون معتبر داشته باشد.',
+      ],
+      'safety': [
+        'PPE، مجوز کار، LOTO و کنترل انرژی‌های ذخیره‌شده را طبق روش مصوب سایت بررسی کنید.',
+        'هیچ قطعه، حفاظ یا اتصال را در وضعیت ناایمن باز یا دستکاری نکنید.',
+      ],
+      'evidence': [
+        'در صورت مشاهده عیب یا انجام تعمیر، عکس واضح از محل/قطعه و مدارک مربوط را پیوست کنید.',
+      ],
+      'stop': [
+        'در صورت خطر فوری، نبود مجوز/صلاحیت، ابهام روش یا نبود معیار فنی معتبر، کار را متوقف و به سرپرست/مهندس مسئول ارجاع دهید.',
+      ],
+      'reference':
+          'مرجع اصلی: دستورالعمل OEM همان مدل/سریال، دیتاشیت تجهیز و روش کنترل‌شده سایت؛ حد عددی عمومی اعمال نکنید.',
+    };
+  }
+
 }

@@ -155,11 +155,21 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     return null;
   }
 
-  List<Map<String, dynamic>> _templatesForAsset(String? assetId) {
+  List<Map<String, dynamic>> _templatesForAsset(
+    String? assetId, {
+    String? category,
+  }) {
     final typeCode = _assetTypeCodeForAsset(assetId);
     return _templates.where((template) {
       if (template['isActive'] == false) return false;
+      final templateCategory =
+          template['category']?.toString().trim().toLowerCase() ?? '';
+      if (category != null && templateCategory != category) return false;
       final schema = template['schema'] as Map? ?? const {};
+      if (category == 'overhaul' &&
+          schema['kind'] != 'overhaul-job-plan') {
+        return false;
+      }
       final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
           .map((value) => value.toString().trim().toUpperCase())
           .where((value) => value.isNotEmpty)
@@ -169,8 +179,24 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     }).toList(growable: false);
   }
 
-  Map<String, dynamic>? _recommendedTemplateForAsset(String? assetId) {
-    final candidates = _templatesForAsset(assetId);
+  List<Map<String, dynamic>> _templatesForWorkType(
+    String? assetId,
+    String workType,
+  ) {
+    if (workType == 'overhaul') {
+      return _templatesForAsset(assetId, category: 'overhaul');
+    }
+    if (workType == 'inspection') {
+      return _templatesForAsset(assetId, category: 'inspection');
+    }
+    return _templatesForAsset(assetId);
+  }
+
+  Map<String, dynamic>? _recommendedTemplateForAsset(
+    String? assetId, {
+    String? category,
+  }) {
+    final candidates = _templatesForAsset(assetId, category: category);
     final typeCode = _assetTypeCodeForAsset(assetId);
     if (typeCode != null) {
       for (final template in candidates) {
@@ -202,7 +228,10 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     String? assetId;
     var type = widget.typeFilter ?? 'corrective';
     var priority = 'medium';
-    String? formTemplateId = _recommendedTemplateForAsset(null)?['id']?.toString();
+    String? formTemplateId = _recommendedTemplateForAsset(
+      null,
+      category: type == 'overhaul' || type == 'inspection' ? type : null,
+    )?['id']?.toString();
 
     final body = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -241,8 +270,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       if (value != null) setDialogState(() {
                         siteId = value;
                         assetId = null;
-                        formTemplateId =
-                            _recommendedTemplateForAsset(null)?['id']?.toString();
+                        formTemplateId = _recommendedTemplateForAsset(
+                          null,
+                          category: type == 'overhaul' || type == 'inspection'
+                              ? type
+                              : null,
+                        )?['id']?.toString();
                       });
                     },
                   ),
@@ -268,8 +301,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     ],
                     onChanged: (value) => setDialogState(() {
                       assetId = value;
-                      formTemplateId =
-                          _recommendedTemplateForAsset(value)?['id']?.toString();
+                      formTemplateId = _recommendedTemplateForAsset(
+                        value,
+                        category: type == 'overhaul' || type == 'inspection'
+                            ? type
+                            : null,
+                      )?['id']?.toString();
                     }),
                   ),
                   DropdownButtonFormField<String>(
@@ -290,14 +327,16 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     onChanged: (value) {
                       if (value != null) setDialogState(() {
                         type = value;
-                        if (type == 'inspection' && formTemplateId == null) {
-                          formTemplateId =
-                              _recommendedTemplateForAsset(assetId)?['id']?.toString();
-                        }
+                        formTemplateId = _recommendedTemplateForAsset(
+                          assetId,
+                          category: type == 'overhaul' || type == 'inspection'
+                              ? type
+                              : null,
+                        )?['id']?.toString();
                       });
                     },
                   ),
-                  if (_templatesForAsset(assetId).isNotEmpty) ...[
+                  if (_templatesForWorkType(assetId, type).isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -309,15 +348,19 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.fact_check_rounded,
+                              const Icon(Icons.fact_check_rounded,
                                   size: 18, color: Color(0xFF16777A)),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'چک‌لیست اجرایی متناسب با تجهیز',
-                                  style: TextStyle(
+                                  type == 'overhaul'
+                                      ? 'Job Plan اورهال متناسب با تجهیز'
+                                      : type == 'inspection'
+                                          ? 'چک‌لیست بازرسی متناسب با تجهیز'
+                                          : 'فرم اجرایی متناسب با تجهیز',
+                                  style: const TextStyle(
                                     color: Color(0xFF17434D),
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,
@@ -331,17 +374,22 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                             initialValue: formTemplateId,
                             isExpanded: true,
                             decoration: const InputDecoration(
-                              labelText: 'قالب فرم / بازرسی',
-                              helperText:
-                                  'قالب‌های مخصوص نوع تجهیز و قالب عمومی قابل انتخاب‌اند.',
+                              labelText: type == 'overhaul'
+                                  ? 'Job Plan اورهال تجهیز'
+                                  : type == 'inspection'
+                                      ? 'چک‌لیست بازرسی تجهیز'
+                                      : 'قالب فرم اجرایی',
+                              helperText: type == 'overhaul'
+                                  ? 'فقط Job Plan اورهال با نوع تجهیز انتخاب‌شده نمایش داده می‌شود.'
+                                  : 'قالب اختصاصی تجهیز بر قالب عمومی اولویت دارد.',
                             ),
                             items: [
-                              if (type != 'inspection')
+                              if (type != 'inspection' && type != 'overhaul')
                                 const DropdownMenuItem<String?>(
                                   value: null,
                                   child: Text('بدون فرم متصل'),
                                 ),
-                              ..._templatesForAsset(assetId).map(
+                              ..._templatesForWorkType(assetId, type).map(
                                 (template) => DropdownMenuItem<String?>(
                                   value: template['id'].toString(),
                                   child: Text(
@@ -360,7 +408,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         ],
                       ),
                     ),
-                  ] else if (type == 'inspection') ...[
+                  ] else if (type == 'inspection' || type == 'overhaul') ...[
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -369,8 +417,10 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFFF0D7C8)),
                       ),
-                      child: const Text(
-                        'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
+                      child: Text(
+                        type == 'overhaul'
+                            ? 'برای خانواده تجهیز انتخاب‌شده Job Plan اورهال سازگار وجود ندارد. ابتدا در «فرم‌ها و مدارک»، نوع «تعمیرات اساسی / اورهال» را انتخاب و Job Plan همان تجهیز را منتشر کنید.'
+                            : 'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
                         style: TextStyle(
                           color: Color(0xFF965A34),
                           fontSize: 10,
@@ -408,13 +458,21 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
             FilledButton(
               onPressed: () {
                 if (title.text.trim().isEmpty) return;
-                final compatibleTemplateSelected = _templatesForAsset(assetId)
-                    .any((template) => template['id'].toString() == formTemplateId);
-                if (type == 'inspection' &&
-                    (formTemplateId == null || !compatibleTemplateSelected)) {
+                final compatibleTemplateSelected =
+                    _templatesForWorkType(assetId, type).any(
+                  (template) => template['id'].toString() == formTemplateId,
+                );
+                if ((type == 'inspection' || type == 'overhaul') &&
+                    (assetId == null ||
+                        formTemplateId == null ||
+                        !compatibleTemplateSelected)) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('برای دستورکار بازرسی، چک‌لیست سازگار با تجهیز را انتخاب کنید.'),
+                    SnackBar(
+                      content: Text(
+                        type == 'overhaul'
+                            ? 'برای صدور دستورکار اورهال، ابتدا تجهیز را انتخاب و Job Plan اورهال همان خانواده را متصل کنید.'
+                            : 'برای دستورکار بازرسی، چک‌لیست سازگار با تجهیز را انتخاب کنید.',
+                      ),
                     ),
                   );
                   return;

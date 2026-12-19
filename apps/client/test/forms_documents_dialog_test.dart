@@ -34,6 +34,16 @@ void main() {
               'severity': 'critical',
               'instruction': 'بدنه و اتصالات را از نظر آثار نشتی بررسی کنید.',
               'acceptanceCriteria': 'نبود نشتی قابل مشاهده؛ معیار مصوب سایت.',
+              'executionGuide': {
+                'purpose': 'آموزش اجرای صحیح بازرسی',
+                'steps': ['تگ تجهیز را مشخص کنید.', 'از محل امن اتصالات را مشاهده کنید.'],
+                'record': ['محل دقیق و زمان را ثبت کنید.'],
+                'tools': ['چراغ بازرسی'],
+                'safety': ['بدون LOTO اتصال را باز نکنید.'],
+                'evidence': ['عکس واضح از محل عیب.'],
+                'stop': ['در صورت خطر کار را متوقف کنید.'],
+                'reference': 'دستورالعمل OEM',
+              },
             },
             {
               'code': 'leakageFinding',
@@ -99,6 +109,8 @@ void main() {
       expect(find.text('مردود'), findsOneWidget);
       expect(find.text('نامرتبط'), findsOneWidget);
       expect(find.text('معیار پذیرش / مرجع فنی'), findsNWidgets(2));
+      expect(find.text('راهنمای اجرایی تکنسین'), findsNWidgets(2));
+      expect(find.text('چه چیزی و کجا ثبت شود؟'), findsNWidgets(2));
       expect(find.text('فشار خروجی'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'مردود'));
