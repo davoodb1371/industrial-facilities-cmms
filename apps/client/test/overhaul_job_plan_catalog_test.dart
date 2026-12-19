@@ -107,8 +107,14 @@ void main() {
     test('pressure vessel plan requires qualified inspection and does not invent test pressure', () {
       final plan = OverhaulJobPlanCatalog.byId('air-receiver-overhaul');
       final steps = plan.fields.map((field) => field['instruction'].toString()).join(' ');
-      expect(steps, contains('بازرس صلاحیت‌دار'));
-      expect(steps, contains('حدس'));
+      expect(steps, contains('توسط بازرس/مهندس صلاحیت‌دار'));
+      expect(steps, isNot(matches(RegExp(r'\d'))));
+      expect(
+        plan.fields
+            .firstWhere((field) => field['code'] == 'receiverReturn')
+            ['executionGuide'],
+        isA<Map>(),
+      );
       expect(plan.plannerRequirements.join(' '), contains('حداقل ضخامت مجاز'));
     });
   });

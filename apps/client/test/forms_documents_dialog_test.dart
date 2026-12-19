@@ -117,7 +117,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('در حالت مردود، محل و وضعیت عیب'),
+        find.textContaining('در حالت مردود، محل دقیق، وضعیت و گستره عیب'),
         findsOneWidget,
       );
       expect(
