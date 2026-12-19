@@ -131,7 +131,7 @@ void main() {
       await tester.tap(find.widgetWithText(OutlinedButton, 'نامرتبط'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی'),
+        find.text('شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی *'),
         findsOneWidget,
       );
     },
