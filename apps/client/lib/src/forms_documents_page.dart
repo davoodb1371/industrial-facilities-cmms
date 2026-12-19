@@ -4367,9 +4367,7 @@ class _FormFieldDraft {
     draft.acceptanceCriteria.text =
         definition['acceptanceCriteria']?.toString() ?? '';
     draft.placeholder.text = definition['placeholder']?.toString() ?? '';
-    final guide = definition['executionGuide'] is Map
-        ? Map<String, dynamic>.from(definition['executionGuide'] as Map)
-        : const <String, dynamic>{};
+    final guide = InspectionFormLogic.executionGuideFor(definition);
     draft.guidePurpose.text = guide['purpose']?.toString() ?? '';
     draft.executionSteps.text = _joinGuideLines(guide['steps']);
     draft.recordingInstructions.text = _joinGuideLines(guide['record']);
