@@ -744,16 +744,6 @@ class _AppHomePageState extends State<AppHomePage> {
                           icon: const Icon(Icons.precision_manufacturing_outlined, size: 18),
                           label: const Text('مشاهده تجهیزات'),
                         ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(color: Colors.white.withValues(alpha: .45)),
-                            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-                          ),
-                          onPressed: () => _open(context, const FormsDocumentsPage()),
-                          icon: const Icon(Icons.fact_check_rounded, size: 18),
-                          label: const Text('مرکز بازرسی'),
-                        ),
                       ],
                     ),
                   ],

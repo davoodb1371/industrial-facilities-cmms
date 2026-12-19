@@ -8,7 +8,6 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
-import 'inspection_form_logic.dart';
 
 Future<void> showWorkOrderPrintPreview(
   BuildContext context, {
@@ -1835,52 +1834,18 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
     super.dispose();
   }
 
-  int _guideHeightEstimate(Map<String, dynamic> field) {
-    final guide = InspectionFormLogic.executionGuideFor(field);
-    int lineCount(String key) {
-      final raw = guide[key];
-      if (raw is! List) return 0;
-      return raw.fold<int>(0, (total, item) {
-        final length = item.toString().length;
-        return total + (length / 92).ceil().clamp(1, 8).toInt();
-      });
-    }
-
-    var lines = 4;
-    for (final key in [
-      'steps',
-      'record',
-      'tools',
-      'safety',
-      'evidence',
-      'stop',
-    ]) {
-      lines += lineCount(key);
-    }
-    lines += ((field['instruction']?.toString().length ?? 0) / 92).ceil();
-    lines += ((field['acceptanceCriteria']?.toString().length ?? 0) / 92).ceil();
-    return 58 + lines * 11;
-  }
-
   void _preparePages() {
     final fields = _fields;
     _pages = [];
-    var current = <Map<String, dynamic>>[];
-    var currentHeight = 0;
-    for (final field in fields) {
-      final estimate = _guideHeightEstimate(field);
-      final capacity = _pages.isEmpty
-          ? (_schema['kind'] == 'overhaul-job-plan' ? 270 : 340)
-          : 540;
-      if (current.isNotEmpty && currentHeight + estimate > capacity) {
-        _pages.add(current);
-        current = <Map<String, dynamic>>[];
-        currentHeight = 0;
-      }
-      current.add(field);
-      currentHeight += estimate;
+    var start = 0;
+    while (start < fields.length) {
+      // Printed inspection rows now include instructions and acceptance criteria.
+      // Keep fewer rows per A4 page so the text remains readable and writable.
+      final capacity = _pages.isEmpty ? 4 : 6;
+      final end = (start + capacity).clamp(0, fields.length);
+      _pages.add(fields.sublist(start, end));
+      start = end;
     }
-    if (current.isNotEmpty) _pages.add(current);
     if (_pages.isEmpty) _pages.add([]);
     _keys = List.generate(_pages.length, (_) => GlobalKey());
   }
@@ -1904,9 +1869,6 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
     final value = values[field['code'].toString()];
     if (value == null) return ' ';
     if (value is bool) return value ? 'بله' : 'خیر';
-    if (field['responseStyle'] == 'inspection-state') {
-      return InspectionFormLogic.inspectionStateLabel(value);
-    }
     return value.toString();
   }
 
@@ -1952,17 +1914,6 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
   Widget _fieldRow(Map<String, dynamic> field, int index) {
     final instruction = field['instruction']?.toString().trim() ?? '';
     final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
-    final guide = InspectionFormLogic.executionGuideFor(field);
-    List<String> guideItems(String key) {
-      final raw = guide[key];
-      return raw is List
-          ? raw.map((item) => item.toString()).where((item) => item.trim().isNotEmpty).toList()
-          : raw is String && raw.trim().isNotEmpty
-              ? [raw.trim()]
-              : const [];
-    }
-    final purpose = guide['purpose']?.toString().trim() ?? '';
-    final reference = guide['reference']?.toString().trim() ?? '';
     final severity = field['severity'];
     final severityLabel = _severityLabel(severity);
     final unit = field['unit']?.toString().trim() ?? '';
@@ -1985,12 +1936,9 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
         ),
       );
     } else if (responseStyle == 'inspection-state' || dataType == 'enum') {
-      final rawLabels = options.isEmpty
+      final labels = options.isEmpty
           ? const ['مطلوب', 'نامطلوب', 'نیازمند بررسی']
           : options;
-      final labels = responseStyle == 'inspection-state'
-          ? rawLabels.map(InspectionFormLogic.inspectionStateLabel).toList()
-          : rawLabels;
       response = Wrap(
         spacing: 12,
         runSpacing: 4,
@@ -2110,85 +2058,6 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
               ),
             ),
           ],
-          if (guide.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F4F5),
-                border: Border.all(color: const Color(0xFFCBD6DA)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (purpose.isNotEmpty)
-                    Text(
-                      'هدف: $purpose',
-                      style: const TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF354D58),
-                        height: 1.35,
-                      ),
-                    ),
-                  for (final item in [
-                    ('مراحل انجام', 'steps'),
-                    ('ثبت در فرم', 'record'),
-                    ('ابزار', 'tools'),
-                    ('ایمنی / PPE', 'safety'),
-                    ('شواهد', 'evidence'),
-                    ('توقف و ارجاع', 'stop'),
-                  ])
-                    if (guideItems(item.$2).isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.$1,
-                              style: const TextStyle(
-                                fontSize: 7.8,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF245B66),
-                              ),
-                            ),
-                            for (var guideIndex = 0;
-                                guideIndex < guideItems(item.$2).length;
-                                guideIndex++)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  (guideIndex + 1).toString() +
-                                      '. ' +
-                                      guideItems(item.$2)[guideIndex],
-                                  style: const TextStyle(
-                                    fontSize: 7.7,
-                                    height: 1.3,
-                                    color: Color(0xFF334D57),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  if (reference.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'مرجع: $reference',
-                        style: const TextStyle(
-                          fontSize: 7.4,
-                          color: Color(0xFF5B6970),
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -2302,44 +2171,6 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
               ],
             ),
           ),
-          if (index == 0 &&
-              _schema['kind'] == 'overhaul-job-plan' &&
-              (_schema['plannerRequirements'] as List? ?? const []).isNotEmpty) ...[
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF6E5),
-                border: Border.all(color: const Color(0xFFD5B77A)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'کنترل مهندسی پیش از شروع اورهال',
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF79551E),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  for (final item in _schema['plannerRequirements'] as List)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        '□ ' + item.toString(),
-                        style: const TextStyle(
-                          fontSize: 7.6,
-                          color: Color(0xFF614B2A),
-                          height: 1.25,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 10),
           if (index == 0) ...[
             Text('عنوان: ' + _lookup(order['title']), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),

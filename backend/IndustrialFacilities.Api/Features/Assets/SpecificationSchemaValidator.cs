@@ -79,9 +79,7 @@ public static partial class SpecificationSchemaValidator
             if (!ValidateOptionalText(field, "section", 100, out error) ||
                 !ValidateOptionalText(field, "instruction", 800, out error) ||
                 !ValidateOptionalText(field, "unit", 24, out error) ||
-                !ValidateOptionalText(field, "placeholder", 600, out error) ||
-                !ValidateOptionalText(field, "acceptanceCriteria", 500, out error) ||
-                !ValidateExecutionGuide(field, out error))
+                !ValidateOptionalText(field, "acceptanceCriteria", 500, out error))
             {
                 return false;
             }
@@ -157,31 +155,15 @@ public static partial class SpecificationSchemaValidator
                 return false;
             }
 
-            if (field.TryGetProperty("conditionalOnValues", out var configuredValues) &&
-                (configuredValues.ValueKind != JsonValueKind.Array ||
-                 configuredValues.GetArrayLength() == 0 ||
-                 configuredValues.EnumerateArray().Any(value =>
-                     value.ValueKind != JsonValueKind.String ||
-                     string.IsNullOrWhiteSpace(value.GetString())) ||
-                 configuredValues.EnumerateArray()
-                     .Select(value => value.GetString()!)
-                     .Distinct(StringComparer.Ordinal)
-                     .Count() != configuredValues.GetArrayLength()))
-            {
-                error = $"Field '{code}' conditionalOnValues must be a non-empty array of unique strings.";
-                return false;
-            }
-
             var hasConditionalParent = field.TryGetProperty("conditionalOnField", out var conditionalOnField);
             var isConditionallyRequired = field.TryGetProperty("conditionalRequired", out var conditionalRequiredValue) &&
                                           conditionalRequiredValue.ValueKind == JsonValueKind.True;
-            var expectedConditionalValues = ConditionalValues(field);
             if ((hasConditionalParent &&
                  (conditionalOnField.ValueKind != JsonValueKind.String ||
-                  expectedConditionalValues.Length == 0)) ||
+                  !TryGetString(field, "conditionalOnValue", out _))) ||
                 (isConditionallyRequired && !hasConditionalParent))
             {
-                error = $"Field '{code}' must define a valid conditional parent and at least one conditional value when conditionalRequired is enabled.";
+                error = $"Field '{code}' must define a valid conditional parent and value when conditionalRequired is enabled.";
                 return false;
             }
         }
@@ -209,8 +191,10 @@ public static partial class SpecificationSchemaValidator
                         requiredValue.ValueKind != JsonValueKind.String ||
                         !parentOptions.EnumerateArray().Any(option =>
                             option.GetString() == requiredValue.GetString())) ||
-                    !ConditionalValues(noteDefinition).ToHashSet(StringComparer.Ordinal)
-                        .SetEquals(requiredFor.EnumerateArray().Select(value => value.GetString() ?? string.Empty)))
+                    !noteDefinition.TryGetProperty("conditionalOnValue", out var noteCondition) ||
+                    noteCondition.ValueKind != JsonValueKind.String ||
+                    requiredFor.GetArrayLength() != 1 ||
+                    noteCondition.GetString() != requiredFor[0].GetString())
                 {
                     error = $"Inspection field '{code}' references an invalid note field or noteRequiredFor option.";
                     return false;
@@ -220,11 +204,10 @@ public static partial class SpecificationSchemaValidator
             if (field.TryGetProperty("conditionalOnField", out var parentCode))
             {
                 var parentName = parentCode.GetString() ?? string.Empty;
-                var expectedValues = ConditionalValues(field);
                 if (!definitions.TryGetValue(parentName, out var parentDefinition) ||
                     parentDefinition.GetProperty("dataType").GetString() != "enum" ||
-                    !parentDefinition.GetProperty("options").EnumerateArray().Select(option => option.GetString() ?? string.Empty)
-                        .ToHashSet(StringComparer.Ordinal).IsSupersetOf(expectedValues))
+                    !parentDefinition.GetProperty("options").EnumerateArray().Any(
+                        option => option.GetString() == field.GetProperty("conditionalOnValue").GetString()))
                 {
                     error = $"Conditional field '{code}' references an unknown parent field or option.";
                     return false;
@@ -312,76 +295,16 @@ public static partial class SpecificationSchemaValidator
     private static bool IsConditionSatisfied(JsonElement definition, JsonElement values)
     {
         if (!definition.TryGetProperty("conditionalOnField", out var parentCode) ||
-            parentCode.ValueKind != JsonValueKind.String)
+            !definition.TryGetProperty("conditionalOnValue", out var expectedValue) ||
+            parentCode.ValueKind != JsonValueKind.String ||
+            expectedValue.ValueKind != JsonValueKind.String)
         {
             return false;
         }
 
-        var expectedValues = ConditionalValues(definition);
-        return expectedValues.Length > 0 &&
-               values.TryGetProperty(parentCode.GetString()!, out var parentValue) &&
+        return values.TryGetProperty(parentCode.GetString()!, out var parentValue) &&
                parentValue.ValueKind == JsonValueKind.String &&
-               expectedValues.Contains(parentValue.GetString() ?? string.Empty, StringComparer.Ordinal);
-    }
-
-    private static string[] ConditionalValues(JsonElement definition)
-    {
-        if (definition.TryGetProperty("conditionalOnValues", out var multiple) &&
-            multiple.ValueKind == JsonValueKind.Array)
-        {
-            return multiple.EnumerateArray()
-                .Where(value => value.ValueKind == JsonValueKind.String)
-                .Select(value => value.GetString() ?? string.Empty)
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
-        }
-
-        if (TryGetString(definition, "conditionalOnValue", out var single))
-        {
-            return [single];
-        }
-
-        return [];
-    }
-
-    private static bool ValidateExecutionGuide(JsonElement field, out string? error)
-    {
-        error = null;
-        if (!field.TryGetProperty("executionGuide", out var guide)) return true;
-        if (guide.ValueKind != JsonValueKind.Object)
-        {
-            error = "executionGuide must be an object.";
-            return false;
-        }
-
-        foreach (var name in new[] { "purpose", "reference" })
-        {
-            if (guide.TryGetProperty(name, out var value) &&
-                (value.ValueKind != JsonValueKind.String ||
-                 (value.GetString()?.Length ?? 0) > 1600))
-            {
-                error = $"executionGuide.{name} must be a string of at most 1600 characters.";
-                return false;
-            }
-        }
-
-        foreach (var name in new[] { "steps", "tools", "record", "safety", "evidence", "stop" })
-        {
-            if (!guide.TryGetProperty(name, out var values)) continue;
-            if (values.ValueKind != JsonValueKind.Array ||
-                values.GetArrayLength() > 30 ||
-                values.EnumerateArray().Any(value =>
-                    value.ValueKind != JsonValueKind.String ||
-                    string.IsNullOrWhiteSpace(value.GetString()) ||
-                    (value.GetString()?.Length ?? 0) > 1600))
-            {
-                error = $"executionGuide.{name} must be an array of up to 30 non-empty strings (maximum 1600 characters each).";
-                return false;
-            }
-        }
-
-        return true;
+               parentValue.GetString() == expectedValue.GetString();
     }
 
     private static bool ValidateOptionalText(

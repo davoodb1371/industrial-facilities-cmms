@@ -45,10 +45,7 @@ void main() {
           final note = fieldsByCode[noteCode]!;
           expect(note['dataType'], 'text');
           expect(note['conditionalOnField'], point['code']);
-          expect(
-            note['conditionalOnValues'],
-            ['نامطلوب', 'قابل اعمال نیست'],
-          );
+          expect(note['conditionalOnValue'], 'نامطلوب');
           expect(note['conditionalRequired'], isTrue);
         }
       }
@@ -56,19 +53,6 @@ void main() {
 
     test('compressor measurements carry engineering units and criteria', () {
       final preset = InspectionChecklistCatalog.byId('screw-compressor');
-      final pointCodes = preset.fields
-          .where((field) => field['responseStyle'] == 'inspection-state')
-          .map((field) => field['code'])
-          .toSet();
-      expect(
-        pointCodes,
-        containsAll([
-          'compressorOilCoolerCondition',
-          'compressorCondensateDrain',
-          'compressorDriveGuard',
-          'compressorControlSequence',
-        ]),
-      );
       final measurements = preset.fields
           .where((field) => field['responseStyle'] == 'measurement')
           .toList();
@@ -147,56 +131,6 @@ void main() {
           expect(measurement['acceptanceCriteria'], isNotEmpty, reason: measurement['code'].toString());
         }
       }
-    });
-
-    test('every inspection item includes a technician execution guide', () {
-      for (final preset in InspectionChecklistCatalog.presets) {
-        final guidedFields = preset.fields.where(
-          (field) =>
-              field['responseStyle'] == 'inspection-state' ||
-              field['responseStyle'] == 'measurement',
-        );
-        expect(guidedFields, isNotEmpty, reason: preset.id);
-        for (final field in guidedFields) {
-          final guide = Map<String, dynamic>.from(
-            field['executionGuide'] as Map,
-          );
-          for (final key in [
-            'steps',
-            'tools',
-            'record',
-            'safety',
-            'evidence',
-            'stop',
-          ]) {
-            expect(guide[key], isA<List>(), reason: '${preset.id}/${field['code']}/$key');
-            expect((guide[key] as List), isNotEmpty,
-                reason: '${preset.id}/${field['code']}/$key');
-          }
-          expect(guide['reference'], isNotEmpty);
-        }
-      }
-    });
-
-    test('pressure gauge instruction explains safe reading and exact recording', () {
-      final preset = InspectionChecklistCatalog.byId('air-receiver');
-      final gauge = preset.fields.firstWhere(
-        (field) => field['code'] == 'receiverPressureGauge',
-      );
-      final guide = Map<String, dynamic>.from(gauge['executionGuide'] as Map);
-      final steps = (guide['steps'] as List).join(' ');
-      final record = (guide['record'] as List).join(' ');
-      final safety = (guide['safety'] as List).join(' ');
-
-      expect(steps, contains('خطای دید'));
-      expect(steps, contains('روب'));
-      expect(record, contains('تگ ابزار'));
-      expect(record, contains('گواهی کالیبراسیون'));
-      expect(safety, contains('تحت فشار'));
-      expect(
-        preset.fields.map((field) => field['code']),
-        contains('receiverSafetyValve'),
-      );
     });
 
     test('general checklist is explicitly usable across asset types', () {
