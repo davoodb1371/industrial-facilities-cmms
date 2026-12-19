@@ -113,7 +113,10 @@ void main() {
       expect(find.text('چه چیزی و کجا ثبت شود؟'), findsNWidgets(2));
       expect(find.text('فشار خروجی'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'مردود'));
+      final rejectedButton = find.widgetWithText(OutlinedButton, 'مردود');
+      await tester.ensureVisible(rejectedButton);
+      await tester.pumpAndSettle();
+      await tester.tap(rejectedButton);
       await tester.pumpAndSettle();
 
       expect(
