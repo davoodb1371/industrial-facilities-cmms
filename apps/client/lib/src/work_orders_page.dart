@@ -421,7 +421,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                         type == 'overhaul'
                             ? 'برای خانواده تجهیز انتخاب‌شده Job Plan اورهال سازگار وجود ندارد. ابتدا در «فرم‌ها و مدارک»، نوع «تعمیرات اساسی / اورهال» را انتخاب و Job Plan همان تجهیز را منتشر کنید.'
                             : 'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Color(0xFF965A34),
                           fontSize: 10,
                           height: 1.65,

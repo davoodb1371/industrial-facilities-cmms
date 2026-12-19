@@ -3281,8 +3281,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: const [
+          const Row(
+            children: [
               Icon(Icons.menu_book_rounded, size: 17, color: Color(0xFF16777A)),
               SizedBox(width: 7),
               Expanded(
@@ -3539,8 +3539,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     );
     return Container(
       padding: const EdgeInsets.all(13),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF0F6F6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F6F6),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFDCE9E9)),
       ),
