@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'offline_operation_queue.dart';
 import 'oidc_auth_service.dart';
+import 'session_refresh_coordinator.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -47,6 +48,8 @@ class DemoApiSession {
   static String cacheUserId = '';
   static String cacheTenantId = '';
   static bool _legacyLocalDemoCandidate = false;
+  static final SessionRefreshCoordinator _refreshCoordinator =
+      SessionRefreshCoordinator();
 
   static String? get offlineSessionScope {
     if (oidcMode) {
@@ -176,6 +179,29 @@ class DemoApiSession {
 
   static bool get canRefreshLocalDemo => localDemoMode || _legacyLocalDemoCandidate;
   static bool canUseLocalDemoAt(String value) => _isBundledWindowsApi(value);
+
+  /// Coalesces 401 recovery across simultaneous startup requests.
+  ///
+  /// The OIDC refresh token is rotated on every successful refresh. Sending
+  /// the same refresh token from parallel asset/work-order/PM requests can
+  /// race the rotation and trigger server-side replay detection. Requests
+  /// that still carry the rejected token share one refresh operation.
+  static Future<bool> refreshAfterUnauthorized({
+    required String rejectedBearerToken,
+  }) {
+    return _refreshCoordinator.run(() async {
+      final currentToken = bearerToken.trim();
+      // Another startup request may have completed refresh before this
+      // request entered the coordinator. Reuse that token rather than rotate
+      // the refresh token a second time.
+      if (currentToken.isNotEmpty && currentToken != rejectedBearerToken) {
+        return true;
+      }
+      if (canRefreshLocalDemo) return refreshLocalDemoSession();
+      if (oidcMode) return refreshOidcSession();
+      return false;
+    });
+  }
 
   static Future<void> configureOidc({
     required String issuer,
@@ -1026,6 +1052,7 @@ class PreventiveMaintenanceApiClient {
       throw const FormatException('توکن دسترسی وارد نشده است.');
     }
 
+    final requestBearerToken = bearerToken.trim();
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {
@@ -1035,7 +1062,7 @@ class PreventiveMaintenanceApiClient {
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set(
         HttpHeaders.authorizationHeader,
-        'Bearer ' + bearerToken.trim(),
+        'Bearer ' + requestBearerToken,
       );
       if (operationKey != null) {
         request.headers.set('Idempotency-Key', operationKey);
@@ -1065,9 +1092,9 @@ class PreventiveMaintenanceApiClient {
       }
 
       if (response.statusCode == 401 && allowDemoReauthentication) {
-        final renewed = DemoApiSession.canRefreshLocalDemo
-            ? await DemoApiSession.refreshLocalDemoSession()
-            : (DemoApiSession.oidcMode ? await DemoApiSession.refreshOidcSession() : false);
+        final renewed = await DemoApiSession.refreshAfterUnauthorized(
+          rejectedBearerToken: requestBearerToken,
+        );
         if (renewed) {
           bearerToken = DemoApiSession.bearerToken;
           return await _request(
