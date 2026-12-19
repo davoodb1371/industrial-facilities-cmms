@@ -124,7 +124,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی'),
+        find.text('شرح یافته / دلیل عدم کاربرد و اقدام پیشنهادی *'),
         findsOneWidget,
       );
 
