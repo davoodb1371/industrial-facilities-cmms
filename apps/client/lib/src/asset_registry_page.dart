@@ -1257,7 +1257,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       initialFamilyId: selection['familyId'],
       initialTypeId: selection['typeId'],
       suggestedName: selected['name'].toString(),
-      installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
     );
   }
 
@@ -1548,7 +1547,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     String? initialFamilyId,
     String? initialTypeId,
     String? suggestedName,
-    bool installStandardMaintenanceAfterCreate = false,
   }) async {
     final api = _api;
     if (api == null) {
@@ -1996,17 +1994,26 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       // Check the reference package for this exact asset after every creation
       // path (assistant or manual). Unknown/custom equipment returns no items;
       // no tenant-wide PM or inspection catalogue is ever displayed.
-      var hasReferenceMaintenance = installStandardMaintenanceAfterCreate;
-      if (!hasReferenceMaintenance) {
-        try {
-          final options = await api.getReferenceMaintenanceOptions(assetId);
-          hasReferenceMaintenance =
-              (options['activities'] as List? ?? const []).isNotEmpty;
-        } catch (error) {
-          _message(
-            'شناسنامه تجهیز ثبت شد، اما بررسی پیشنهادهای مرجع انجام نشد: ' +
-                _errorText(error),
-          );
+      var hasReferenceMaintenance = false;
+      try {
+        // Always inspect the final selected type. The user may change the
+        // suggested type in the registration form before saving the asset.
+        final options = await api.getReferenceMaintenanceOptions(assetId);
+        hasReferenceMaintenance =
+            (options['activities'] as List? ?? const []).isNotEmpty;
+      } catch (error) {
+        _message(
+          'شناسنامه تجهیز ثبت شد، اما بررسی پیشنهادهای مرجع انجام نشد: ' +
+              _errorText(error),
+        );
+      }
+
+      var actualTypeName = suggestedName ?? 'نوع تجهیز ثبت‌شده';
+      final actualTypeId = body['assetTypeId']?.toString();
+      for (final item in types) {
+        if (item['id'].toString() == actualTypeId) {
+          actualTypeName = item['name'].toString();
+          break;
         }
       }
 
@@ -2015,11 +2022,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           api,
           assetId,
           assetName: body['name'].toString(),
-          assetTypeName: suggestedName ?? 'نوع تجهیز ثبت‌شده',
-        );
-      } else if (suggestedName != null && mounted) {
-        _message(
-          'برای این نوع تجهیز بسته مرجع نگهداری و بازرسی تعریف نشده است. می‌توانید بعداً برنامه اختصاصی همان تجهیز را با مدارک OEM بسازید.',
+          assetTypeName: actualTypeName,
         );
       }
     } catch (error) {
