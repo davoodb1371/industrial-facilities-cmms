@@ -15,6 +15,10 @@ import 'workflow_guide_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
 import 'more_workspace_page.dart';
+import 'preventive_maintenance_page.dart';
+import 'forms_documents_page.dart';
+import 'reference_plant_page.dart';
+import 'maintenance_copilot_page.dart';
 
 class AppHomePage extends StatefulWidget {
   const AppHomePage({super.key});
@@ -26,6 +30,7 @@ class AppHomePage extends StatefulWidget {
 class _AppHomePageState extends State<AppHomePage> {
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _duePlans = [];
   Map<String, dynamic> _onboarding = {};
   bool _canManageOnboarding = false;
   bool _onboardingLoaded = false;
@@ -121,6 +126,7 @@ class _AppHomePageState extends State<AppHomePage> {
         _loading = false;
         _assets = [];
         _orders = [];
+        _duePlans = [];
         _onboarding = {};
         _onboardingLoaded = false;
         _onboardingError = null;
@@ -148,6 +154,7 @@ class _AppHomePageState extends State<AppHomePage> {
       _connected = false;
       _assets = [];
       _orders = [];
+      _duePlans = [];
       _onboarding = {};
       _onboardingLoaded = false;
       _lastUpdated = null;
@@ -260,12 +267,14 @@ class _AppHomePageState extends State<AppHomePage> {
         api.listAssetRegistry(),
         api.listWorkOrders(includeClosed: true),
         api.getOnboardingSetup(),
+        api.listDuePlans(),
       ]);
       if (!mounted) return;
       setState(() {
         _assets = results[0] as List<Map<String, dynamic>>;
         _orders = results[1] as List<Map<String, dynamic>>;
         _onboarding = results[2] as Map<String, dynamic>;
+        _duePlans = results[3] as List<Map<String, dynamic>>;
         _canManageOnboarding = _onboarding['canManageSettings'] == true;
         _onboardingLoaded = true;
         _connected = !DemoApiSession.offlineReadOnlyMode;
@@ -552,6 +561,10 @@ class _AppHomePageState extends State<AppHomePage> {
       case 4:
         return MoreWorkspacePage(
           canManageOnboarding: _canManageOnboarding,
+          assets: _assets,
+          orders: _orders,
+          duePlans: _duePlans,
+          onDataChanged: _loadDashboard,
           onOpen: (page) => _open(context, page),
           onSignOut: _signOut,
         );
