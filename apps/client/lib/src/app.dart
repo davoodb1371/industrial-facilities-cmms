@@ -261,9 +261,7 @@ class _AppHomePageState extends State<AppHomePage> {
           },
         );
       case 'site':
-        // The site is provisioned for the tenant; this step confirms the
-        // organizational equipment registry before the first asset is added.
-        return const AssetRegistryPage();
+        return const AssetRegistryPage(initialAction: 'site');
       case 'functionalLocation':
         return const AssetRegistryPage(initialAction: 'functionalLocation');
       case 'asset':
