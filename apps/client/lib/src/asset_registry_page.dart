@@ -737,20 +737,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       '|' +
       item['code'].toString().toUpperCase();
 
-    switch (value?.toString().toLowerCase()) {
-      case 'days':
-        return 'روز';
-      case 'weeks':
-        return 'هفته';
-      case 'months':
-        return 'ماه';
-      case 'years':
-        return 'سال';
-      default:
-        return value?.toString() ?? '';
-    }
-  }
-
   List<String> _referenceEquipmentKeywords(Map<String, dynamic> item) {
     final key = _referenceEquipmentIdentity(item);
     const aliases = <String, List<String>>{
