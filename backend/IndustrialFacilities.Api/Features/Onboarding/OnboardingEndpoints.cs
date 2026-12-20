@@ -57,7 +57,10 @@ public static class OnboardingEndpoints
             .AnyAsync(x => x.MembershipId == membershipId.Value &&
                            x.RoleCode == TenantRoleCodes.TenantAdmin,
                 cancellationToken);
-        var requiredSteps = ReadRequiredSteps(settings?.RequiredStepsJson) ?? DefaultSteps;
+        var savedRequiredSteps = ReadRequiredSteps(settings?.RequiredStepsJson);
+        var requiredSteps = savedRequiredSteps is null
+            ? DefaultSteps
+            : OrderRequiredSteps(savedRequiredSteps);
 
         var hasSite = await db.Sites.AnyAsync(x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken);
         var hasFunctionalLocation = await db.FunctionalLocations.AnyAsync(
@@ -187,11 +190,7 @@ public static class OnboardingEndpoints
 
         // Store selected steps in the product's dependency-friendly workflow order,
         // never in the arbitrary order a client happened to submit.
-        var selected = requested.ToHashSet(StringComparer.Ordinal);
-        var normalized = SupportedSteps
-            .Where(step => selected.Contains(step.Id))
-            .Select(step => step.Id)
-            .ToArray();
+        var normalized = OrderRequiredSteps(requested);
 
         var settings = await db.TenantOnboardingSettings
             .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId, cancellationToken);
@@ -218,6 +217,15 @@ public static class OnboardingEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
         return await GetSetup(db, actor, cancellationToken);
+    }
+
+    private static string[] OrderRequiredSteps(IEnumerable<string> values)
+    {
+        var selected = values.ToHashSet(StringComparer.Ordinal);
+        return SupportedSteps
+            .Where(step => selected.Contains(step.Id))
+            .Select(step => step.Id)
+            .ToArray();
     }
 
     private static string[]? ReadRequiredSteps(string? json)
