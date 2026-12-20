@@ -9,6 +9,7 @@ import 'asset_registry_page.dart';
 import 'dashboard_visuals.dart';
 import 'forms_documents_page.dart';
 import 'guided_setup_page.dart';
+import 'onboarding_settings_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
