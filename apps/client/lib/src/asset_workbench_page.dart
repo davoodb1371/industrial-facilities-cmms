@@ -1677,6 +1677,265 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     return result;
   }
 
+  Future<void> _offerReferenceBom() async {
+    final api = _api;
+    if (api == null || DemoApiSession.offlineReadOnlyMode) return;
+    setState(() => _loading = true);
+    try {
+      final options = await api.getReferenceBomOptions(_assetId);
+      final items = (options['items'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      if (items.isEmpty) {
+        _message('برای نوع این تجهیز فعلاً BOM مرجع تعریف نشده است؛ می‌توانید BOM را دستی بسازید.');
+        return;
+      }
+
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('BOM مرجع برای همین تجهیز'),
+            content: Text(
+              'الگوی ساختاری پیشنهادی برای «${widget.asset['name']}» موجود است. می‌توانید همه اجزا را اضافه کنید، اجزای دلخواه را انتخاب و ویرایش کنید یا فعلاً از آن استفاده نکنید. کدهای REF شماره فنی OEM نیستند.',
+              style: const TextStyle(height: 1.8),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'later'),
+                child: const Text('فعلاً نه'),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(dialogContext, 'custom'),
+                child: const Text('انتخاب و ویرایش اجزا'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'full'),
+                child: const Text('افزودن کامل BOM مرجع'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || choice == 'later' || !mounted) return;
+
+      Map<String, dynamic> result;
+      if (choice == 'full') {
+        result = await api.installReferenceBom(_assetId);
+      } else {
+        final selectedCodes = items
+            .where((item) => item['isAlreadyInstalled'] != true)
+            .map((item) => item['code'].toString())
+            .toSet();
+        if (selectedCodes.isEmpty) {
+          _message('تمام اجزای این الگوی مرجع قبلاً وارد BOM تجهیز شده‌اند.');
+          return;
+        }
+
+        final partNumberControllers = <String, TextEditingController>{
+          for (final item in items)
+            item['code'].toString(): TextEditingController(
+              text: item['partNumber'].toString(),
+            ),
+        };
+        final nameControllers = <String, TextEditingController>{
+          for (final item in items)
+            item['code'].toString(): TextEditingController(
+              text: item['name'].toString(),
+            ),
+        };
+        final quantityControllers = <String, TextEditingController>{
+          for (final item in items)
+            item['code'].toString(): TextEditingController(
+              text: item['quantity'].toString(),
+            ),
+        };
+        final unitControllers = <String, TextEditingController>{
+          for (final item in items)
+            item['code'].toString(): TextEditingController(
+              text: item['unit'].toString(),
+            ),
+        };
+
+        final selected = await showDialog<Map<String, dynamic>>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Text('انتخاب و ویرایش ساختار BOM'),
+                content: SizedBox(
+                  width: 660,
+                  height: 620,
+                  child: ListView(
+                    children: [
+                      const Card(
+                        color: Color(0xFFFFF5E5),
+                        child: Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text(
+                            'کدهای REF شناسه موقت کتابخانه هستند، نه شماره فنی سازنده. قبل از تأیید نهایی، شماره قطعه، مقدار و ساختار را با نقشه انفجاری، فهرست قطعات و مدل/سریال OEM تطبیق دهید.',
+                            style: TextStyle(fontSize: 11, height: 1.7),
+                          ),
+                        ),
+                      ),
+                      for (final item in items)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: selectedCodes.contains(item['code'].toString()),
+                                  onChanged: item['isAlreadyInstalled'] == true
+                                      ? null
+                                      : (value) => setDialogState(() {
+                                            final code = item['code'].toString();
+                                            if (value == true) {
+                                              selectedCodes.add(code);
+                                            } else {
+                                              selectedCodes.remove(code);
+                                            }
+                                          }),
+                                  title: Text(
+                                    item['name'].toString(),
+                                    style: const TextStyle(fontWeight: FontWeight.w900),
+                                  ),
+                                  subtitle: Text(
+                                    [
+                                      if (item['parentCode'] != null)
+                                        'زیرمجموعه: ${item['parentCode']}',
+                                      if (item['isCritical'] == true) 'قطعه بحرانی',
+                                      if (item['isConsumable'] == true) 'مصرفی',
+                                      if (item['isAlreadyInstalled'] == true) 'قبلاً وارد BOM شده',
+                                    ].join(' • '),
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                ),
+                                if (item['isAlreadyInstalled'] != true) ...[
+                                  TextField(
+                                    controller: partNumberControllers[item['code'].toString()],
+                                    decoration: const InputDecoration(labelText: 'شماره فنی در سازمان (کد REF را با OEM جایگزین کنید)'),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: nameControllers[item['code'].toString()],
+                                    decoration: const InputDecoration(labelText: 'عنوان قطعه / مجموعه'),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: quantityControllers[item['code'].toString()],
+                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                          decoration: const InputDecoration(labelText: 'تعداد'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: unitControllers[item['code'].toString()],
+                                          decoration: const InputDecoration(labelText: 'واحد'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('انصراف'),
+                  ),
+                  FilledButton(
+                    onPressed: selectedCodes.isEmpty
+                        ? null
+                        : () {
+                            final overrides = <Map<String, dynamic>>[];
+                            for (final item in items) {
+                              final code = item['code'].toString();
+                              if (!selectedCodes.contains(code)) continue;
+                              final partNo = partNumberControllers[code]!.text.trim();
+                              final title = nameControllers[code]!.text.trim();
+                              final quantity = double.tryParse(
+                                quantityControllers[code]!.text.trim().replaceAll(',', '.'),
+                              );
+                              final unit = unitControllers[code]!.text.trim();
+                              if (partNo.isEmpty || title.isEmpty ||
+                                  quantity == null || !quantity.isFinite ||
+                                  quantity <= 0 || unit.isEmpty) {
+                                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('شماره فنی، عنوان، تعداد مثبت و واحد برای تمام اجزای انتخابی الزامی است.'),
+                                  ),
+                                );
+                                return;
+                              }
+                              overrides.add({
+                                'code': code,
+                                'partNumber': partNo,
+                                'name': title,
+                                'quantity': quantity,
+                                'unit': unit,
+                              });
+                            }
+                            Navigator.pop(dialogContext, {
+                              'selectedCodes': selectedCodes.toList(),
+                              'overrides': overrides,
+                            });
+                          },
+                    child: const Text('ثبت اجزای انتخاب‌شده'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        for (final controller in partNumberControllers.values) {
+          controller.dispose();
+        }
+        for (final controller in nameControllers.values) {
+          controller.dispose();
+        }
+        for (final controller in quantityControllers.values) {
+          controller.dispose();
+        }
+        for (final controller in unitControllers.values) {
+          controller.dispose();
+        }
+        if (selected == null || !mounted) return;
+        result = await api.installReferenceBom(
+          _assetId,
+          selectedCodes: (selected['selectedCodes'] as List).cast<String>(),
+          overrides: (selected['overrides'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList(),
+        );
+      }
+
+      final created = (result['created'] as num?)?.toInt() ?? 0;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _message('BOM مرجع ثبت شد: $created قلم جدید؛ $skipped قلم قبلاً ثبت‌شده رد شد. کدهای REF را با شماره‌های OEM تطبیق دهید.');
+      await _load();
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Widget _bomTab() => Column(
         children: [
           Padding(
@@ -1685,9 +1944,15 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               children: [
                 Expanded(child: Text('BOM مهندسی (${_bomItems.length} قلم)', style: const TextStyle(fontWeight: FontWeight.w900))),
                 OutlinedButton.icon(
+                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _offerReferenceBom,
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: const Text('پیشنهاد BOM مرجع'),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
                   onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('افزودن قطعه'),
+                  label: const Text('افزودن'),
                 ),
               ],
             ),
