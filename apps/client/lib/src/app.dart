@@ -26,7 +26,6 @@ class _AppHomePageState extends State<AppHomePage> {
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _duePlans = [];
-  List<Map<String, dynamic>> _plans = [];
   Map<String, dynamic> _onboarding = {};
   bool _canManageOnboarding = false;
   bool _onboardingLoaded = false;
@@ -215,16 +214,14 @@ class _AppHomePageState extends State<AppHomePage> {
         api.listAssetRegistry(),
         api.listWorkOrders(includeClosed: true),
         api.listDuePlans(),
-        api.listPlans(),
         api.getOnboardingSetup(),
       ]);
       if (!mounted) return;
       setState(() {
-        _assets = results[0];
-        _orders = results[1];
-        _duePlans = results[2];
-        _plans = results[3];
-        _onboarding = results[4];
+        _assets = results[0] as List<Map<String, dynamic>>;
+        _orders = results[1] as List<Map<String, dynamic>>;
+        _duePlans = results[2] as List<Map<String, dynamic>>;
+        _onboarding = results[3] as Map<String, dynamic>;
         _canManageOnboarding = _onboarding['canManageSettings'] == true;
         _onboardingLoaded = true;
         _connected = !DemoApiSession.offlineReadOnlyMode;
@@ -830,3 +827,147 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 }
 
+
+
+class _ModuleCard extends StatelessWidget {
+  const _ModuleCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE4ECEF)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: accent, size: 23),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: Color(0xFF214653),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: Color(0xFF718790),
+                          fontSize: 10,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_left_rounded, color: Color(0xFF9AABB1)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _IndustrialIllustrationPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final fill = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    final baseline = size.height * .88;
+    final factory = Path()
+      ..moveTo(size.width * .04, baseline)
+      ..lineTo(size.width * .04, size.height * .48)
+      ..lineTo(size.width * .24, size.height * .30)
+      ..lineTo(size.width * .24, size.height * .48)
+      ..lineTo(size.width * .43, size.height * .31)
+      ..lineTo(size.width * .43, baseline)
+      ..close();
+    canvas.drawPath(factory, stroke);
+
+    final roof = Path()
+      ..moveTo(size.width * .48, baseline)
+      ..lineTo(size.width * .48, size.height * .50)
+      ..lineTo(size.width * .63, size.height * .50)
+      ..lineTo(size.width * .63, size.height * .20)
+      ..lineTo(size.width * .72, size.height * .20)
+      ..lineTo(size.width * .72, size.height * .50)
+      ..lineTo(size.width * .96, size.height * .50)
+      ..lineTo(size.width * .96, baseline);
+    canvas.drawPath(roof, stroke);
+
+    for (var row = 0; row < 2; row++) {
+      for (var column = 0; column < 3; column++) {
+        final rect = Rect.fromLTWH(
+          size.width * (.09 + column * .105),
+          size.height * (.58 + row * .13),
+          size.width * .055,
+          size.height * .07,
+        );
+        canvas.drawRect(rect, fill);
+      }
+    }
+
+    canvas.drawLine(
+      Offset(size.width * .79, size.height * .28),
+      Offset(size.width * .79, size.height * .50),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(size.width * .86, size.height * .28),
+      Offset(size.width * .86, size.height * .50),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(size.width * .75, size.height * .28),
+      Offset(size.width * .90, size.height * .28),
+      stroke,
+    );
+    canvas.drawLine(Offset(0, baseline), Offset(size.width, baseline), stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
