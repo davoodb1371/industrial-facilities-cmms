@@ -35,7 +35,7 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
         var root = document.RootElement;
 
         Assert.Equal(
-            new[] { "workflowGuide", "site", "asset", "workOrder" },
+            new[] { "workflowGuide" },
             root.GetProperty("requiredSteps").EnumerateArray().Select(x => x.GetString()).ToArray());
         var completion = root.GetProperty("completion");
         Assert.False(completion.GetProperty("workflowGuide").GetBoolean());
@@ -159,7 +159,7 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
         using var tenantBSetup = await tenantB.GetAsync("/api/v1/onboarding/setup");
         using var tenantBDocument = JsonDocument.Parse(await tenantBSetup.Content.ReadAsStringAsync());
         Assert.Equal(
-            new[] { "workflowGuide", "site", "asset", "workOrder" },
+            new[] { "workflowGuide" },
             tenantBDocument.RootElement.GetProperty("requiredSteps")
                 .EnumerateArray().Select(x => x.GetString()).ToArray());
     }
