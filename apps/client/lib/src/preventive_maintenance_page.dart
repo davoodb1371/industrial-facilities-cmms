@@ -1042,7 +1042,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _codeController;
   late final TextEditingController _titleController;
-  late final TextEditingController _descriptionController;
   late final TextEditingController _intervalController;
   late final TextEditingController _dueDateController;
   late final TextEditingController _leadTimeController;
@@ -1064,9 +1063,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     );
     _titleController = TextEditingController(
       text: plan?['title']?.toString() ?? '',
-    );
-    _descriptionController = TextEditingController(
-      text: plan?['description']?.toString() ?? '',
     );
     _intervalController = TextEditingController(
       text: plan?['intervalValue']?.toString() ?? '1',
@@ -1093,7 +1089,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   void dispose() {
     _codeController.dispose();
     _titleController.dispose();
-    _descriptionController.dispose();
     _intervalController.dispose();
     _dueDateController.dispose();
     _leadTimeController.dispose();
@@ -1118,9 +1113,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     final data = <String, dynamic>{
       'code': _codeController.text.trim(),
       'title': _titleController.text.trim(),
-      'description': _descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim(),
       'frequency': _frequency,
       'intervalValue': int.parse(_intervalController.text),
       'leadTimeDays': int.parse(_leadTimeController.text),
@@ -1193,11 +1185,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                         ? 'ابتدا یک تجهیز فعال انتخاب کنید.'
                         : null,
                   ),
-                TextFormField(
-                  controller: _descriptionController,
-                  decoration: const InputDecoration(labelText: 'شرح'),
-                  maxLines: 2,
-                ),
                 DropdownButtonFormField<String?>(
                   initialValue: _formTemplateId,
                   decoration: const InputDecoration(
