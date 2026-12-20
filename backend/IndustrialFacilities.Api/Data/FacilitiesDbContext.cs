@@ -15,6 +15,8 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<AssetType> AssetTypes => Set<AssetType>();
     public DbSet<FunctionalLocation> FunctionalLocations => Set<FunctionalLocation>();
     public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AssetBillOfMaterialItem> AssetBillOfMaterialItems => Set<AssetBillOfMaterialItem>();
+    public DbSet<TenantOnboardingSettings> TenantOnboardingSettings => Set<TenantOnboardingSettings>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
@@ -159,6 +161,53 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+
+
+        modelBuilder.Entity<TenantOnboardingSettings>(entity =>
+        {
+            entity.ToTable("TenantOnboardingSettings");
+            entity.HasKey(x => x.TenantId);
+            entity.Property(x => x.RequiredStepsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetBillOfMaterialItem>(entity =>
+        {
+            entity.ToTable("AssetBillOfMaterialItems", table =>
+            {
+                table.HasCheckConstraint("CK_AssetBillOfMaterialItems_Quantity", "\"Quantity\" > 0");
+                table.HasCheckConstraint("CK_AssetBillOfMaterialItems_SortOrder", "\"SortOrder\" >= 0");
+            });
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId, x.AssetId });
+            entity.Property(x => x.PartNumber).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Quantity).HasPrecision(18, 6);
+            entity.Property(x => x.Unit).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Manufacturer).HasMaxLength(160);
+            entity.Property(x => x.Model).HasMaxLength(120);
+            entity.Property(x => x.Revision).HasMaxLength(80);
+            entity.Property(x => x.ReferenceDocument).HasMaxLength(200);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.SortOrder });
+            entity.HasIndex(x => new { x.TenantId, x.PartNumber });
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(x => new { x.LinkedAssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AssetBillOfMaterialItem>().WithMany()
+                .HasForeignKey(x => new { x.ParentItemId, x.TenantId, x.AssetId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.AssetId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<TenantMembership>(entity =>
         {
