@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'asset_workbench_page.dart';
 import 'api_client.dart';
 import 'equipment_starter_catalog.dart';
+import 'session_required_panel.dart';
 
 class AssetRegistryPage extends StatefulWidget {
   const AssetRegistryPage({super.key, this.initialAction});
@@ -14,8 +15,6 @@ class AssetRegistryPage extends StatefulWidget {
 }
 
 class _AssetRegistryPageState extends State<AssetRegistryPage> {
-  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
-  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
   final _searchController = TextEditingController();
 
   PreventiveMaintenanceApiClient? _api;
@@ -70,36 +69,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           await _createFunctionalLocation();
         }
         break;
-    }
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    setState(() => _loading = true);
-    try {
-      final token = _tokenController.text.trim().isEmpty
-          ? await requestDevelopmentToken(
-              baseUrl: _baseUrlController.text,
-              username: 'demo-admin',
-              password: 'Demo-Only-2026!',
-            )
-          : _tokenController.text.trim();
-      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
-      _api = DemoApiSession.client;
-      _tokenController.text = token;
-      await _load();
-      _message('اتصال به بانک تجهیزات برقرار شد.');
-    } catch (error) {
-      _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -2379,7 +2348,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                             ),
                           )
                     : const Center(
-                        child: Text('برای مشاهده و ثبت تجهیزات، به API متصل شوید.'),
+                        child: SizedBox.shrink(),
                       ),
               ),
             ],
@@ -2399,37 +2368,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         ),
       );
 
-  Widget _connectionPanel() => Card(
-        margin: const EdgeInsets.all(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('اتصال به سرویس مدیریت نگهداری'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _baseUrlController,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _tokenController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'توکن (برای ورود دمو خالی بگذارید)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت تجهیزات'),
-              ),
-            ],
-          ),
-        ),
+  Widget _connectionPanel() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
       );
+
 }
 
 class _SchemaFieldDraft {
