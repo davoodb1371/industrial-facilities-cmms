@@ -43,6 +43,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _templates = [];
   List<Map<String, dynamic>> _submissions = [];
+  List<Map<String, dynamic>> _bomItems = [];
+  List<Map<String, dynamic>> _assetRegistry = [];
   bool _loading = false;
   String? _error;
 
@@ -79,6 +81,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         api.listWorkOrders(assetId: _assetId),
         api.listFormTemplates(),
         api.listFormSubmissions(assetId: _assetId),
+        api.listAssetBom(_assetId),
+        api.listAssetRegistry(),
       ]);
       if (!mounted) return;
       final assetPlans = results[0]
@@ -90,6 +94,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         _orders = results[1];
         _templates = results[2];
         _submissions = results[3];
+        _bomItems = results[4];
+        _assetRegistry = results[5];
       });
     } catch (error) {
       if (mounted) setState(() => _error = _errorText(error));
