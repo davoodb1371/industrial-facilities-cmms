@@ -8,7 +8,9 @@ namespace IndustrialFacilities.Api.Features.Onboarding;
 
 public static class OnboardingEndpoints
 {
-    private static readonly string[] DefaultSteps = ["workflowGuide", "site", "asset", "workOrder"];
+    // The guide is the only default gate. Operational setup steps become
+    // mandatory only when a tenant administrator explicitly selects them.
+    private static readonly string[] DefaultSteps = ["workflowGuide"];
 
     private static readonly (string Id, string Title, string Description)[] SupportedSteps =
     [
