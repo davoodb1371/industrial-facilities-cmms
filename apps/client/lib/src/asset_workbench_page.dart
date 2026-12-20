@@ -2483,7 +2483,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 Expanded(
                   child: DefaultTabController(
                     length: 6,
-                    initialIndex: widget.initialTabIndex.clamp(0, 5),
+                    initialIndex: widget.initialTabIndex.clamp(0, 5).toInt(),
                     child: Column(
                       children: [
                         const TabBar(
