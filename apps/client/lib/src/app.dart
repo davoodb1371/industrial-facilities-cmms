@@ -15,10 +15,6 @@ import 'workflow_guide_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
 import 'more_workspace_page.dart';
-import 'preventive_maintenance_page.dart';
-import 'forms_documents_page.dart';
-import 'reference_plant_page.dart';
-import 'maintenance_copilot_page.dart';
 
 class AppHomePage extends StatefulWidget {
   const AppHomePage({super.key});
