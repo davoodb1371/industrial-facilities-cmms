@@ -49,6 +49,31 @@ class DemoApiSession {
   static String cacheTenantId = '';
   static bool _legacyLocalDemoCandidate = false;
   static final SessionRefreshGate _oidcRefreshGate = SessionRefreshGate();
+  static Future<void> Function()? onSessionExpired;
+  static Future<void>? _sessionExpiryNotification;
+
+  /// Coalesces concurrent expired-session notifications into one sign-out flow.
+  static Future<void> notifySessionExpired() async {
+    final active = _sessionExpiryNotification;
+    if (active != null) {
+      await active;
+      return;
+    }
+    final callback = onSessionExpired;
+    if (callback == null) return;
+
+    final notification = callback();
+    _sessionExpiryNotification = notification;
+    try {
+      await notification;
+    } catch (_) {
+      // Preserve the original HTTP 401; the root shell owns UI/session recovery.
+    } finally {
+      if (identical(_sessionExpiryNotification, notification)) {
+        _sessionExpiryNotification = null;
+      }
+    }
+  }
 
   static String? get offlineSessionScope {
     if (oidcMode) {
@@ -1191,6 +1216,10 @@ class PreventiveMaintenanceApiClient {
             allowDemoReauthentication: false,
             allowOfflineQueue: allowOfflineQueue,
           );
+        } else if (DemoApiSession.oidcMode) {
+          // A refresh failure is a session-expiry event, not a generic
+          // per-page API error. Let the app root return the user to sign-in.
+          await DemoApiSession.notifySessionExpired();
         }
       }
 
