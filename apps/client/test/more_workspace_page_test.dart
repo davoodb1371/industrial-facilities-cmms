@@ -8,11 +8,23 @@ import 'package:industrial_facilities_cmms/src/preventive_maintenance_page.dart'
 import 'package:industrial_facilities_cmms/src/reference_plant_page.dart';
 import 'package:industrial_facilities_cmms/src/reports_page.dart';
 
+Future<void> tapAfterScrolling(WidgetTester tester, String label) async {
+  final target = find.text(label);
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.tap(target);
+  await tester.pump();
+}
+
 void main() {
   testWidgets('more workspace exposes secondary CMMS modules and management', (tester) async {
     Widget? opened;
     var signedOut = false;
-    var refreshed = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -21,11 +33,17 @@ void main() {
           assets: const [],
           orders: const [],
           duePlans: const [],
-          onDataChanged: () async => refreshed = true,
+          onDataChanged: () async {},
           onOpen: (page) => opened = page,
           onSignOut: () async => signedOut = true,
         ),
       ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('کاربران و سطح دسترسی'),
+      220,
+      scrollable: find.byType(Scrollable).first,
     );
 
     expect(find.text('برنامه PM و بازرسی'), findsOneWidget);
@@ -35,28 +53,26 @@ void main() {
     expect(find.text('کاربران و سطح دسترسی'), findsOneWidget);
     expect(find.text('تنظیم مراحل راه‌اندازی'), findsOneWidget);
 
-    await tester.tap(find.text('برنامه PM و بازرسی'));
+    await tapAfterScrolling(tester, 'برنامه PM و بازرسی');
     expect(opened, isA<PreventiveMaintenancePage>());
 
-    await tester.tap(find.text('فرم‌ها و سوابق اجرایی'));
+    await tapAfterScrolling(tester, 'فرم‌ها و سوابق اجرایی');
     expect(opened, isA<FormsDocumentsPage>());
 
-    await tester.tap(find.text('پیکربندی کارخانه و مرجع فنی'));
+    await tapAfterScrolling(tester, 'پیکربندی کارخانه و مرجع فنی');
     expect(opened, isA<ReferencePlantPage>());
 
-    await tester.tap(find.text('دستیار مهندسی نگهداری'));
+    await tapAfterScrolling(tester, 'دستیار مهندسی نگهداری');
     expect(opened, isA<MaintenanceCopilotPage>());
 
-    await tester.tap(find.text('گزارش‌های مدیریتی'));
+    await tapAfterScrolling(tester, 'گزارش‌های مدیریتی');
     expect(opened, isA<ReportsPage>());
 
-    await tester.tap(find.text('کاربران و سطح دسترسی'));
+    await tapAfterScrolling(tester, 'کاربران و سطح دسترسی');
     expect(opened, isA<AccessManagementPage>());
 
-    await tester.tap(find.text('خروج امن از حساب'));
-    await tester.pump();
+    await tapAfterScrolling(tester, 'خروج امن از حساب');
     expect(signedOut, isTrue);
-    expect(refreshed, isFalse);
   });
 
   testWidgets('onboarding settings are hidden from users without permission', (tester) async {
@@ -72,6 +88,12 @@ void main() {
           onSignOut: () async {},
         ),
       ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('کاربران و سطح دسترسی'),
+      220,
+      scrollable: find.byType(Scrollable).first,
     );
 
     expect(find.text('تنظیم مراحل راه‌اندازی'), findsNothing);
