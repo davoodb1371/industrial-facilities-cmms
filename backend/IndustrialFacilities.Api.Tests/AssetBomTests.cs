@@ -167,4 +167,54 @@ public sealed class AssetBomTests : IClassFixture<ApiFactory>, IAsyncLifetime
         using var assetDocument = JsonDocument.Parse(await assetResponse.Content.ReadAsStringAsync());
         return assetDocument.RootElement.GetProperty("id").GetGuid();
     }
+
+    [Fact]
+    public async Task Asset_specific_reference_bom_can_be_imported_selectively_and_retried_without_duplicates()
+    {
+        var assetId = await CreateAssetAsync();
+
+        using var optionsResponse = await _client.GetAsync(
+            $"/api/v1/reference-plant/assets/{assetId}/bom-options");
+        Assert.Equal(HttpStatusCode.OK, optionsResponse.StatusCode);
+        using var optionsDocument = JsonDocument.Parse(await optionsResponse.Content.ReadAsStringAsync());
+        var options = optionsDocument.RootElement.GetProperty("items");
+        Assert.Contains(
+            options.EnumerateArray(),
+            item => item.GetProperty("code").GetString() == "OIL-FILTER");
+
+        using var selectiveImport = await _client.PostAsJsonAsync(
+            $"/api/v1/reference-plant/assets/{assetId}/install-bom",
+            new
+            {
+                selectedCodes = new[] { "OIL-FILTER" },
+                overrides = new[]
+                {
+                    new
+                    {
+                        code = "OIL-FILTER",
+                        partNumber = "OEM-FILTER-01",
+                        name = "فیلتر روغن مطابق سازنده",
+                        quantity = 2m,
+                        unit = "عدد"
+                    }
+                }
+            });
+        Assert.Equal(HttpStatusCode.OK, selectiveImport.StatusCode);
+        using var selectiveDocument = JsonDocument.Parse(await selectiveImport.Content.ReadAsStringAsync());
+        Assert.Equal(3, selectiveDocument.RootElement.GetProperty("created").GetInt32());
+
+        using var fullRetry = await _client.PostAsJsonAsync(
+            $"/api/v1/reference-plant/assets/{assetId}/install-bom",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, fullRetry.StatusCode);
+        using var retryDocument = JsonDocument.Parse(await fullRetry.Content.ReadAsStringAsync());
+        Assert.True(retryDocument.RootElement.GetProperty("skippedExisting").GetInt32() >= 3);
+
+        using var list = await _client.GetAsync($"/api/v1/assets/{assetId}/bom");
+        using var listDocument = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Contains(
+            listDocument.RootElement.EnumerateArray(),
+            item => item.GetProperty("partNumber").GetString() == "OEM-FILTER-01");
+    }
+
 }
