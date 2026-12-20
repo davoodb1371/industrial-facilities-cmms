@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'src/executive_command_page.dart';
+import 'src/app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -105,7 +105,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
         ),
       ),
-      home: const ExecutiveCommandPage(),
+      home: const AppHomePage(),
     );
   }
 }
