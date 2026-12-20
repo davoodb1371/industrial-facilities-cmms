@@ -16,7 +16,7 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
     setState(() => _saving = true);
     try {
       await widget.onComplete();
-      if (mounted) Navigator.of(context).pop();
+      if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
