@@ -60,6 +60,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           _message('سایت فعال سازمان موجود است. برای ثبت سایت دیگر از بخش بانک تجهیزات اقدام کنید.');
         }
         break;
+      case 'site':
+        if (_sites.isEmpty) {
+          await _createSite();
+        } else {
+          _message('سایت فعال سازمان موجود است.');
+        }
+        break;
       case 'assistant':
         await _createAssetWithAssistant();
         break;
