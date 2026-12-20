@@ -85,12 +85,24 @@ DABERIA باید برای مدیر نگهداری، برنامه‌ریز، سر
 ## 6. وضعیت قابل اثبات در بازبینی ۲۰ دسامبر ۲۰۲۶
 
 ### موجود در کد یا CI
-- پوسته Flutter مشترک Android/Windows و API دات‌نت وجود دارد.
-- مسیر onboarding مرحله‌ای و محدودکردن پیشنهادهای فنی به تجهیز انتخاب‌شده پیاده شده است.
-- هسته Identity/OpenIddict و PKCE/refresh/revoke در شاخه توسعه وجود دارد؛ این موضوع به معنای بسته‌شدن همه نیازهای هویت نیست.
+- پوسته Flutter مشترک Android/Windows به‌همراه API دات‌نت و PostgreSQL وجود دارد.
+- نقطه شروع واقعی برنامه به `AppHomePage` وصل است؛ NavigationRail در Windows و NavigationBar در Android پنج مقصد پایدار دارند.
+- خانه روی صف عملیات متمرکز است؛ PM/بازرسی، فرم‌ها و سوابق، کارخانه مرجع، دستیار مهندسی، گزارش‌ها و دسترسی در بخش «بیشتر» دسته‌بندی شده‌اند.
+- دستورکارها فیلترهای پیشرفته جمع‌شونده و منوی عملیات زمینه‌ای دارند؛ چاپ، ارجاع، فرم اجرایی، توقف و تاریخچه حفظ شده‌اند.
+- راه‌اندازی سازمان مرحله‌ای است و پیشنهاد برنامه مرجع به تجهیز انتخاب‌شده محدود شده است.
+- هسته Identity/OpenIddict، PKCE، refresh-token rotation، revoke و بازیابی مرکزی 401 در شاخه توسعه وجود دارد؛ MFA، دعوت و بازیابی رمز هنوز کامل نیستند.
+- صفحات داخلی ورود دستی URL/token و اعتبارنامه دمو ندارند؛ نشست از مسیر مرکزی بازیابی می‌شود.
+- Windows Demo Preview فقط با opt-in صریح `DABERIA_ALLOW_LOCAL_DEMO=true` و تعریف credentialهای مخصوص Preview ساخته می‌شود. build عادی Release و Android Release فاقد این پرچم‌ها هستند و مسیر دمو را فعال نمی‌کنند.
 - صف عملیات آفلاین و idempotency زیرساختی در کد وجود دارد؛ اما آفلاین‌بودن کامل گردش‌کار میدانی و حل تعارض نهایی هنوز دروازه مستقل دارد.
-- ساخت Product CI در commit fa9100aa9e5d493b1f93dfb1b0d9adfaa70b0ddc موفق بوده است: Flutter Analyze/Widget Tests، تست API با PostgreSQL و Build هر دو پلتفرم.
-- ناوبری پایدار و صفحه «بیشتر» در commitهای بعدی اضافه شده‌اند؛ نتیجه CI آخرین commit باید جداگانه بررسی شود.
+
+### اعتبارسنجی آخرین سورس برنامه
+- آخرین commit کد اپلیکیشن که Product CI کامل را گذرانده: `be9d88867d47b0f21ff372184bbfebe4e57464ad`.
+- Product CI run #50621117890: هر پنج job موفق؛ Flutter Analyze بدون issue، ۵۲ تست ویجت موفق، تست‌های API/PostgreSQL موفق، Windows Demo Preview build موفق، Android Debug APK موفق و Android Release variant نیز با موفقیت کامپایل شده است.
+- Documentation CI run #50621117942 نیز موفق شده است.
+- Artifactهای Windows Demo Preview و Android Debug از همین run تولید شده‌اند. ZIPها بررسی شده‌اند؛ APK به‌عنوان Android package تأیید شده است.
+- Windows Preview به PostgreSQL Portable 18.7 جداگانه نیاز دارد و نصب‌کننده امضاشده نیست.
+- Android خروجی Debug برای تست داخلی است؛ Release variant فقط در CI کامپایل شده و امضای انتشار/فروشگاهی ندارد.
+- اجرای تعاملی روی دستگاه واقعی Windows/Android هنوز انجام نشده است؛ CI به‌معنای UAT یا تست فیزیکی نیست.
 
 ### هنوز مانع معرفی به‌عنوان نسخه تجاری است
 - دعوت و پذیرش عضو، بازیابی رمز و MFA end-to-end باید کامل و تست شوند.
@@ -98,8 +110,9 @@ DABERIA باید برای مدیر نگهداری، برنامه‌ریز، سر
 - Offline write و conflict resolution باید با قطع/وصل واقعی شبکه و چند کاربر آزموده شوند.
 - QR و موتور PM چندمحرکی end-to-end هنوز کامل نیست.
 - انبار، گردش قطعه، Permit-to-Work و LOTO به دروازه‌های مستقل نیاز دارند.
-- چاپ/PDF، نصب‌کننده Windows، امضای Release Android، به‌روزرسانی و rollback باید به‌صورت محصول نهایی بسته‌بندی شوند.
+- چاپ/PDF نهایی، Windows installer و code signing، Android Release signing، به‌روزرسانی و rollback باید به‌صورت محصول نهایی بسته‌بندی شوند.
 - تست میدانی، کارایی، امنیت مستقل، UAT و مستندات بهره‌برداری هنوز باید انجام شوند.
+
 
 ## 7. ترتیب بستن دروازه‌های انتشار
 
