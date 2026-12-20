@@ -530,22 +530,13 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                             ),
                             ExpansionTile(
                               tilePadding: EdgeInsets.zero,
-                              title: const Text('راهنمای مهندسی، معیار پذیرش و جزئیات'),
+                              title: const Text('گروه بازرسی و واحد اندازه‌گیری'),
                               children: [
                                 TextField(
                                   controller: drafts[index].section,
                                   decoration: const InputDecoration(
                                     labelText: 'بخش / گروه بازرسی',
                                     hintText: 'مثلاً روانکاری و فیلتراسیون',
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(
-                                  controller: drafts[index].instruction,
-                                  minLines: 2,
-                                  maxLines: 3,
-                                  decoration: const InputDecoration(
-                                    labelText: 'دستورالعمل انجام بازرسی',
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -557,15 +548,6 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                TextField(
-                                  controller: drafts[index].acceptanceCriteria,
-                                  minLines: 2,
-                                  maxLines: 3,
-                                  decoration: const InputDecoration(
-                                    labelText: 'معیار پذیرش / مرجع فنی',
-                                    hintText: 'حد مجاز سازنده یا استاندارد مصوب سایت',
-                                  ),
-                                ),
                                 if (drafts[index].inspectionPoint)
                                   DropdownButtonFormField<String>(
                                     initialValue: drafts[index].severity,
@@ -682,15 +664,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     if (draft.section.text.trim().isNotEmpty) {
                       definition['section'] = draft.section.text.trim();
                     }
-                    if (draft.instruction.text.trim().isNotEmpty) {
-                      definition['instruction'] = draft.instruction.text.trim();
-                    }
                     if (draft.unit.text.trim().isNotEmpty) {
                       definition['unit'] = draft.unit.text.trim();
-                    }
-                    if (draft.acceptanceCriteria.text.trim().isNotEmpty) {
-                      definition['acceptanceCriteria'] =
-                          draft.acceptanceCriteria.text.trim();
                     }
                     if (draft.inspectionPoint) {
                       const requiredStates =
@@ -1091,14 +1066,6 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
             ],
           ),
           const SizedBox(height: 13),
-          const Text(
-            'هر قلم بازرسی دستورالعمل، معیار پذیرش و سطح اهمیت دارد؛ رد شدن یک قلم بدون ثبت یافته و اقدام پیشنهادی قابل ثبت نیست.',
-            style: TextStyle(
-              color: Color(0xFFE1EEEE),
-              fontSize: 11,
-              height: 1.7,
-            ),
-          ),
         ],
       ),
     );
@@ -1836,8 +1803,6 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     final values = widget.item['values'] as Map? ?? const {};
     final code = field['code'].toString();
     final label = (field['label'] ?? code).toString();
-    final instruction = field['instruction']?.toString().trim() ?? '';
-    final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
     final unit = field['unit']?.toString().trim() ?? '';
     final isBlank = widget.item['isBlankChecklist'] == true;
     final isInspectionPoint = field['responseStyle'] == 'inspection-state';
@@ -1845,20 +1810,6 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     final isFinding = field['conditionalOnField'] != null;
     final hasResult = values.containsKey(code) && values[code] != null;
     final result = hasResult ? _valueText(values[code]) : '';
-
-    Widget detail(String prefix, String text) => Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Text(
-            prefix + text,
-            style: const TextStyle(
-              fontSize: 8.5,
-              color: Color(0xFF536B74),
-              height: 1.35,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        );
 
     String responseText() {
       if (!isBlank && hasResult) {
@@ -1902,8 +1853,6 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (instruction.isNotEmpty) detail('روش انجام: ', instruction),
-                if (criteria.isNotEmpty) detail('معیار پذیرش: ', criteria),
               ],
             ),
           ),
@@ -2422,8 +2371,6 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     final required = _isRequired(field);
     final isInspectionPoint = field['responseStyle'] == 'inspection-state';
     final unit = field['unit']?.toString();
-    final instruction = field['instruction']?.toString() ?? '';
-    final criteria = field['acceptanceCriteria']?.toString() ?? '';
     Widget answer;
 
     if (isInspectionPoint) {
@@ -2577,49 +2524,6 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                 ),
             ],
           ),
-          if (instruction.trim().isNotEmpty) ...[
-            const SizedBox(height: 7),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 15,
-                  color: Color(0xFF5C8590),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    instruction,
-                    style: const TextStyle(
-                      color: Color(0xFF5E737D),
-                      fontSize: 10,
-                      height: 1.65,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (criteria.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F6F7),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'معیار پذیرش: ' + criteria,
-                style: const TextStyle(
-                  color: Color(0xFF486773),
-                  fontSize: 10,
-                  height: 1.6,
-                ),
-              ),
-            ),
-          ],
           if (field['conditionalRequired'] == true) ...[
             const SizedBox(height: 7),
             const Text(
@@ -3101,10 +3005,7 @@ class _FormFieldDraft {
       conditionalRequired: definition['conditionalRequired'] == true,
     );
     draft.section.text = definition['section']?.toString() ?? '';
-    draft.instruction.text = definition['instruction']?.toString() ?? '';
     draft.unit.text = definition['unit']?.toString() ?? '';
-    draft.acceptanceCriteria.text =
-        definition['acceptanceCriteria']?.toString() ?? '';
     return draft;
   }
 
@@ -3112,9 +3013,7 @@ class _FormFieldDraft {
   final label = TextEditingController();
   final options = TextEditingController();
   final section = TextEditingController();
-  final instruction = TextEditingController();
   final unit = TextEditingController();
-  final acceptanceCriteria = TextEditingController();
   String dataType;
   bool required;
   bool inspectionPoint;
@@ -3130,8 +3029,6 @@ class _FormFieldDraft {
     label.dispose();
     options.dispose();
     section.dispose();
-    instruction.dispose();
     unit.dispose();
-    acceptanceCriteria.dispose();
   }
 }
