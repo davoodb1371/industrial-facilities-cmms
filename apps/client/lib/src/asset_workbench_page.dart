@@ -87,7 +87,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       final results = await Future.wait([
         api.listPlans(),
         api.listWorkOrders(assetId: _assetId),
-        api.listFormTemplates(),
+        api.listFormTemplates(assetId: _assetId),
         api.listFormSubmissions(assetId: _assetId),
         api.listAssetBom(_assetId),
         api.listAssetRegistry(),
@@ -247,14 +247,15 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   }
 
   Future<String?> _pickTemplate({String? initialId}) async {
-    if (_templates.isEmpty) return '';
+    final templates = _assetTemplates;
+    if (templates.isEmpty) return '';
     return showDialog<String>(
       context: context,
       builder: (dialogContext) {
         String? selected = initialId;
         if (selected == null ||
-            !_templates.any((item) => item['id'].toString() == selected)) {
-          selected = _templates.first['id'].toString();
+            !templates.any((item) => item['id'].toString() == selected)) {
+          selected = templates.first['id'].toString();
         }
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) => Directionality(
@@ -272,7 +273,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       value: null,
                       child: Text('بدون فرم متصل'),
                     ),
-                    ..._templates.map((item) => DropdownMenuItem<String?>(
+                    ...templates.map((item) => DropdownMenuItem<String?>(
                           value: item['id'].toString(),
                           child: Text(
                             item['title'].toString() +
@@ -788,7 +789,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     final interval = TextEditingController(text: '1');
     final lead = TextEditingController(text: '7');
     var frequency = 'months';
-    var templateId = _templates.isEmpty ? null : _templates.first['id'].toString();
+    var templateId = _assetTemplates.isEmpty ? null : _assetTemplates.first['id'].toString();
     final data = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -845,7 +846,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           value: null,
                           child: Text('بدون فرم'),
                         ),
-                        ..._templates.map((item) => DropdownMenuItem<String?>(
+                        ..._assetTemplates.map((item) => DropdownMenuItem<String?>(
                               value: item['id'].toString(),
                               child: Text(item['title'].toString(), overflow: TextOverflow.ellipsis),
                             )),
