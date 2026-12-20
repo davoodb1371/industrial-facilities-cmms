@@ -56,7 +56,11 @@ class DemoApiSession {
   static Future<void> notifySessionExpired() async {
     final active = _sessionExpiryNotification;
     if (active != null) {
-      await active;
+      try {
+        await active;
+      } catch (_) {
+        // Every caller receives the original 401 response, not a UI callback error.
+      }
       return;
     }
     final callback = onSessionExpired;
