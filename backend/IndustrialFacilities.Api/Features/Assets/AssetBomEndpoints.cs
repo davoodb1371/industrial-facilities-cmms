@@ -39,7 +39,7 @@ public static class AssetBomEndpoints
             .OrderBy(x => x.SortOrder)
             .ThenBy(x => x.PartNumber)
             .Select(x => new AssetBomItemResponse(
-                x.Id, x.AssetId, x.ParentItemId, x.LinkedAssetId, x.PartNumber, x.Name,
+                x.Id, x.AssetId, x.ParentItemId, x.LinkedAssetId, x.ReferenceSourceCode, x.PartNumber, x.Name,
                 x.Description, x.Quantity, x.Unit, x.Manufacturer, x.Model, x.Revision,
                 x.ReferenceDocument, x.IsCritical, x.IsConsumable, x.SortOrder,
                 x.Version, x.CreatedAtUtc, x.UpdatedAtUtc))
@@ -258,7 +258,7 @@ public static class AssetBomEndpoints
     };
 
     private static AssetBomItemResponse ToResponse(AssetBillOfMaterialItem item) => new(
-        item.Id, item.AssetId, item.ParentItemId, item.LinkedAssetId, item.PartNumber, item.Name,
+        item.Id, item.AssetId, item.ParentItemId, item.LinkedAssetId, item.ReferenceSourceCode, item.PartNumber, item.Name,
         item.Description, item.Quantity, item.Unit, item.Manufacturer, item.Model, item.Revision,
         item.ReferenceDocument, item.IsCritical, item.IsConsumable, item.SortOrder,
         item.Version, item.CreatedAtUtc, item.UpdatedAtUtc);
