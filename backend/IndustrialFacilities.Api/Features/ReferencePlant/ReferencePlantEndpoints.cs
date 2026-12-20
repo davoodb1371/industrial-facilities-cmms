@@ -22,6 +22,9 @@ public static class ReferencePlantEndpoints
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallReferencePlant");
+        endpoints.MapGet("/api/v1/reference-plant/assets/{assetId:guid}/maintenance-options", GetAssetMaintenanceOptions)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("GetAssetMaintenanceOptions");
         endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-maintenance", InstallAssetMaintenanceLibraryAsync)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .RequireAuthorization(AuthenticationPolicies.FormManage)
@@ -113,6 +116,70 @@ public static class ReferencePlantEndpoints
             families,
             source = "DABERIA reference equipment and maintenance catalog",
             note = "این فهرست فقط نوع‌ها و الگوهای مرجع را نمایش می‌دهد؛ هیچ تجهیز، برنامه PM، فرم یا دستورکاری ایجاد نمی‌کند."
+        });
+    }
+
+    private static async Task<IResult> GetAssetMaintenanceOptions(
+        Guid assetId,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var asset = await db.Assets.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == assetId && x.TenantId == actor.TenantId && x.Status != AssetStatus.Retired,
+            cancellationToken);
+        if (asset is null) return Results.NotFound();
+
+        var assetType = await db.AssetTypes.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == asset.AssetTypeId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (assetType is null) return Results.Conflict(new { error = "نوع فنی تجهیز فعال نیست." });
+
+        var family = await db.AssetFamilies.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == assetType.AssetFamilyId && x.TenantId == actor.TenantId && x.IsActive,
+            cancellationToken);
+        if (family is null) return Results.Conflict(new { error = "خانواده فنی تجهیز فعال نیست." });
+
+        var typeDefinition = TypeDefinitions.SingleOrDefault(
+            x => string.Equals(x.FamilyCode, family.Code, StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(x.Code, assetType.Code, StringComparison.OrdinalIgnoreCase));
+        var equipmentDefinition = AssetDefinitions.FirstOrDefault(
+            x => string.Equals(x.FamilyCode, family.Code, StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(x.TypeCode, assetType.Code, StringComparison.OrdinalIgnoreCase));
+        if (typeDefinition is null || equipmentDefinition is null)
+            return Results.Ok(new { assetId, assetCode = asset.Code, activities = Array.Empty<object>() });
+
+        var formsByCode = GetFormDefinitions([typeDefinition])
+            .GroupBy(form => form.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var site = await db.Sites.AsNoTracking().SingleAsync(
+            x => x.Id == asset.SiteId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        var today = PlantToday(site.TimeZoneId);
+        var activities = GetCadences(equipmentDefinition).Select(cadence =>
+        {
+            formsByCode.TryGetValue(cadence.FormCode, out var form);
+            return new
+            {
+                cadenceCode = cadence.Code,
+                title = cadence.Title,
+                frequency = cadence.Frequency,
+                intervalValue = cadence.IntervalValue,
+                firstDueOn = cadence.GetFirstDueDate(today).ToString("yyyy-MM-dd"),
+                formCode = cadence.FormCode,
+                formTitle = form?.Title ?? cadence.FormCode,
+                isOverhaulReview = cadence.IsOverhaulReview
+            };
+        }).ToArray();
+
+        return Results.Ok(new
+        {
+            assetId,
+            assetCode = asset.Code,
+            assetName = asset.Name,
+            assetType = assetType.Name,
+            activities,
+            note = "این پیشنهادها فقط برای تجهیز ثبت‌شده بالا هستند. پیش از اجرا، تناوب و دامنه کار را با مرجع OEM و شرایط سایت تطبیق دهید."
         });
     }
 
