@@ -2322,29 +2322,79 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         ],
       );
 
-  Widget _assetNode(Map<String, dynamic> asset, int depth, Set<String> path) {
+  Widget _assetNode(
+    Map<String, dynamic> asset,
+    int depth,
+    Set<String> path, {
+    bool isLast = true,
+  }) {
     final id = asset['id'].toString();
     if (!path.add(id)) return const SizedBox.shrink();
-    final children = _assetRegistry.where((x) => x['parentAssetId']?.toString() == id).toList();
+    final children = _assetRegistry
+        .where((item) => item['parentAssetId']?.toString() == id)
+        .toList(growable: false);
+    final nodeContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: ListTile(
+            leading: Icon(
+              depth == 0 ? Icons.account_tree_rounded : Icons.precision_manufacturing_rounded,
+              color: const Color(0xFF176D70),
+            ),
+            title: Text(
+              asset['code'].toString() + ' — ' + asset['name'].toString(),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text([
+              if ((asset['model'] ?? '').toString().isNotEmpty) 'مدل: ${asset['model']}',
+              if ((asset['serialNumber'] ?? '').toString().isNotEmpty) 'سریال: ${asset['serialNumber']}',
+            ].join(' • ')),
+            trailing: id == _assetId
+                ? const Icon(Icons.circle, size: 9, color: Color(0xFF16877F))
+                : const Icon(Icons.open_in_new_rounded, size: 16),
+            onTap: id == _assetId
+                ? null
+                : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AssetWorkbenchPage(asset: asset),
+                      ),
+                    ),
+          ),
+        ),
+        for (var index = 0; index < children.length; index++)
+          _assetNode(
+            children[index],
+            depth + 1,
+            Set<String>.from(path),
+            isLast: index == children.length - 1,
+          ),
+      ],
+    );
+
+    if (depth == 0) return nodeContent;
+
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     return Padding(
       padding: EdgeInsetsDirectional.only(start: depth * 18.0),
-      child: Column(
-        children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.account_tree_rounded, color: Color(0xFF176D70)),
-              title: Text(asset['code'].toString() + ' — ' + asset['name'].toString()),
-              subtitle: Text([
-                if ((asset['model'] ?? '').toString().isNotEmpty) 'مدل: ${asset['model']}',
-                if ((asset['serialNumber'] ?? '').toString().isNotEmpty) 'سریال: ${asset['serialNumber']}',
-              ].join(' • ')),
-              onTap: id == _assetId ? null : () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(builder: (_) => AssetWorkbenchPage(asset: asset)),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 18,
+              child: CustomPaint(
+                painter: _EquipmentTreeConnectorPainter(
+                  isLast: isLast,
+                  isRtl: isRtl,
+                ),
+                child: const SizedBox.expand(),
               ),
             ),
-          ),
-          for (final child in children) _assetNode(child, depth + 1, Set<String>.from(path)),
-        ],
+            Expanded(child: nodeContent),
+          ],
+        ),
       ),
     );
   }
@@ -2516,6 +2566,45 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           ),
         ),
       );
+}
+
+class _EquipmentTreeConnectorPainter extends CustomPainter {
+  const _EquipmentTreeConnectorPainter({
+    required this.isLast,
+    required this.isRtl,
+  });
+
+  final bool isLast;
+  final bool isRtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final line = Paint()
+      ..color = const Color(0xFF83B5B7)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final trunkX = isRtl ? size.width - 6 : 6.0;
+    final joinX = isRtl ? 0.0 : size.width;
+    final middleY = size.height / 2;
+
+    canvas.drawLine(
+      Offset(trunkX, 0),
+      Offset(trunkX, isLast ? middleY : size.height),
+      line,
+    );
+    canvas.drawLine(Offset(trunkX, middleY), Offset(joinX, middleY), line);
+
+    final dot = Paint()
+      ..color = const Color(0xFF16877F)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(joinX, middleY), 3, dot);
+  }
+
+  @override
+  bool shouldRepaint(covariant _EquipmentTreeConnectorPainter oldDelegate) =>
+      oldDelegate.isLast != isLast || oldDelegate.isRtl != isRtl;
 }
 
 class _StepChip extends StatelessWidget {
