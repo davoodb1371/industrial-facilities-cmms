@@ -23,6 +23,12 @@ class GuidedSetupPage extends StatelessWidget {
   int get _completed =>
       [hasAssets, hasMaintenancePlans, hasWorkOrders].where((done) => done).length;
 
+  String get _completedFa => _completed
+      .toString()
+      .split('')
+      .map((digit) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(digit)])
+      .join();
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -84,7 +90,7 @@ class GuidedSetupPage extends StatelessWidget {
                             ),
                             const SizedBox(width: 12),
                             Text(
-                              '$_completed از ۳ مرحله',
+                              '$_completedFa از ۳ مرحله',
                               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
                             ),
                           ],
