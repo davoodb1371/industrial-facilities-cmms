@@ -97,7 +97,16 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
                 schema = new
                 {
                     kind = "inspection-checklist",
-                    fields = Array.Empty<object>()
+                    fields = new[]
+                    {
+                        new
+                        {
+                            code = "result",
+                            label = "نتیجه بازرسی",
+                            dataType = "text",
+                            required = false
+                        }
+                    }
                 }
             });
         Assert.Equal(HttpStatusCode.Created, templateResponse.StatusCode);
@@ -119,7 +128,7 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
                 siteId = ApiFactory.SiteA,
                 assetId,
                 workOrderId = (Guid?)null,
-                values = new { }
+                values = new { result = "pass" }
             });
         Assert.Equal(HttpStatusCode.Created, submissionResponse.StatusCode);
 
