@@ -453,12 +453,14 @@ class PreventiveMaintenanceApiClient {
     String assetId, {
     List<String>? planCodes,
     List<String>? formCodes,
+    List<Map<String, dynamic>>? planOverrides,
   }) async => _asMap(await _request(
         'POST',
         '/api/v1/reference-plant/assets/' + assetId + '/install-maintenance',
         body: {
           if (planCodes != null) 'planCodes': planCodes,
           if (formCodes != null) 'formCodes': formCodes,
+          if (planOverrides != null) 'planOverrides': planOverrides,
         },
       ));
 
@@ -513,6 +515,22 @@ class PreventiveMaintenanceApiClient {
       '/api/v1/assets/' + assetId + '/bom/' + itemId,
       body: {'expectedVersion': expectedVersion},
     );
+  }
+
+  Future<List<Map<String, dynamic>>> listAssetFormTemplates(String assetId) =>
+      _getList('/api/v1/assets/' + assetId + '/forms');
+
+  Future<Map<String, dynamic>> attachAssetFormTemplate(String assetId, String formTemplateId) async =>
+      _asMap(await _request('POST', '/api/v1/assets/' + assetId + '/forms',
+          body: {'formTemplateId': formTemplateId}));
+
+  Future<Map<String, dynamic>> updateAssetFormTemplate(
+    String assetId, String formTemplateId, Map<String, dynamic> body,
+  ) async => _asMap(await _request(
+        'PUT', '/api/v1/assets/' + assetId + '/forms/' + formTemplateId, body: body));
+
+  Future<void> detachAssetFormTemplate(String assetId, String formTemplateId) async {
+    await _request('DELETE', '/api/v1/assets/' + assetId + '/forms/' + formTemplateId);
   }
 
   Future<List<Map<String, dynamic>>> listSites() =>
