@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'access_management_page.dart';
 import 'onboarding_settings_page.dart';
 import 'reports_page.dart';
-import 'workflow_guide_page.dart';
 
 /// A deliberately small home for secondary administration and reference tasks.
 /// The primary daily work stays in the persistent navigation destinations.
@@ -65,12 +64,6 @@ class MoreWorkspacePage extends StatelessWidget {
                   onTap: () => onOpen(const AccessManagementPage()),
                 ),
                 const SizedBox(height: 10),
-                _MoreActionTile(
-                  icon: Icons.route_rounded,
-                  title: 'راهنمای گردش‌کار',
-                  subtitle: 'آشنایی با مسیر تجهیز، برنامه‌ریزی و اجرای دستورکار',
-                  onTap: () => onOpen(WorkflowGuidePage(onComplete: () async {})),
-                ),
                 if (canManageOnboarding) ...[
                   const SizedBox(height: 10),
                   _MoreActionTile(
