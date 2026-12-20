@@ -77,37 +77,37 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    _GuideCard(
+                    const _GuideCard(
                       number: '۱',
                       icon: Icons.factory_outlined,
                       title: 'سایت و ساختار کارخانه',
                       description: 'سایت، مکان عملکردی، خطوط و نواحی را ثبت کنید تا تمام تجهیزات، دستورکارها و سوابق به محل واقعی خود متصل باشند.',
                     ),
-                    _GuideCard(
+                    const _GuideCard(
                       number: '۲',
                       icon: Icons.precision_manufacturing_outlined,
                       title: 'شناسنامه تجهیز و پیشنهادهای اختصاصی',
                       description: 'تجهیز را با نوع فنی، سازنده، مدل و شماره سریال بسازید. پس از ثبت، دابریا فقط پیشنهادهای مرجع همان نوع تجهیز را نشان می‌دهد؛ می‌توانید بسته را کامل وارد کنید، اجزا را انتخاب و ویرایش کنید یا فعلاً رد کنید.',
                     ),
-                    _GuideCard(
+                    const _GuideCard(
                       number: '۳',
                       icon: Icons.account_tree_outlined,
                       title: 'درخت تجهیز و BOM',
                       description: 'تجهیز اصلی و زیرتجهیزها را در ساختار والد/فرزند قرار دهید. در BOM، مجموعه‌ها و قطعات نصب‌شده، شماره فنی، مقدار، واحد و مرجع نقشه را ثبت کنید. BOM با موجودی انبار یکی نیست.',
                     ),
-                    _GuideCard(
+                    const _GuideCard(
                       number: '۴',
                       icon: Icons.event_note_outlined,
                       title: 'برنامه PM، بازرسی و اورهال',
                       description: 'برنامه‌ها به تجهیز تعلق دارند. فقط برنامه‌های انتخاب‌شده سازمان در پرونده همان تجهیز فعال می‌شوند؛ هیچ کتابخانه کامل و سراسری به کاربر تحمیل نمی‌شود. تناوب و محدوده کار را با مدارک OEM و شرایط سایت تأیید کنید.',
                     ),
-                    _GuideCard(
+                    const _GuideCard(
                       number: '۵',
                       icon: Icons.assignment_outlined,
                       title: 'دستورکار، اجرا و چاپ میدانی',
                       description: 'از برنامه سررسیدشده یا اقدام اصلاحی، دستورکار صادر و به نیروی مسئول ارجاع کنید. برگه کار را چاپ کنید؛ نیروی اجراکننده نتیجه و اندازه‌گیری را ثبت می‌کند و پس از بازگشت برگه، نتیجه در سامانه وارد و سوابق نگهداری می‌شود.',
                     ),
-                    _GuideCard(
+                    const _GuideCard(
                       number: '۶',
                       icon: Icons.verified_user_outlined,
                       title: 'دسترسی و سوابق',
