@@ -267,14 +267,27 @@ class _AppHomePageState extends State<AppHomePage> {
         api.listAssetRegistry(),
         api.listWorkOrders(includeClosed: true),
         api.getOnboardingSetup(),
-        api.listDuePlans(),
       ]);
       if (!mounted) return;
+
+      // Due-plan visibility depends on the organization's role policy. Keep
+      // the essential dashboard and onboarding available when this optional
+      // analysis endpoint is not granted to the signed-in role.
+      var duePlans = <Map<String, dynamic>>[];
+      try {
+        duePlans = await api.listDuePlans();
+      } on ApiException catch (error) {
+        if (error.statusCode == 401) rethrow;
+      } catch (_) {
+        // The copilot can explain that due-plan analysis is unavailable.
+      }
+      if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+
       setState(() {
         _assets = results[0] as List<Map<String, dynamic>>;
         _orders = results[1] as List<Map<String, dynamic>>;
         _onboarding = results[2] as Map<String, dynamic>;
-        _duePlans = results[3] as List<Map<String, dynamic>>;
+        _duePlans = duePlans;
         _canManageOnboarding = _onboarding['canManageSettings'] == true;
         _onboardingLoaded = true;
         _connected = !DemoApiSession.offlineReadOnlyMode;
