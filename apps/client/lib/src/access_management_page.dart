@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
+import 'onboarding_settings_page.dart';
 
 class AccessManagementPage extends StatefulWidget {
   const AccessManagementPage({super.key});
@@ -199,6 +200,21 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                           style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF617780)),
                         ),
                         const SizedBox(height: 10),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            onPressed: _loading
+                                ? null
+                                : () => Navigator.of(context).push<void>(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => const OnboardingSettingsPage(),
+                                      ),
+                                    ),
+                            icon: const Icon(Icons.rule_folder_outlined),
+                            label: const Text('تنظیم مراحل اجباری ورود اولیه'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
