@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
 import 'asset_workbench_page.dart';
 import 'forms_documents_page.dart';
+import 'session_required_panel.dart';
 
 class WorkOrdersPage extends StatefulWidget {
   const WorkOrdersPage({super.key, this.typeFilter});
@@ -14,8 +15,6 @@ class WorkOrdersPage extends StatefulWidget {
 }
 
 class _WorkOrdersPageState extends State<WorkOrdersPage> {
-  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
-  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _sites = [];
@@ -47,35 +46,6 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    setState(() => _loading = true);
-    try {
-      final token = _tokenController.text.trim().isEmpty
-          ? await requestDevelopmentToken(
-              baseUrl: _baseUrlController.text,
-              username: 'demo-admin',
-              password: 'Demo-Only-2026!',
-            )
-          : _tokenController.text.trim();
-      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
-      _api = DemoApiSession.client;
-      _tokenController.text = token;
-      await _load();
-      _message('اتصال برقرار شد؛ دستورکارها دریافت شدند.');
-    } catch (error) {
-      _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
   }
 
   Future<void> _load() async {
@@ -1243,7 +1213,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               Expanded(
                 child: _api == null
                     ? const Center(
-                        child: Text('برای مدیریت درخواست‌ها به سرویس متصل شوید.'),
+                        child: SizedBox.shrink(),
                       )
                     : visibleOrders.isEmpty
                         ? Center(
@@ -1577,34 +1547,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         ),
       );
 
-  Widget _connectionPanel() => Card(
-        margin: const EdgeInsets.all(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('اتصال به سرور دمو'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _baseUrlController,
-                decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _tokenController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'توکن (برای ورود خودکار خالی بگذارید)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت دستورکارها'),
-              ),
-            ],
-          ),
-        ),
+  Widget _connectionPanel() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
       );
+
 }
