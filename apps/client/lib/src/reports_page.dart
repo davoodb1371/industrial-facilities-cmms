@@ -12,7 +12,6 @@ class ReportsPage extends StatefulWidget {
 }
 
 class _ReportsPageState extends State<ReportsPage> {
-
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
@@ -26,12 +25,18 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _restoreSession() async {
-    await DemoApiSession.restoreSession();
-    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
-    setState(() {
-      _api = DemoApiSession.client;
-    });
-    await _load();
+    if (mounted) setState(() => _loading = true);
+    try {
+      await DemoApiSession.restoreSession();
+      if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+      final api = DemoApiSession.client;
+      setState(() => _api = api);
+      await _load();
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _load() async {
@@ -52,10 +57,20 @@ class _ReportsPageState extends State<ReportsPage> {
         _duePlans = results[2];
       });
     } catch (error) {
-      _message(error.toString());
+      _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _errorText(Object error) =>
+      error is ApiException ? error.message : error.toString();
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(value)));
   }
 
   int _count(String status) =>
@@ -79,9 +94,10 @@ class _ReportsPageState extends State<ReportsPage> {
   double? get _pmCompletionRate {
     final pmOrders = _orders.where((order) =>
         order['workOrderType'] == 'preventive' &&
-        order['status'] != 'cancelled').toList();
+        order['status'] != 'cancelled');
     if (pmOrders.isEmpty) return null;
-    final completed = pmOrders.where((order) => order['status'] == 'completed').length;
+    final completed =
+        pmOrders.where((order) => order['status'] == 'completed').length;
     return completed * 100 / pmOrders.length;
   }
 
@@ -90,10 +106,164 @@ class _ReportsPageState extends State<ReportsPage> {
     return value == null ? '—' : value.toStringAsFixed(1) + '٪';
   }
 
-  void _message(String value) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
-  }
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: const Color(0xFFF3F6F8),
+          appBar: AppBar(
+            title: const Text('گزارش‌های مدیریتی'),
+            backgroundColor: const Color(0xFFF3F6F8),
+            surfaceTintColor: Colors.transparent,
+            actions: [
+              IconButton(
+                tooltip: 'به‌روزرسانی گزارش‌ها',
+                onPressed: _loading || _api == null ? null : _load,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+          body: SafeArea(
+            child: _api == null
+                ? _connectionPanel()
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth >= 940;
+                      final isTablet = constraints.maxWidth >= 650;
+                      final horizontal = isWide ? 30.0 : 16.0;
+                      final columns = isWide ? 4 : 2;
+                      return RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontal,
+                            18,
+                            horizontal,
+                            28,
+                          ),
+                          children: [
+                            const DashboardSectionTitle(
+                              title: 'وضعیت نگهداری و تعمیرات',
+                              subtitle:
+                                  'نمای مدیریتی بر اساس اطلاعات ثبت‌شده در سازمان',
+                            ),
+                            if (_loading) ...[
+                              const SizedBox(height: 4),
+                              const LinearProgressIndicator(),
+                              const SizedBox(height: 12),
+                            ],
+                            if (DemoApiSession.offlineReadOnlyMode) ...[
+                              const Card(
+                                color: Color(0xFFFFF3CD),
+                                child: ListTile(
+                                  dense: true,
+                                  leading: Icon(
+                                    Icons.cloud_off_outlined,
+                                    color: Color(0xFF795B00),
+                                  ),
+                                  title: Text('گزارش‌ها بر اساس آخرین داده ذخیره‌شده هستند.'),
+                                  subtitle: Text(
+                                    'برای مشاهده وضعیت به‌روز، اتصال سازمانی را برقرار کنید.',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            GridView.count(
+                              crossAxisCount: columns,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              childAspectRatio: isWide ? 1.7 : 1.35,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                DashboardMetricCard(
+                                  title: 'کل تجهیزات',
+                                  value: _assets.length.toString(),
+                                  icon: Icons.precision_manufacturing_rounded,
+                                  accent: const Color(0xFF197C83),
+                                  caption: 'دارایی‌های ثبت‌شده',
+                                ),
+                                DashboardMetricCard(
+                                  title: 'تجهیزات مهم',
+                                  value: _criticalAssets.toString(),
+                                  icon: Icons.warning_amber_rounded,
+                                  accent: const Color(0xFFB95C52),
+                                  caption: 'اهمیت زیاد و بحرانی',
+                                ),
+                                DashboardMetricCard(
+                                  title: 'دستورکار باز',
+                                  value: _openOrders.toString(),
+                                  icon: Icons.assignment_late_rounded,
+                                  accent: const Color(0xFFD18B32),
+                                  caption: 'نیازمند پیگیری',
+                                ),
+                                DashboardMetricCard(
+                                  title: 'تکمیل PM',
+                                  value: _pmRateLabel,
+                                  icon: Icons.event_available_rounded,
+                                  accent: const Color(0xFF537BA8),
+                                  caption: 'از دستورکارهای PM ثبت‌شده',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 26),
+                            DashboardSectionTitle(
+                              title: 'ترکیب وضعیت دستورکارها',
+                              subtitle: _orders.length.toString() +
+                                  ' دستورکار در محدوده داده‌های دریافت‌شده',
+                              trailing: Text(
+                                _duePlans.length.toString() + ' برنامه سررسیدشده',
+                                style: const TextStyle(
+                                  color: Color(0xFF718790),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (isTablet)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: _statusPanel()),
+                                  const SizedBox(width: 14),
+                                  Expanded(child: _typePanel()),
+                                ],
+                              )
+                            else ...[
+                              _statusPanel(),
+                              const SizedBox(height: 14),
+                              _typePanel(),
+                            ],
+                            const SizedBox(height: 18),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE8EFF2),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                'تعداد کارهای اصلاحی و اضطراری: ' +
+                                    _breakdownOrders.toString() +
+                                    '  •  برنامه‌های سررسیدشده: ' +
+                                    _duePlans.length.toString(),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFF607D88),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      );
 
   Widget _connectionPanel() => SessionRequiredPanel(
         loading: _loading,
@@ -101,84 +271,29 @@ class _ReportsPageState extends State<ReportsPage> {
         title: 'نشست سازمانی برای گزارش‌ها در دسترس نیست',
       );
 
-
-  Widget _reportHero(bool isWide) => Container(
-        padding: EdgeInsets.all(isWide ? 27 : 21),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF102E3B), Color(0xFF0D5961), Color(0xFF117C76)],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-          ),
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'DABERIA  |  ENGINEERING OPERATIONS',
-                    style: TextStyle(
-                      color: Color(0xFFC9D2F1),
-                      letterSpacing: 1.1,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 13),
-                  Text(
-                    'گزارش مهندسی عملیات\nتجهیزات و دستورکارها',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      height: 1.35,
-                      fontSize: isWide ? 27 : 22,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'نمای وضعیت اجرا، حجم کار و برنامه‌های نگهداری ثبت‌شده',
-                    style: TextStyle(color: Color(0xFFD7DDEB), fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              width: isWide ? 95 : 65,
-              height: isWide ? 95 : 65,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withValues(alpha: .18)),
-              ),
-              child: Icon(
-                Icons.query_stats_rounded,
-                size: isWide ? 55 : 39,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      );
-
   Widget _statusPanel() => DashboardChartPanel(
-        title: 'توزیع وضعیت دستورکارها',
-        subtitle: 'مقایسه وضعیت عملیات جاری',
+        title: 'وضعیت دستورکارها',
+        subtitle: 'توزیع کارهای جاری و تکمیل‌شده',
         child: DashboardDonutChart(
           values: [
             DonutDatum('باز', _count('open'), const Color(0xFFD59A42)),
             DonutDatum('ارجاع‌شده', _count('assigned'), const Color(0xFF5688BC)),
-            DonutDatum('در حال اجرا', _count('inProgress'), const Color(0xFF15918B)),
-            DonutDatum('تکمیل‌شده', _count('completed'), const Color(0xFF74A77D)),
+            DonutDatum(
+              'در حال اجرا',
+              _count('inProgress'),
+              const Color(0xFF15918B),
+            ),
+            DonutDatum(
+              'تکمیل‌شده',
+              _count('completed'),
+              const Color(0xFF74A77D),
+            ),
           ],
         ),
       );
 
   Widget _typePanel() => DashboardChartPanel(
-        title: 'ترکیب نوع فعالیت',
+        title: 'نوع فعالیت',
         subtitle: 'حجم کار نگهداری و تعمیرات',
         child: DashboardBarChart(
           values: [
@@ -189,19 +304,24 @@ class _ReportsPageState extends State<ReportsPage> {
             ),
             StatusBarDatum(
               'پیشگیرانه',
-              _orders.where((order) => order['workOrderType'] == 'preventive').length,
+              _orders
+                  .where((order) => order['workOrderType'] == 'preventive')
+                  .length,
               const Color(0xFF4779B9),
             ),
             StatusBarDatum(
               'بازرسی',
-              _orders.where((order) => order['workOrderType'] == 'inspection').length,
+              _orders
+                  .where((order) => order['workOrderType'] == 'inspection')
+                  .length,
               const Color(0xFF15918B),
             ),
             StatusBarDatum(
               'اضطراری و اورهال',
-              _orders.where((order) =>
-                  order['workOrderType'] == 'emergency' ||
-                  order['workOrderType'] == 'overhaul').length,
+              _orders.where((order) {
+                final type = order['workOrderType'];
+                return type == 'emergency' || type == 'overhaul';
+              }).length,
               const Color(0xFFB95C52),
             ),
           ],
