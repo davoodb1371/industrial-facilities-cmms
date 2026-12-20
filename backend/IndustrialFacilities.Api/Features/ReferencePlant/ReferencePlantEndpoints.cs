@@ -192,6 +192,8 @@ public static class ReferencePlantEndpoints
                             options = field.Options
                         }),
                         hasStandardMaintenance = cadences.Length > 0 && forms.Length > 0,
+                        dailyOperatorRound = equipment?.DailyRound ?? false,
+                        overhaulEngineeringReview = equipment?.OverhaulReview ?? false,
                         suggestedMaintenanceCount = cadences.Length,
                         suggestedFormCount = forms.Length,
                         recommendedSystemComponents = GetRecommendedSystemComponents(family.Code, type.Code),
