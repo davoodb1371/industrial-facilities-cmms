@@ -270,7 +270,7 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
       - name: Build Windows desktop
-        run: flutter build windows --release --dart-define=DABERIA_ALLOW_LOCAL_DEMO=true
+        run: flutter build windows --release --dart-define=DABERIA_ALLOW_LOCAL_DEMO=true --dart-define=DABERIA_DEMO_USERNAME=demo-admin --dart-define=DABERIA_DEMO_PASSWORD=Demo-Only-2026!
       - name: Bundle Microsoft Visual C++ runtime libraries
         shell: pwsh
         run: |
