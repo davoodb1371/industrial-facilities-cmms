@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'asset_workbench_page.dart';
 import 'api_client.dart';
 import 'equipment_starter_catalog.dart';
+import 'equipment_structure_page.dart';
 
 class AssetRegistryPage extends StatefulWidget {
-  const AssetRegistryPage({super.key});
+  const AssetRegistryPage({super.key, this.initialParentAssetId});
+
+  final String? initialParentAssetId;
 
   @override
   State<AssetRegistryPage> createState() => _AssetRegistryPageState();
@@ -1147,7 +1150,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     query.dispose();
     if (selected == null || !mounted) return;
     if (selected['manual'] == true) {
-      await _createAsset();
+      await _createAsset(initialParentAssetId: widget.initialParentAssetId);
       return;
     }
 
@@ -1173,6 +1176,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       initialTypeId: selection['typeId'],
       suggestedName: selected['name'].toString(),
       installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
+      suggestedMaintenance: (selected['suggestedMaintenance'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(),
+      suggestedForms: (selected['suggestedForms'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(),
+      initialParentAssetId: widget.initialParentAssetId,
     );
   }
 
@@ -1181,6 +1191,9 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     String? initialTypeId,
     String? suggestedName,
     bool installStandardMaintenanceAfterCreate = false,
+    List<Map<String, dynamic>> suggestedMaintenance = const [],
+    List<Map<String, dynamic>> suggestedForms = const [],
+    String? initialParentAssetId,
   }) async {
     final api = _api;
     if (api == null) {
@@ -1215,12 +1228,19 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final specificationControllers = <String, TextEditingController>{};
     final booleanValues = <String, bool>{};
     final enumValues = <String, String?>{};
-    var siteId = _sites.first['id'].toString();
+    Map<String, dynamic>? initialParent;
+    for (final item in _assets) {
+      if (item['id'].toString() == initialParentAssetId) {
+        initialParent = item;
+        break;
+      }
+    }
+    var siteId = initialParent?['siteId']?.toString() ?? _sites.first['id'].toString();
     var locations = _locations
         .where((location) => location['siteId'].toString() == siteId)
         .toList();
     String? functionalLocationId;
-    String? parentAssetId;
+    String? parentAssetId = initialParent?['id']?.toString();
     var criticality = 'medium';
     var status = 'inService';
     var loadingTypes = false;
@@ -1631,46 +1651,119 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           return;
         }
 
-        final installPackage = await showDialog<bool>(
+        final packageChoice = await showDialog<Map<String, dynamic>>(
           context: context,
-          builder: (dialogContext) => Directionality(
-            textDirection: TextDirection.rtl,
-            child: AlertDialog(
-              title: const Text('بسته نگهداری مرجع را اضافه کنم؟'),
-              content: Text(
-                'برای «${body['name']}» می‌توان برنامه‌های PM و فرم‌های اجرایی مرتبط با نوع ${suggestedName ?? 'تجهیز'} را از کتابخانه مرجع نصب کرد. این کار هیچ دستورکاری صادر نمی‌کند؛ تناوب‌ها و حدود پذیرش باید پیش از اجرا با دفترچه OEM و شرایط کارخانه تأیید شوند.',
-                style: const TextStyle(height: 1.7),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('فعلاً نه'),
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) {
+              final planSelection = <String, bool>{
+                for (final item in suggestedMaintenance) item['code'].toString(): true,
+              };
+              final formSelection = <String, bool>{
+                for (final item in suggestedForms) item['code'].toString(): true,
+              };
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: AlertDialog(
+                  title: const Text('پیشنهادهای مرجع برای این تجهیز'),
+                  content: SizedBox(
+                    width: 620,
+                    height: 520,
+                    child: ListView(
+                      children: [
+                        Text(
+                          'برای «${body['name']}» این برنامه‌ها و قالب‌ها برای نوع ${suggestedName ?? 'تجهیز'} پیشنهاد شده‌اند. چیزی به‌صورت خودکار نصب نمی‌شود؛ موارد دلخواه را انتخاب کنید. بعد از ورود به پرونده تجهیز می‌توانید برنامه‌ها را بازبینی و ویرایش کنید.',
+                          style: const TextStyle(height: 1.7),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text('برنامه‌های نگهداری پیشنهادی',
+                            style: TextStyle(fontWeight: FontWeight.w900)),
+                        if (suggestedMaintenance.isEmpty)
+                          const Text('برنامه مرجعی برای این نوع تعریف نشده است.'),
+                        for (final item in suggestedMaintenance)
+                          CheckboxListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            value: planSelection[item['code'].toString()] ?? false,
+                            title: Text(item['title'].toString()),
+                            subtitle: Text(
+                              '${item['intervalValue'] ?? 1} ${_referenceFrequencyLabel(item['frequency'])}'
+                              '${item['isOverhaulReview'] == true ? ' • بازنگری مهندسی اورهال' : ''}',
+                            ),
+                            onChanged: (value) => setDialogState(() =>
+                                planSelection[item['code'].toString()] = value == true),
+                          ),
+                        const Divider(),
+                        const Text('قالب‌های بازرسی و اجرایی',
+                            style: TextStyle(fontWeight: FontWeight.w900)),
+                        if (suggestedForms.isEmpty)
+                          const Text('قالب مرجعی برای این نوع تعریف نشده است.'),
+                        for (final item in suggestedForms)
+                          CheckboxListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            value: formSelection[item['code'].toString()] ?? false,
+                            title: Text(item['title'].toString()),
+                            subtitle: Text('${item['category'] ?? 'قالب اجرایی'}'),
+                            onChanged: (value) => setDialogState(() =>
+                                formSelection[item['code'].toString()] = value == true),
+                          ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'این الگوها نقطه شروع هستند، نه دستور تأییدشده OEM. پیش از اجرا، تناوب و معیارها را با مدل/سریال و شرایط واقعی سایت تطبیق دهید. نصب، هیچ دستورکاری صادر نمی‌کند.',
+                          style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF8A6B36)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('فعلاً بعداً'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => Navigator.pop(dialogContext, {
+                        'planCodes': suggestedMaintenance.map((x) => x['code'].toString()).toList(),
+                        'formCodes': suggestedForms.map((x) => x['code'].toString()).toList(),
+                      }),
+                      child: const Text('بارگذاری همه'),
+                    ),
+                    FilledButton(
+                      onPressed: () {
+                        final plans = planSelection.entries.where((x) => x.value).map((x) => x.key).toList();
+                        final forms = formSelection.entries.where((x) => x.value).map((x) => x.key).toList();
+                        if (plans.isEmpty && forms.isEmpty) return;
+                        Navigator.pop(dialogContext, {'planCodes': plans, 'formCodes': forms});
+                      },
+                      child: const Text('بارگذاری موارد انتخاب‌شده'),
+                    ),
+                  ],
                 ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('نصب برنامه‌ها و فرم‌های مرجع'),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         );
 
-        if (installPackage == true && mounted) {
+        if (packageChoice != null && mounted) {
           setState(() => _loading = true);
           try {
-            final result = await api.installStandardMaintenanceForAsset(assetId);
+            final planCodes = (packageChoice['planCodes'] as List? ?? const [])
+                .map((value) => value.toString()).toList();
+            final formCodes = (packageChoice['formCodes'] as List? ?? const [])
+                .map((value) => value.toString()).toList();
+            final result = await api.installStandardMaintenanceForAsset(
+              assetId,
+              planCodes: planCodes,
+              formCodes: formCodes,
+            );
             final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
             final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
             final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
             _message(
-              'بسته مرجع نصب شد: $plansCreated برنامه PM و $formsCreated قالب اجرایی؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است. تناوب و دستورالعمل را مسئول فنی تأیید کند.',
+              'موارد انتخابی به تجهیز افزوده شد: $plansCreated برنامه و $formsCreated قالب؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است.',
             );
             await _load();
           } catch (error) {
-            _message(
-              'شناسنامه تجهیز ثبت شده، اما نصب بسته مرجع انجام نشد. از صفحه تجهیز دوباره تلاش کنید. ' +
-                  _errorText(error),
-            );
+            _message('تجهیز ثبت شد، اما دریافت الگوها انجام نشد: ' + _errorText(error));
           } finally {
             if (mounted) setState(() => _loading = false);
           }
@@ -1801,7 +1894,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   if (value == 'manualAsset') _createAsset();
                   if (value == 'family') _createFamily();
                   if (value == 'type') _createType();
-                  if (value == 'catalog') _installStarterCatalog();
+                  if (value == 'structure') {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(builder: (_) => const EquipmentStructurePage()),
+                    ).then((_) => _load());
+                  }
                   if (value == 'location') _createFunctionalLocation();
                 },
                 itemBuilder: (context) => const [
@@ -1838,10 +1935,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     ),
                   ),
                   PopupMenuItem(
-                    value: 'catalog',
+                    value: 'structure',
                     child: ListTile(
-                      leading: Icon(Icons.post_add),
-                      title: Text('افزودن کتابخانه پایه تجهیزات'),
+                      leading: Icon(Icons.account_tree_outlined),
+                      title: Text('درخت تجهیزات و BOM'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),

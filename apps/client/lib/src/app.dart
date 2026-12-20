@@ -6,11 +6,10 @@ import 'access_management_page.dart';
 import 'api_client.dart';
 import 'oidc_auth_service.dart';
 import 'asset_registry_page.dart';
+import 'equipment_structure_page.dart';
+import 'onboarding_guide_page.dart';
 import 'dashboard_visuals.dart';
-import 'forms_documents_page.dart';
-import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
-import 'reference_plant_page.dart';
 import 'work_orders_page.dart';
 
 class AppHomePage extends StatefulWidget {
@@ -29,6 +28,7 @@ class _AppHomePageState extends State<AppHomePage> {
   DateTime? _lastUpdated;
   bool _sessionAvailable = false;
   bool _authBusy = false;
+  bool _onboardingEvaluated = false;
   String? _authError;
   final TextEditingController _issuerController = TextEditingController();
 
@@ -46,6 +46,7 @@ class _AppHomePageState extends State<AppHomePage> {
     if (restored) {
       if (_issuerController.text.trim().isEmpty) _issuerController.text = DemoApiSession.baseUrl;
       await _loadDashboard();
+      await _openOnboardingIfNeeded();
     }
   }
 
@@ -62,6 +63,7 @@ class _AppHomePageState extends State<AppHomePage> {
       if (!mounted) return;
       setState(() => _sessionAvailable = true);
       await _loadDashboard();
+      await _openOnboardingIfNeeded();
     } catch (error) {
       if (mounted) setState(() => _authError = error.toString());
     } finally {
@@ -86,10 +88,37 @@ class _AppHomePageState extends State<AppHomePage> {
       if (!mounted) return;
       setState(() => _sessionAvailable = true);
       await _loadDashboard();
+      await _openOnboardingIfNeeded();
     } catch (error) {
       if (mounted) setState(() => _authError = error.toString());
     } finally {
       if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
+  Future<void> _openOnboardingIfNeeded() async {
+    if (!mounted || !_sessionAvailable || _onboardingEvaluated) return;
+    _onboardingEvaluated = true;
+    try {
+      final setup = await DemoApiSession.client.getOnboardingSetup();
+      if (!mounted) return;
+      final required = (setup['requiredSteps'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toSet();
+      final completed = (setup['completedSteps'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toSet();
+      if (required.any((step) => !completed.contains(step))) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const OnboardingGuidePage(),
+          ),
+        );
+        if (mounted) await _loadDashboard();
+      }
+    } catch (_) {
+      // The guide remains available from the dashboard if the onboarding API is temporarily unavailable.
+      _onboardingEvaluated = false;
     }
   }
 
@@ -437,18 +466,18 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.factory_rounded,
-                                title: 'کارخانه مرجع',
-                                subtitle: 'نصب بانک جامع تجهیزات، PM و فرم‌های آماده',
+                                icon: Icons.account_tree_rounded,
+                                title: 'درخت تجهیزات و BOM',
+                                subtitle: 'ساختار زیرتجهیزات و قطعات هر دارایی',
                                 accent: const Color(0xFF0D7778),
-                                onTap: () => _openReferencePlant(context),
+                                onTap: () => _open(context, const EquipmentStructurePage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.calendar_month_rounded,
-                                title: 'برنامه نگهداری',
-                                subtitle: 'برنامه، سررسید و تولید کار',
+                                icon: Icons.menu_book_rounded,
+                                title: 'راهنمای راه‌اندازی',
+                                subtitle: 'مراحل اجباری سازمان و آموزش شروع کار',
                                 accent: const Color(0xFF4779B9),
-                                onTap: () => _open(context, const PreventiveMaintenancePage()),
+                                onTap: () => _open(context, const OnboardingGuidePage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.assignment_rounded,
@@ -458,28 +487,11 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.handyman_rounded,
-                                title: 'تعمیرات و اورهال',
-                                subtitle: 'تعمیرات اساسی و توقف برنامه‌ریزی‌شده',
-                                accent: const Color(0xFFB95C52),
-                                onTap: () => _open(
-                                  context,
-                                  const WorkOrdersPage(typeFilter: 'overhaul'),
-                                ),
-                              ),
-                              _ModuleCard(
                                 icon: Icons.analytics_rounded,
                                 title: 'گزارش‌های مدیریتی',
                                 subtitle: 'شاخص‌ها و تحلیل عملکرد',
                                 accent: const Color(0xFF7864A8),
                                 onTap: () => _open(context, const ReportsPage()),
-                              ),
-                              _ModuleCard(
-                                icon: Icons.fact_check_rounded,
-                                title: 'فرم‌های اجرایی و سوابق',
-                                subtitle: 'قالب‌های بازرسی و سرویس، گزارش اجرا و چاپ A4',
-                                accent: const Color(0xFF528A69),
-                                onTap: () => _open(context, const FormsDocumentsPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.admin_panel_settings_rounded,
@@ -502,13 +514,6 @@ class _AppHomePageState extends State<AppHomePage> {
           ),
         ),
       );
-
-  Future<void> _openReferencePlant(BuildContext context) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ReferencePlantPage()),
-    );
-    if (mounted) await _loadDashboard();
-  }
 
   Widget _emptyPlantSetupCard(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),

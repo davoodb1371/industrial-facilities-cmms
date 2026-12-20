@@ -36,9 +36,8 @@ public static class AssetBomEndpoints
         var items = await db.AssetBomItems.AsNoTracking()
             .Where(item => item.TenantId == actor.TenantId && item.AssetId == assetId)
             .OrderBy(item => item.ItemCode)
-            .Select(item => ToResponse(item))
             .ToListAsync(cancellationToken);
-        return Results.Ok(items);
+        return Results.Ok(items.Select(ToResponse).ToArray());
     }
 
     private static async Task<IResult> CreateItem(

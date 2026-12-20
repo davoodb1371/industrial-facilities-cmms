@@ -450,12 +450,70 @@ class PreventiveMaintenanceApiClient {
       _getList('/api/v1/preventive-maintenance/assets');
 
   Future<Map<String, dynamic>> installStandardMaintenanceForAsset(
-    String assetId,
-  ) async => _asMap(await _request(
+    String assetId, {
+    List<String>? planCodes,
+    List<String>? formCodes,
+  }) async => _asMap(await _request(
         'POST',
         '/api/v1/reference-plant/assets/' + assetId + '/install-maintenance',
-        body: const {},
+        body: {
+          if (planCodes != null) 'planCodes': planCodes,
+          if (formCodes != null) 'formCodes': formCodes,
+        },
       ));
+
+  Future<Map<String, dynamic>> getOnboardingSetup() =>
+      _asMap(await _request('GET', '/api/v1/onboarding/setup'));
+
+  Future<Map<String, dynamic>> saveOnboardingPolicy(
+    List<String> requiredSteps,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/onboarding/policy',
+        body: {'requiredSteps': requiredSteps},
+      ));
+
+  Future<Map<String, dynamic>> saveOnboardingProgress(
+    List<String> completedSteps,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/onboarding/progress',
+        body: {'completedSteps': completedSteps},
+      ));
+
+  Future<List<Map<String, dynamic>>> listAssetBomItems(String assetId) =>
+      _getList('/api/v1/assets/' + assetId + '/bom');
+
+  Future<Map<String, dynamic>> createAssetBomItem(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async => _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/bom',
+        body: body,
+      ));
+
+  Future<Map<String, dynamic>> updateAssetBomItem(
+    String assetId,
+    String itemId,
+    Map<String, dynamic> body,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/assets/' + assetId + '/bom/' + itemId,
+        body: body,
+      ));
+
+  Future<void> deleteAssetBomItem(
+    String assetId,
+    String itemId,
+    int expectedVersion,
+  ) async {
+    await _request(
+      'DELETE',
+      '/api/v1/assets/' + assetId + '/bom/' + itemId,
+      body: {'expectedVersion': expectedVersion},
+    );
+  }
 
   Future<List<Map<String, dynamic>>> listSites() =>
       _getList('/api/v1/sites');

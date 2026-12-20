@@ -1,6 +1,7 @@
 using System.Text.Json;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Domain.Enums;
 using IndustrialFacilities.Api.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,11 +65,11 @@ public static class OnboardingEndpoints
         var planCount = await db.PreventiveMaintenancePlans.CountAsync(
             item => item.TenantId == actor.TenantId && item.IsActive,
             cancellationToken);
-        var inspectionCount = await db.ControlledFormTemplates.CountAsync(
-            item => item.TenantId == actor.TenantId && item.IsActive,
+        var inspectionCount = await db.FormSubmissions.CountAsync(
+            item => item.TenantId == actor.TenantId,
             cancellationToken);
         var overhaulCount = await db.WorkOrders.CountAsync(
-            item => item.TenantId == actor.TenantId && item.WorkOrderType == Domain.Enums.WorkOrderType.Overhaul,
+            item => item.TenantId == actor.TenantId && item.WorkOrderType == WorkOrderType.Overhaul,
             cancellationToken);
         var workOrderCount = await db.WorkOrders.CountAsync(
             item => item.TenantId == actor.TenantId,

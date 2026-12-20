@@ -134,6 +134,7 @@ public static class ReferencePlantEndpoints
 
     private static async Task<IResult> InstallAssetMaintenanceLibraryAsync(
         Guid assetId,
+        InstallAssetMaintenanceRequest request,
         FacilitiesDbContext db,
         RequestActor actor,
         HttpContext httpContext,
@@ -180,14 +181,47 @@ public static class ReferencePlantEndpoints
         if (equipmentDefinition is null)
             return Results.Conflict(new { error = "برای این نوع تجهیز، الگوی تناوب نگهداری هنوز تعریف نشده است." });
 
-        var cadences = GetCadences(equipmentDefinition).ToArray();
-        if (cadences.Length == 0)
-            return Results.Conflict(new { error = "برای این نوع تجهیز هیچ برنامه دوره‌ای تعریف نشده است." });
+        var availableCadences = GetCadences(equipmentDefinition).ToArray();
+        var availablePlanCodes = availableCadences
+            .Select(item => item.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var requestedPlanCodes = request.PlanCodes is null
+            ? availablePlanCodes
+            : request.PlanCodes
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknownPlanCodes = requestedPlanCodes
+            .Where(value => !availablePlanCodes.Contains(value))
+            .ToArray();
+        if (unknownPlanCodes.Length > 0)
+            return Results.BadRequest(new { error = "کد برنامه مرجع نامعتبر است: " + string.Join(", ", unknownPlanCodes) });
+
+        var cadences = availableCadences
+            .Where(item => requestedPlanCodes.Contains(item.Code))
+            .ToArray();
+        var availableFormDefinitions = GetFormDefinitions([typeDefinition])
+            .GroupBy(item => item.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var requestedFormCodes = request.FormCodes is null
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : request.FormCodes
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknownFormCodes = requestedFormCodes
+            .Where(value => !availableFormDefinitions.ContainsKey(value))
+            .ToArray();
+        if (unknownFormCodes.Length > 0)
+            return Results.BadRequest(new { error = "کد قالب مرجع نامعتبر است: " + string.Join(", ", unknownFormCodes) });
+
+        var requiredFormCodes = cadences.Select(item => item.FormCode)
+            .Concat(requestedFormCodes)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (cadences.Length == 0 && requiredFormCodes.Count == 0)
+            return Results.BadRequest(new { error = "حداقل یک برنامه یا قالب مرجع باید انتخاب شود." });
 
         var today = PlantToday(site.TimeZoneId);
-        var requiredFormCodes = cadences.Select(x => x.FormCode)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
@@ -198,10 +232,9 @@ public static class ReferencePlantEndpoints
         var existingForms = await db.ControlledFormTemplates
             .Where(x => x.TenantId == actor.TenantId)
             .ToListAsync(cancellationToken);
-        var definitionsByCode = GetFormDefinitions([typeDefinition])
-            .Where(x => requiredFormCodes.Contains(x.Code))
-            .GroupBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
+        var definitionsByCode = availableFormDefinitions
+            .Where(entry => requiredFormCodes.Contains(entry.Key))
+            .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         var activeFormByCode = new Dictionary<string, ControlledFormTemplate>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var formCode in requiredFormCodes)
@@ -1194,6 +1227,10 @@ public sealed record ReferencePlantInstallRequest(
     string[]? FamilyCodes,
     bool IncludeMaintenancePlans = true,
     bool IncludeForms = true);
+
+public sealed record InstallAssetMaintenanceRequest(
+    string[]? PlanCodes = null,
+    string[]? FormCodes = null);
 
 public sealed record ReferenceAssetMaintenanceInstallResponse(
     Guid AssetId,
