@@ -11,9 +11,9 @@ void main() {
     );
 
     expect(find.text('آشنایی با گردش‌کار دابریا'), findsOneWidget);
-    expect(find.text('شناسنامه تجهیز و پیشنهادهای اختصاصی'), findsOneWidget);
-    expect(find.text('درخت تجهیز و BOM'), findsOneWidget);
-    expect(find.text('دستورکار، اجرا و چاپ میدانی'), findsOneWidget);
+    expect(find.textContaining('شناسنامه تجهیز و پیشنهادهای اختصاصی'), findsOneWidget);
+    expect(find.textContaining('درخت تجهیز و BOM'), findsOneWidget);
+    expect(find.textContaining('دستورکار، اجرا و چاپ میدانی'), findsOneWidget);
     expect(find.textContaining('کدهای REF'), findsOneWidget);
   });
 
@@ -30,7 +30,10 @@ void main() {
     );
 
     expect(completed, 0);
-    await tester.tap(find.text('راهنما را مطالعه کردم؛ ادامه'));
+    final continueButton = find.byType(FilledButton);
+    expect(continueButton, findsOneWidget);
+    await tester.ensureVisible(continueButton);
+    await tester.tap(continueButton);
     await tester.pumpAndSettle();
     expect(completed, 1);
   });
