@@ -114,9 +114,9 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
                       description: 'برای هر عضو نقش و دسترسی متناسب تعیین کنید. تغییرات، نتایج بازرسی، دستورکارها و سوابق تجهیز باید قابل ردیابی باشند.',
                     ),
                     const SizedBox(height: 8),
-                    Card(
-                      color: const Color(0xFFFFF5E5),
-                      child: const Padding(
+                    const Card(
+                      color: Color(0xFFFFF5E5),
+                      child: Padding(
                         padding: EdgeInsets.all(14),
                         child: Text(
                           'یادآوری مهندسی: پیشنهادهای مرجع و کدهای REF، دستورالعمل تأییدشده OEM یا شماره فنی قطعه نیستند. پیش از اجرا، آن‌ها را با مدارک سازنده، مشخصات واقعی تجهیز و الزامات سایت تطبیق دهید.',
