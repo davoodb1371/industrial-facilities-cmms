@@ -35,12 +35,6 @@ public static class ReferencePlantEndpoints
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallAssetMaintenanceLibrary");
-        endpoints.MapGet("/api/v1/reference-plant/assets/{assetId:guid}/bom-options", GetAssetBomOptions)
-            .RequireAuthorization(AuthenticationPolicies.AssetRead)
-            .WithName("GetAssetBomOptions");
-        endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-bom", InstallAssetBom)
-            .RequireAuthorization(AuthenticationPolicies.AssetWrite)
-            .WithName("InstallReferenceAssetBom");
         return endpoints;
     }
 
@@ -357,7 +351,7 @@ public static class ReferencePlantEndpoints
             }
 
             overrideByCode.TryGetValue(definition.Code, out var change);
-            var parentId = definition.ParentCode is null
+            Guid? parentId = definition.ParentCode is null
                 ? null
                 : idByCode.GetValueOrDefault(definition.ParentCode);
             var item = new AssetBillOfMaterialItem
