@@ -270,7 +270,7 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
       - name: Build Windows desktop
-        run: flutter build windows --release
+        run: flutter build windows --release --dart-define=DABERIA_ALLOW_LOCAL_DEMO=true
       - name: Bundle Microsoft Visual C++ runtime libraries
         shell: pwsh
         run: |
@@ -364,7 +364,7 @@ jobs:
       - name: Upload Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: daberia-windows-x64
+          name: daberia-windows-x64-demo-preview
           path: apps/client/build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 14
