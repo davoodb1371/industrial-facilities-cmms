@@ -706,6 +706,26 @@ class PreventiveMaintenanceApiClient {
         '/api/v1/reference-plant/assets/' + assetId + '/maintenance-options',
       ));
 
+  Future<Map<String, dynamic>> getReferenceBomOptions(String assetId) async =>
+      _asMap(await _request(
+        'GET',
+        '/api/v1/reference-plant/assets/' + assetId + '/bom-options',
+      ));
+
+  Future<Map<String, dynamic>> installReferenceBom(
+    String assetId, {
+    List<String>? selectedCodes,
+    List<Map<String, dynamic>> overrides = const [],
+  }) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/reference-plant/assets/' + assetId + '/install-bom',
+        body: {
+          if (selectedCodes != null) 'selectedCodes': selectedCodes,
+          'overrides': overrides,
+        },
+      ));
+
   Future<Map<String, dynamic>> installReferencePlant({
     required String siteId,
     required List<String> familyCodes,
