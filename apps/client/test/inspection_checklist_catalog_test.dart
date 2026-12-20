@@ -36,8 +36,8 @@ void main() {
           expect(point['dataType'], 'enum');
           expect(point['required'], isTrue);
           expect(point['options'], InspectionChecklistCatalog.inspectionStates);
-          expect(point['instruction'], isNotEmpty);
-          expect(point['acceptanceCriteria'], isNotEmpty);
+          expect(point.containsKey('instruction'), isFalse);
+          expect(point.containsKey('acceptanceCriteria'), isFalse);
           expect(['minor', 'major', 'critical'], contains(point['severity']));
 
           final noteCode = point['noteField'].toString();
@@ -51,7 +51,7 @@ void main() {
       }
     });
 
-    test('compressor measurements carry engineering units and criteria', () {
+    test('compressor measurements keep engineering units without activity descriptions', () {
       final preset = InspectionChecklistCatalog.byId('screw-compressor');
       final measurements = preset.fields
           .where((field) => field['responseStyle'] == 'measurement')
@@ -63,8 +63,8 @@ void main() {
         containsAll(['bar', '°C', 'h']),
       );
       for (final measurement in measurements) {
-        expect(measurement['acceptanceCriteria'], isNotEmpty);
-        expect(measurement['instruction'], isNotEmpty);
+        expect(measurement.containsKey('instruction'), isFalse);
+        expect(measurement.containsKey('acceptanceCriteria'), isFalse);
       }
 
       expect(preset.applicableAssetTypeCodes, contains('SCREW-COMPRESSOR'));
@@ -101,7 +101,7 @@ void main() {
       }
     });
 
-    test('every new specialist checklist has documented inspection and measurement criteria', () {
+    test('specialist checklists keep typed fields without embedded activity descriptions', () {
       for (final id in [
         'gearbox',
         'industrial-fan',
@@ -119,16 +119,16 @@ void main() {
 
         expect(inspectionPoints, isNotEmpty, reason: id);
         for (final point in inspectionPoints) {
-          expect(point['instruction'], isNotEmpty, reason: point['code'].toString());
-          expect(point['acceptanceCriteria'], isNotEmpty, reason: point['code'].toString());
+          expect(point.containsKey('instruction'), isFalse, reason: point['code'].toString());
+          expect(point.containsKey('acceptanceCriteria'), isFalse, reason: point['code'].toString());
           expect(point['severity'], isIn(['minor', 'major', 'critical']));
         }
 
         for (final measurement in measurements) {
           expect(measurement['dataType'], 'decimal', reason: measurement['code'].toString());
           expect(measurement['unit'], isNotEmpty, reason: measurement['code'].toString());
-          expect(measurement['instruction'], isNotEmpty, reason: measurement['code'].toString());
-          expect(measurement['acceptanceCriteria'], isNotEmpty, reason: measurement['code'].toString());
+          expect(measurement.containsKey('instruction'), isFalse, reason: measurement['code'].toString());
+          expect(measurement.containsKey('acceptanceCriteria'), isFalse, reason: measurement['code'].toString());
         }
       }
     });
