@@ -4,7 +4,10 @@ import 'api_client.dart';
 import 'equipment_starter_catalog.dart';
 
 class AssetRegistryPage extends StatefulWidget {
-  const AssetRegistryPage({super.key});
+  const AssetRegistryPage({super.key, this.initialAction});
+
+  /// Optional onboarding action to open after the asset registry is loaded.
+  final String? initialAction;
 
   @override
   State<AssetRegistryPage> createState() => _AssetRegistryPageState();
@@ -23,6 +26,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>>? _referenceEquipmentCandidates;
   bool _loading = false;
   String _search = '';
+  bool _initialActionHandled = false;
 
   @override
   void initState() {
@@ -42,6 +46,24 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
+    await _runInitialAction();
+  }
+
+  Future<void> _runInitialAction() async {
+    if (_initialActionHandled || !mounted) return;
+    _initialActionHandled = true;
+    switch (widget.initialAction) {
+      case 'assistant':
+        await _createAssetWithAssistant();
+        break;
+      case 'functionalLocation':
+        if (_sites.isEmpty) {
+          _message('برای تعریف مکان عملکردی، ابتدا باید سایت سازمان در سرور ثبت شده باشد.');
+        } else {
+          await _createFunctionalLocation();
+        }
+        break;
+    }
   }
 
   @override
