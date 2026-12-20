@@ -53,6 +53,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (_initialActionHandled || !mounted) return;
     _initialActionHandled = true;
     switch (widget.initialAction) {
+      case 'site':
+        if (_sites.isEmpty) {
+          await _createSite();
+        } else {
+          _message('سایت فعال سازمان موجود است. برای ثبت سایت دیگر از بخش بانک تجهیزات اقدام کنید.');
+        }
+        break;
       case 'assistant':
         await _createAssetWithAssistant();
         break;
@@ -519,6 +526,100 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         'موارد ثبت‌شده حفظ شده‌اند. برای افزودن موارد باقی‌مانده دوباره اجرا کنید. ' +
             _errorText(error),
       );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createSite() async {
+    final api = _api;
+    if (api == null) return;
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final description = TextEditingController();
+    final timeZone = TextEditingController(text: 'Asia/Tehran');
+
+    final data = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعریف سایت کارخانه'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: code,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'کد سایت *',
+                      hintText: 'PLANT-01',
+                    ),
+                  ),
+                  TextField(
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'نام سایت *'),
+                  ),
+                  TextField(
+                    controller: description,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'شرح / محل سایت'),
+                  ),
+                  TextField(
+                    controller: timeZone,
+                    decoration: const InputDecoration(
+                      labelText: 'منطقه زمانی (IANA)',
+                      hintText: 'Asia/Tehran یا Europe/Berlin',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (code.text.trim().isEmpty ||
+                    name.text.trim().isEmpty ||
+                    timeZone.text.trim().isEmpty) {
+                  return;
+                }
+                Navigator.pop(dialogContext, {
+                  'code': code.text.trim().toUpperCase(),
+                  'name': name.text.trim(),
+                  'description': description.text.trim().isEmpty
+                      ? null
+                      : description.text.trim(),
+                  'timeZoneId': timeZone.text.trim(),
+                });
+              },
+              child: const Text('ثبت سایت'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    code.dispose();
+    name.dispose();
+    description.dispose();
+    timeZone.dispose();
+    if (data == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.createSite(data);
+      await _load();
+      _message('سایت کارخانه ثبت شد. اکنون می‌توانید مکان عملکردی و تجهیزات را تعریف کنید.');
+    } catch (error) {
+      _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
