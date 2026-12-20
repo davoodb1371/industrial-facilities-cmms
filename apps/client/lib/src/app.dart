@@ -306,7 +306,12 @@ class _AppHomePageState extends State<AppHomePage> {
           referenceMode: 'overhaul',
         );
       case 'workOrder':
-        return const WorkOrdersPage();
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'صدور اولین دستورکار',
+          description: 'ابتدا تجهیز واقعی را انتخاب کنید؛ دستورکار از پرونده همان تجهیز صادر و به آن متصل می‌شود.',
+          initialTabIndex: 3,
+        );
       case 'teamAccess':
         return const AccessManagementPage();
       default:
