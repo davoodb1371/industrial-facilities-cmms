@@ -634,10 +634,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             height: 480,
             child: ListView(
               children: [
-                Text(
-                  plan['description']?.toString() ?? 'شرح فعالیت وارد نشده است.',
-                  style: const TextStyle(height: 1.7),
-                ),
                 const Divider(height: 24),
                 Text(
                   template == null
@@ -1198,15 +1194,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               template?['title']?.toString() ?? 'فرم متصل: ندارد',
               style: const TextStyle(fontSize: 11, color: Color(0xFF536F7B)),
             ),
-            if ((plan['description']?.toString() ?? '').isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                plan['description'].toString(),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF71858E)),
-              ),
-            ],
             const Divider(height: 18),
             Wrap(
               spacing: 7,
