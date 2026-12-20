@@ -698,6 +698,14 @@ class PreventiveMaintenanceApiClient {
   Future<Map<String, dynamic>> getReferenceEquipmentCatalog() async =>
       _asMap(await _request('GET', '/api/v1/reference-plant/catalog'));
 
+  Future<Map<String, dynamic>> getReferenceMaintenanceOptions(
+    String assetId,
+  ) async =>
+      _asMap(await _request(
+        'GET',
+        '/api/v1/reference-plant/assets/' + assetId + '/maintenance-options',
+      ));
+
   Future<Map<String, dynamic>> installReferencePlant({
     required String siteId,
     required List<String> familyCodes,
