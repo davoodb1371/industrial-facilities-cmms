@@ -1209,27 +1209,34 @@ class PreventiveMaintenanceApiClient {
         }
       }
 
-      if (response.statusCode == 401 && allowDemoReauthentication) {
-        final renewed = DemoApiSession.canRefreshLocalDemo
-            ? await DemoApiSession.refreshLocalDemoSession()
-            : (DemoApiSession.oidcMode
-                ? await DemoApiSession.refreshOidcSession(
-                    rejectedAccessToken: requestAccessToken,
-                  )
-                : false);
-        if (renewed) {
-          bearerToken = DemoApiSession.bearerToken;
-          return await _request(
-            method,
-            path,
-            body: body,
-            idempotencyKey: operationKey,
-            allowDemoReauthentication: false,
-            allowOfflineQueue: allowOfflineQueue,
-          );
-        } else if (DemoApiSession.oidcMode) {
-          // A refresh failure is a session-expiry event, not a generic
-          // per-page API error. Let the app root return the user to sign-in.
+      if (response.statusCode == 401) {
+        if (allowDemoReauthentication) {
+          final renewed = DemoApiSession.canRefreshLocalDemo
+              ? await DemoApiSession.refreshLocalDemoSession()
+              : (DemoApiSession.oidcMode
+                  ? await DemoApiSession.refreshOidcSession(
+                      rejectedAccessToken: requestAccessToken,
+                    )
+                  : false);
+          if (renewed) {
+            bearerToken = DemoApiSession.bearerToken;
+            return await _request(
+              method,
+              path,
+              body: body,
+              idempotencyKey: operationKey,
+              allowDemoReauthentication: false,
+              allowOfflineQueue: allowOfflineQueue,
+            );
+          }
+        }
+
+        // Every final 401 (failed refresh or rejected replacement token) is
+        // handled centrally so no nested workspace traps the user on a dead
+        // session. The root shell coalesces concurrent notifications.
+        if (DemoApiSession.oidcMode ||
+            DemoApiSession.localDemoMode ||
+            DemoApiSession.bearerToken.isNotEmpty) {
           await DemoApiSession.notifySessionExpired();
         }
       }
