@@ -61,7 +61,10 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.017_TenantInvitations.sql"),
         new(
             "018_OnboardingAndAssetBom",
-            "IndustrialFacilities.Api.Data.Sql.018_OnboardingAndAssetBom.sql")
+            "IndustrialFacilities.Api.Data.Sql.018_OnboardingAndAssetBom.sql"),
+        new(
+            "019_TenantUserOnboardingProgress",
+            "IndustrialFacilities.Api.Data.Sql.019_TenantUserOnboardingProgress.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)
