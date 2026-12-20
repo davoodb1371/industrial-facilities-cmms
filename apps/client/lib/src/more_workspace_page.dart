@@ -1,20 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'access_management_page.dart';
+import 'forms_documents_page.dart';
+import 'maintenance_copilot_page.dart';
 import 'onboarding_settings_page.dart';
+import 'preventive_maintenance_page.dart';
+import 'reference_plant_page.dart';
 import 'reports_page.dart';
 
-/// A deliberately small home for secondary administration and reference tasks.
-/// The primary daily work stays in the persistent navigation destinations.
+/// Groups secondary product modules without duplicating the primary workflow
+/// navigation. Daily work remains one tap away in the persistent app shell.
 class MoreWorkspacePage extends StatelessWidget {
   const MoreWorkspacePage({
     super.key,
     required this.canManageOnboarding,
+    required this.assets,
+    required this.orders,
+    required this.duePlans,
+    required this.onDataChanged,
     required this.onOpen,
     required this.onSignOut,
   });
 
   final bool canManageOnboarding;
+  final List<Map<String, dynamic>> assets;
+  final List<Map<String, dynamic>> orders;
+  final List<Map<String, dynamic>> duePlans;
+  final Future<void> Function() onDataChanged;
   final ValueChanged<Widget> onOpen;
   final Future<void> Function() onSignOut;
 
@@ -24,7 +36,7 @@ class MoreWorkspacePage extends StatelessWidget {
         child: Scaffold(
           backgroundColor: const Color(0xFFF3F6F8),
           appBar: AppBar(
-            title: const Text('مدیریت و راهنما'),
+            title: const Text('بخش‌های تکمیلی'),
             backgroundColor: const Color(0xFFF3F6F8),
             surfaceTintColor: Colors.transparent,
           ),
@@ -33,39 +45,91 @@ class MoreWorkspacePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
               children: [
                 const Text(
-                  'بخش‌های مدیریتی',
+                  'برنامه‌ریزی و مستندات',
                   style: TextStyle(
                     color: Color(0xFF173E4A),
-                    fontSize: 22,
+                    fontSize: 17,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 const Text(
-                  'گزارش‌ها و تنظیمات سازمان در این بخش قرار دارند؛ کارهای روزانه در نوار اصلی باقی می‌مانند.',
+                  'ماژول‌های تخصصی در این بخش هستند؛ مسیرهای پرتکرار در نوار اصلی باقی می‌مانند.',
                   style: TextStyle(
                     color: Color(0xFF718790),
-                    fontSize: 12,
+                    fontSize: 11,
                     height: 1.7,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                _MoreActionTile(
+                  icon: Icons.event_repeat_rounded,
+                  title: 'برنامه PM و بازرسی',
+                  subtitle: 'برنامه‌ها و اقلام سررسیدشده برای تجهیزات سازمان',
+                  onTap: () => onOpen(const PreventiveMaintenancePage()),
+                ),
+                const SizedBox(height: 9),
+                _MoreActionTile(
+                  icon: Icons.fact_check_rounded,
+                  title: 'فرم‌ها و سوابق اجرایی',
+                  subtitle: 'چک‌لیست، فرم تکمیل‌شده و مدارک متصل به دستورکار',
+                  onTap: () => onOpen(const FormsDocumentsPage()),
+                ),
+                const SizedBox(height: 9),
+                _MoreActionTile(
+                  icon: Icons.factory_rounded,
+                  title: 'پیکربندی کارخانه و مرجع فنی',
+                  subtitle: 'ساختار سایت و افزودن انتخابی داده مرجع به تجهیزات',
+                  onTap: () => onOpen(const ReferencePlantPage()),
+                ),
+                const SizedBox(height: 26),
+                const Text(
+                  'تحلیل و مدیریت سازمان',
+                  style: TextStyle(
+                    color: Color(0xFF173E4A),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'گزارش‌ها و تنظیمات مدیریتی از عملیات روزانه جدا شده‌اند.',
+                  style: TextStyle(
+                    color: Color(0xFF718790),
+                    fontSize: 11,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 _MoreActionTile(
                   icon: Icons.analytics_rounded,
                   title: 'گزارش‌های مدیریتی',
                   subtitle: 'عملکرد دستورکارها، تجهیزات و برنامه‌های سررسیدشده',
                   onTap: () => onOpen(const ReportsPage()),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 9),
+                _MoreActionTile(
+                  icon: Icons.auto_awesome_rounded,
+                  title: 'دستیار مهندسی نگهداری',
+                  subtitle: 'تحلیل داده ثبت‌شده و پیشنهاد برای بازبینی کارشناس',
+                  onTap: () => onOpen(
+                    MaintenanceCopilotPage(
+                      assets: assets,
+                      orders: orders,
+                      duePlans: duePlans,
+                      onDataChanged: onDataChanged,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 9),
                 _MoreActionTile(
                   icon: Icons.admin_panel_settings_rounded,
                   title: 'کاربران و سطح دسترسی',
-                  subtitle: 'دعوت اعضا، نقش‌ها و مجوزهای سازمان',
+                  subtitle: 'اعضا، نقش‌ها و مجوزهای سازمان',
                   onTap: () => onOpen(const AccessManagementPage()),
                 ),
-                const SizedBox(height: 10),
                 if (canManageOnboarding) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 9),
                   _MoreActionTile(
                     icon: Icons.tune_rounded,
                     title: 'تنظیم مراحل راه‌اندازی',
