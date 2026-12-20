@@ -25,10 +25,22 @@ public static class ReferencePlantEndpoints
         endpoints.MapGet("/api/v1/reference-plant/assets/{assetId:guid}/maintenance-options", GetAssetMaintenanceOptions)
             .RequireAuthorization(AuthenticationPolicies.AssetRead)
             .WithName("GetAssetMaintenanceOptions");
+        endpoints.MapGet("/api/v1/reference-plant/assets/{assetId:guid}/bom-options", GetAssetBomOptions)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("GetAssetBomOptions");
+        endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-bom", InstallAssetBom)
+            .RequireAuthorization(AuthenticationPolicies.AssetWrite)
+            .WithName("InstallReferenceAssetBom");
         endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-maintenance", InstallAssetMaintenanceLibraryAsync)
             .RequireAuthorization(AuthenticationPolicies.WorkOrderWrite)
             .RequireAuthorization(AuthenticationPolicies.FormManage)
             .WithName("InstallAssetMaintenanceLibrary");
+        endpoints.MapGet("/api/v1/reference-plant/assets/{assetId:guid}/bom-options", GetAssetBomOptions)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("GetAssetBomOptions");
+        endpoints.MapPost("/api/v1/reference-plant/assets/{assetId:guid}/install-bom", InstallAssetBom)
+            .RequireAuthorization(AuthenticationPolicies.AssetWrite)
+            .WithName("InstallReferenceAssetBom");
         return endpoints;
     }
 
@@ -57,6 +69,90 @@ public static class ReferencePlantEndpoints
             ],
             _ => []
         };
+
+    private static ReferenceBomItemDefinition[] GetReferenceBomDefinitions(
+        string familyCode,
+        string typeCode)
+    {
+        var identity = (familyCode.ToUpperInvariant(), typeCode.ToUpperInvariant());
+        return identity switch
+        {
+            ("AIR", "SCREW-COMPRESSOR") or ("AIR", "RECIPROCATING-COMPRESSOR") or
+            ("AIR", "CENTRIFUGAL-COMPRESSOR") =>
+            [
+                new("PACKAGE", "REF-COMP-PACKAGE", "پکیج کمپرسور", null, 1m, "مجموعه", true, false),
+                new("AIREND", "REF-COMP-AIREND", "مجموعه تراکم / Airend", "PACKAGE", 1m, "مجموعه", true, false),
+                new("MOTOR", "REF-COMP-MOTOR", "محرک الکتریکی", "PACKAGE", 1m, "عدد", true, false),
+                new("LUBE", "REF-COMP-LUBE", "مجموعه روانکاری", "PACKAGE", 1m, "مجموعه", true, false),
+                new("OIL-FILTER", "REF-COMP-OIL-FILTER", "المان فیلتر روغن", "LUBE", 1m, "عدد", false, true),
+                new("SEPARATOR", "REF-COMP-SEPARATOR", "المان جداکننده روغن/هوا", "LUBE", 1m, "عدد", true, true),
+                new("AIR-FILTER", "REF-COMP-AIR-FILTER", "المان فیلتر هوای ورودی", "PACKAGE", 1m, "عدد", false, true),
+                new("COOLER", "REF-COMP-COOLER", "مجموعه خنک‌کن روغن/هوا", "PACKAGE", 1m, "مجموعه", true, false),
+                new("COUPLING", "REF-COMP-COUPLING", "کوپلینگ یا مجموعه انتقال قدرت", "PACKAGE", 1m, "مجموعه", true, false),
+                new("CONTROL", "REF-COMP-CONTROL", "کنترلر، حفاظت و ابزار دقیق", "PACKAGE", 1m, "مجموعه", true, false)
+            ],
+            ("ROT", "CENTRIFUGAL-PUMP") or ("HVAC", "HVAC-PUMP") or
+            ("BOI", "FEEDWATER-PUMP") or ("FIR", "FIRE-PUMP") =>
+            [
+                new("PUMP", "REF-PUMP-ASSEMBLY", "مجموعه پمپ", null, 1m, "مجموعه", true, false),
+                new("CASING", "REF-PUMP-CASING", "پوسته پمپ", "PUMP", 1m, "عدد", true, false),
+                new("IMPELLER", "REF-PUMP-IMPELLER", "پروانه", "PUMP", 1m, "عدد", true, false),
+                new("SHAFT", "REF-PUMP-SHAFT", "شفت", "PUMP", 1m, "عدد", true, false),
+                new("BEARING", "REF-PUMP-BEARING", "مجموعه یاتاقان/بلبرینگ", "PUMP", 1m, "مجموعه", true, false),
+                new("SEAL", "REF-PUMP-SEAL", "آب‌بند مکانیکی یا پکینگ", "PUMP", 1m, "مجموعه", true, true),
+                new("COUPLING", "REF-PUMP-COUPLING", "کوپلینگ و محافظ", "PUMP", 1m, "مجموعه", true, false),
+                new("DRIVER", "REF-PUMP-DRIVER", "محرک (الکتروموتور/موتور)", "PUMP", 1m, "عدد", true, false)
+            ],
+            ("ROT", "ELECTRIC-MOTOR") =>
+            [
+                new("MOTOR", "REF-MOTOR-ASSEMBLY", "مجموعه الکتروموتور", null, 1m, "مجموعه", true, false),
+                new("STATOR", "REF-MOTOR-STATOR", "استاتور و سیم‌پیچ", "MOTOR", 1m, "مجموعه", true, false),
+                new("ROTOR", "REF-MOTOR-ROTOR", "روتور و شفت", "MOTOR", 1m, "مجموعه", true, false),
+                new("BEARING", "REF-MOTOR-BEARING", "مجموعه یاتاقان‌ها", "MOTOR", 1m, "مجموعه", true, false),
+                new("FAN", "REF-MOTOR-FAN", "پروانه خنک‌کاری و کاور", "MOTOR", 1m, "مجموعه", false, false),
+                new("TERMINAL", "REF-MOTOR-TERMINAL", "جعبه ترمینال و اتصالات", "MOTOR", 1m, "مجموعه", true, false)
+            ],
+            ("ROT", "GEARBOX") =>
+            [
+                new("GEARBOX", "REF-GEARBOX-ASSEMBLY", "مجموعه گیربکس", null, 1m, "مجموعه", true, false),
+                new("CASE", "REF-GEARBOX-CASE", "پوسته و درپوش‌ها", "GEARBOX", 1m, "مجموعه", true, false),
+                new("GEARSET", "REF-GEARBOX-GEARSET", "مجموعه چرخ‌دنده‌ها", "GEARBOX", 1m, "مجموعه", true, false),
+                new("SHAFTS", "REF-GEARBOX-SHAFTS", "شفت‌های ورودی/خروجی", "GEARBOX", 1m, "مجموعه", true, false),
+                new("BEARINGS", "REF-GEARBOX-BEARINGS", "مجموعه یاتاقان‌ها", "GEARBOX", 1m, "مجموعه", true, false),
+                new("SEALS", "REF-GEARBOX-SEALS", "آب‌بندها و کاسه‌نمدها", "GEARBOX", 1m, "مجموعه", false, true),
+                new("LUBE", "REF-GEARBOX-LUBE", "متعلقات روانکاری و تنفس", "GEARBOX", 1m, "مجموعه", true, false)
+            ],
+            ("AIR", "AIR-DRYER") =>
+            [
+                new("DRYER", "REF-DRYER-ASSEMBLY", "مجموعه درایر", null, 1m, "مجموعه", true, false),
+                new("CORE", "REF-DRYER-CORE", "هسته تبریدی یا برج/بستر جذبی", "DRYER", 1m, "مجموعه", true, false),
+                new("PREFILTER", "REF-DRYER-PREFILTER", "فیلتر پیشین", "DRYER", 1m, "عدد", false, true),
+                new("AFTERFILTER", "REF-DRYER-AFTERFILTER", "فیلتر پسین", "DRYER", 1m, "عدد", false, true),
+                new("DRAIN", "REF-DRYER-DRAIN", "تخلیه‌کن کندانس", "DRYER", 1m, "مجموعه", true, false),
+                new("CONTROL", "REF-DRYER-CONTROL", "کنترلر و ابزار دقیق", "DRYER", 1m, "مجموعه", true, false)
+            ],
+            ("GEN", "DIESEL-GENERATOR") =>
+            [
+                new("GENSET", "REF-GENSET-ASSEMBLY", "مجموعه دیزل‌ژنراتور", null, 1m, "مجموعه", true, false),
+                new("ENGINE", "REF-GENSET-ENGINE", "موتور دیزل", "GENSET", 1m, "عدد", true, false),
+                new("ALTERNATOR", "REF-GENSET-ALTERNATOR", "آلترناتور", "GENSET", 1m, "عدد", true, false),
+                new("FUEL", "REF-GENSET-FUEL", "سامانه سوخت‌رسانی", "GENSET", 1m, "مجموعه", true, false),
+                new("COOLING", "REF-GENSET-COOLING", "سامانه خنک‌کاری", "GENSET", 1m, "مجموعه", true, false),
+                new("CONTROL", "REF-GENSET-CONTROL", "تابلو کنترل و حفاظت", "GENSET", 1m, "مجموعه", true, false),
+                new("BATTERY", "REF-GENSET-BATTERY", "باتری و شارژر", "GENSET", 1m, "مجموعه", true, false)
+            ],
+            ("HVAC", "CHILLER") =>
+            [
+                new("CHILLER", "REF-CHILLER-ASSEMBLY", "مجموعه چیلر", null, 1m, "مجموعه", true, false),
+                new("COMPRESSOR", "REF-CHILLER-COMPRESSOR", "مجموعه کمپرسور/تراکم", "CHILLER", 1m, "مجموعه", true, false),
+                new("EVAPORATOR", "REF-CHILLER-EVAPORATOR", "اواپراتور", "CHILLER", 1m, "مجموعه", true, false),
+                new("CONDENSER", "REF-CHILLER-CONDENSER", "کندانسور", "CHILLER", 1m, "مجموعه", true, false),
+                new("CONTROL", "REF-CHILLER-CONTROL", "تابلو کنترل و ابزار دقیق", "CHILLER", 1m, "مجموعه", true, false),
+                new("REFRIGERANT", "REF-CHILLER-REFRIGERANT", "فیلتر درایر و اجزای مدار مبرد", "CHILLER", 1m, "مجموعه", true, true)
+            ],
+            _ => []
+        };
+    }
 
     private static IResult GetReferenceCatalog()
     {
@@ -116,6 +212,205 @@ public static class ReferencePlantEndpoints
             families,
             source = "DABERIA reference equipment and maintenance catalog",
             note = "این فهرست فقط نوع‌ها و الگوهای مرجع را نمایش می‌دهد؛ هیچ تجهیز، برنامه PM، فرم یا دستورکاری ایجاد نمی‌کند."
+        });
+    }
+
+    private static async Task<IResult> GetAssetBomOptions(
+        Guid assetId,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var asset = await db.Assets.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == assetId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (asset is null) return Results.NotFound();
+
+        var assetType = await db.AssetTypes.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == asset.AssetTypeId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (assetType is null) return Results.Conflict(new { error = "نوع فنی تجهیز فعال نیست." });
+        var family = await db.AssetFamilies.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Id == assetType.AssetFamilyId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (family is null) return Results.Conflict(new { error = "خانواده فنی تجهیز پیدا نشد." });
+
+        var definitions = GetReferenceBomDefinitions(family.Code, assetType.Code);
+        var installedCodes = await db.AssetBillOfMaterialItems.AsNoTracking()
+            .Where(x => x.AssetId == assetId && x.TenantId == actor.TenantId && x.ReferenceSourceCode != null)
+            .Select(x => x.ReferenceSourceCode!)
+            .ToListAsync(cancellationToken);
+        var installed = installedCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return Results.Ok(new
+        {
+            assetId,
+            assetCode = asset.Code,
+            assetName = asset.Name,
+            assetType = assetType.Name,
+            hasExistingBom = await db.AssetBillOfMaterialItems.AnyAsync(
+                x => x.AssetId == assetId && x.TenantId == actor.TenantId, cancellationToken),
+            items = definitions.Select((item, index) => new
+            {
+                code = item.Code,
+                partNumber = item.PartNumber,
+                name = item.Name,
+                parentCode = item.ParentCode,
+                quantity = item.Quantity,
+                unit = item.Unit,
+                isCritical = item.IsCritical,
+                isConsumable = item.IsConsumable,
+                sortOrder = index,
+                isAlreadyInstalled = installed.Contains(item.Code)
+            }),
+            note = "این BOM یک الگوی عمومی اولیه است، نه فهرست قطعات OEM. کد REF شماره فنی سازنده نیست؛ شماره قطعه، مقدار، تعداد و زیرمجموعه‌ها باید با نقشه انفجاری، دفترچه و مدل/سریال تجهیز تطبیق داده شوند."
+        });
+    }
+
+    private static async Task<IResult> InstallAssetBom(
+        Guid assetId,
+        InstallReferenceBomRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var asset = await db.Assets.SingleOrDefaultAsync(
+            x => x.Id == assetId && x.TenantId == actor.TenantId &&
+                 x.Status != AssetStatus.Retired,
+            cancellationToken);
+        if (asset is null) return Results.NotFound();
+
+        var type = await db.AssetTypes.SingleOrDefaultAsync(
+            x => x.Id == asset.AssetTypeId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        if (type is null) return Results.Conflict(new { error = "نوع فنی تجهیز پیدا نشد." });
+        var family = await db.AssetFamilies.SingleAsync(
+            x => x.Id == type.AssetFamilyId && x.TenantId == actor.TenantId,
+            cancellationToken);
+        var definitions = GetReferenceBomDefinitions(family.Code, type.Code);
+        if (definitions.Length == 0)
+            return Results.Conflict(new { error = "برای این نوع تجهیز، الگوی BOM مرجع تعریف نشده است." });
+
+        var selected = request.SelectedCodes?
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Select(code => code.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (selected is { Count: 0 })
+            return Results.BadRequest(new { error = "برای نصب سفارشی دست‌کم یک قلم BOM انتخاب کنید." });
+
+        var allowed = definitions.Select(x => x.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknown = selected?.Where(code => !allowed.Contains(code)).ToArray() ?? [];
+        if (unknown.Length > 0)
+            return Results.BadRequest(new { error = "کد قلم مرجع نامعتبر است: " + string.Join(", ", unknown) });
+
+        // Selecting a child automatically includes its parent chain to preserve a valid tree.
+        if (selected is not null)
+        {
+            foreach (var definition in definitions)
+            {
+                if (!selected.Contains(definition.Code)) continue;
+                var parentCode = definition.ParentCode;
+                while (parentCode is not null)
+                {
+                    selected.Add(parentCode);
+                    parentCode = definitions.FirstOrDefault(x =>
+                        string.Equals(x.Code, parentCode, StringComparison.OrdinalIgnoreCase))?.ParentCode;
+                }
+            }
+        }
+
+        var overrides = request.Overrides ?? [];
+        var invalidOverride = overrides.FirstOrDefault(item =>
+            string.IsNullOrWhiteSpace(item.Code) ||
+            !allowed.Contains(item.Code) ||
+            (item.PartNumber is not null && (string.IsNullOrWhiteSpace(item.PartNumber) || item.PartNumber.Trim().Length > 80)) ||
+            (item.Name is not null && (string.IsNullOrWhiteSpace(item.Name) || item.Name.Trim().Length > 180)) ||
+            (item.Quantity.HasValue && (item.Quantity.Value <= 0 || item.Quantity.Value > 1_000_000_000m)) ||
+            (item.Unit is not null && (string.IsNullOrWhiteSpace(item.Unit) || item.Unit.Trim().Length > 24)));
+        if (invalidOverride is not null)
+            return Results.BadRequest(new { error = "یکی از اصلاحات BOM مرجع نامعتبر است؛ شماره فنی، عنوان، مقدار و واحد را بررسی کنید." });
+
+        var existingItems = await db.AssetBillOfMaterialItems
+            .Where(x => x.AssetId == assetId && x.TenantId == actor.TenantId)
+            .ToListAsync(cancellationToken);
+        var existingCodes = existingItems
+            .Where(x => x.ReferenceSourceCode != null)
+            .Select(x => x.ReferenceSourceCode!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var idByCode = existingItems
+            .Where(x => x.ReferenceSourceCode != null)
+            .ToDictionary(x => x.ReferenceSourceCode!, x => x.Id, StringComparer.OrdinalIgnoreCase);
+        var createdCodes = new List<string>();
+        var skippedCodes = new List<string>();
+        var overrideByCode = overrides.ToDictionary(x => x.Code, StringComparer.OrdinalIgnoreCase);
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var definition in definitions)
+        {
+            if (selected is not null && !selected.Contains(definition.Code)) continue;
+            if (existingCodes.Contains(definition.Code))
+            {
+                skippedCodes.Add(definition.Code);
+                continue;
+            }
+
+            overrideByCode.TryGetValue(definition.Code, out var change);
+            var parentId = definition.ParentCode is null
+                ? null
+                : idByCode.GetValueOrDefault(definition.ParentCode);
+            var item = new AssetBillOfMaterialItem
+            {
+                Id = Guid.NewGuid(),
+                TenantId = actor.TenantId,
+                SiteId = asset.SiteId,
+                AssetId = assetId,
+                ParentItemId = parentId,
+                ReferenceSourceCode = definition.Code,
+                PartNumber = change?.PartNumber?.Trim() ?? definition.PartNumber,
+                Name = change?.Name?.Trim() ?? definition.Name,
+                Description = "الگوی مرجع عمومی؛ مشخصات و تطابق با OEM باید تأیید شود.",
+                Quantity = change?.Quantity ?? definition.Quantity,
+                Unit = change?.Unit?.Trim() ?? definition.Unit,
+                IsCritical = definition.IsCritical,
+                IsConsumable = definition.IsConsumable,
+                SortOrder = Array.IndexOf(definitions, definition),
+                CreatedAtUtc = now,
+                CreatedByUserId = actor.UserId,
+                UpdatedAtUtc = now,
+                UpdatedByUserId = actor.UserId,
+                Version = 1
+            };
+            db.AssetBillOfMaterialItems.Add(item);
+            idByCode[definition.Code] = item.Id;
+            createdCodes.Add(definition.Code);
+            db.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                TenantId = actor.TenantId,
+                ActorUserId = actor.UserId,
+                EntityType = "AssetBillOfMaterialItem",
+                EntityId = item.Id,
+                Action = "ImportedReference",
+                OccurredAtUtc = now,
+                CorrelationId = httpContext.TraceIdentifier,
+                DetailsJson = JsonSerializer.Serialize(new
+                {
+                    item.AssetId, item.ReferenceSourceCode, item.PartNumber, item.Name
+                })
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new
+        {
+            assetId,
+            created = createdCodes.Count,
+            skippedExisting = skippedCodes.Count,
+            createdCodes,
+            skippedCodes,
+            note = "کدهای REF شناسه مرجع موقت هستند و شماره فنی OEM محسوب نمی‌شوند؛ پیش از تأیید BOM آن‌ها را با مدارک سازنده تطبیق دهید."
         });
     }
 
@@ -1294,6 +1589,27 @@ public sealed record ReferencePlantInstallRequest(
     string[]? FamilyCodes,
     bool IncludeMaintenancePlans = true,
     bool IncludeForms = true);
+
+public sealed record ReferenceBomItemDefinition(
+    string Code,
+    string PartNumber,
+    string Name,
+    string? ParentCode,
+    decimal Quantity,
+    string Unit,
+    bool IsCritical,
+    bool IsConsumable);
+
+public sealed record InstallReferenceBomRequest(
+    string[]? SelectedCodes = null,
+    ReferenceBomInstallOverride[]? Overrides = null);
+
+public sealed record ReferenceBomInstallOverride(
+    string Code,
+    string? PartNumber = null,
+    string? Name = null,
+    decimal? Quantity = null,
+    string? Unit = null);
 
 public sealed record InstallAssetMaintenanceLibraryRequest(
     string[]? SelectedCadenceCodes = null,
