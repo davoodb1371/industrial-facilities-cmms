@@ -15,6 +15,7 @@ CREATE TABLE "AssetBillOfMaterialItems" (
     "AssetId" uuid NOT NULL,
     "ParentItemId" uuid,
     "LinkedAssetId" uuid,
+    "ReferenceSourceCode" character varying(100),
     "PartNumber" character varying(80) NOT NULL,
     "Name" character varying(180) NOT NULL,
     "Description" character varying(1000),
@@ -51,6 +52,9 @@ CREATE TABLE "AssetBillOfMaterialItems" (
 
 CREATE UNIQUE INDEX "IX_AssetBillOfMaterialItems_Id_TenantId_AssetId"
     ON "AssetBillOfMaterialItems" ("Id", "TenantId", "AssetId");
+CREATE UNIQUE INDEX "IX_AssetBillOfMaterialItems_TenantId_AssetId_ReferenceSourceCode"
+    ON "AssetBillOfMaterialItems" ("TenantId", "AssetId", "ReferenceSourceCode")
+    WHERE "ReferenceSourceCode" IS NOT NULL;
 CREATE INDEX "IX_AssetBillOfMaterialItems_TenantId_AssetId_SortOrder"
     ON "AssetBillOfMaterialItems" ("TenantId", "AssetId", "SortOrder");
 CREATE INDEX "IX_AssetBillOfMaterialItems_TenantId_PartNumber"
