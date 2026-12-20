@@ -48,6 +48,89 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Inspection_step_requires_a_form_linked_to_a_real_equipment_record()
+    {
+        using var familyResponse = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "ROT", name = "Rotating equipment" });
+        Assert.Equal(HttpStatusCode.Created, familyResponse.StatusCode);
+        using var familyDocument = JsonDocument.Parse(await familyResponse.Content.ReadAsStringAsync());
+        var familyId = familyDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var typeResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/asset-families/{familyId}/types",
+            new
+            {
+                code = "CENTRIFUGAL-PUMP",
+                name = "Centrifugal pump",
+                specificationSchema = new { fields = Array.Empty<object>() }
+            });
+        Assert.Equal(HttpStatusCode.Created, typeResponse.StatusCode);
+        using var typeDocument = JsonDocument.Parse(await typeResponse.Content.ReadAsStringAsync());
+        var assetTypeId = typeDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var assetResponse = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "P-ONBOARD-001",
+                name = "Onboarding test pump",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                manufacturer = "Test OEM",
+                model = "CP-ONB",
+                status = "inService",
+                criticality = "medium",
+                specifications = new { }
+            });
+        Assert.Equal(HttpStatusCode.Created, assetResponse.StatusCode);
+        using var assetDocument = JsonDocument.Parse(await assetResponse.Content.ReadAsStringAsync());
+        var assetId = assetDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var templateResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/templates",
+            new
+            {
+                code = "INSPECTION-EQUIPMENT-ONBOARDING",
+                title = "Equipment onboarding inspection",
+                category = "inspection",
+                schema = new
+                {
+                    kind = "inspection-checklist",
+                    fields = Array.Empty<object>()
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, templateResponse.StatusCode);
+        var template = await templateResponse.Content.ReadFromJsonAsync<
+            IndustrialFacilities.Api.Features.Forms.FormTemplateResponse>();
+        Assert.NotNull(template);
+
+        using var unlinkedSetup = await _client.GetAsync("/api/v1/onboarding/setup");
+        using var unlinkedDocument = JsonDocument.Parse(await unlinkedSetup.Content.ReadAsStringAsync());
+        Assert.False(
+            unlinkedDocument.RootElement.GetProperty("completion")
+                .GetProperty("inspectionForm").GetBoolean());
+
+        using var submissionResponse = await _client.PostAsJsonAsync(
+            "/api/v1/forms/submissions",
+            new
+            {
+                templateId = template.Id,
+                siteId = ApiFactory.SiteA,
+                assetId,
+                workOrderId = (Guid?)null,
+                values = new { }
+            });
+        Assert.Equal(HttpStatusCode.Created, submissionResponse.StatusCode);
+
+        using var linkedSetup = await _client.GetAsync("/api/v1/onboarding/setup");
+        using var linkedDocument = JsonDocument.Parse(await linkedSetup.Content.ReadAsStringAsync());
+        Assert.True(
+            linkedDocument.RootElement.GetProperty("completion")
+                .GetProperty("inspectionForm").GetBoolean());
+    }
+
+    [Fact]
     public async Task Only_tenant_admin_can_change_required_steps_and_other_tenants_remain_isolated()
     {
         await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.TenantAdmin);
