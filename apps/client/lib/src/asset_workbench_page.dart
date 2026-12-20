@@ -85,7 +85,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     try {
       DemoApiSession.beginReadCycle();
       final results = await Future.wait([
-        api.listPlans(),
+        api.listPlans(assetId: _assetId),
         api.listWorkOrders(assetId: _assetId),
         api.listFormTemplates(assetId: _assetId),
         api.listFormSubmissions(assetId: _assetId),
@@ -93,12 +93,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         api.listAssetRegistry(),
       ]);
       if (!mounted) return;
-      final assetPlans = results[0]
-          .where((item) => item['assetId'].toString() == _assetId)
-          .toList()
-        ..sort((a, b) => a['nextDueOn'].toString().compareTo(b['nextDueOn'].toString()));
       setState(() {
-        _plans = assetPlans;
+        _plans = results[0];
         _orders = results[1];
         _templates = results[2];
         _submissions = results[3];
@@ -1449,7 +1445,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 ? _emptyState(
                     Icons.calendar_month_outlined,
                     'برای این تجهیز برنامه‌ای وجود ندارد',
-                    'از «برنامه جدید» تناوب بازرسی، سرویس، کالیبراسیون یا اورهال را ثبت کن.',
+                    'برای دیدن پیشنهادهای مخصوص این تجهیز از «پیشنهاد برنامه مرجع» استفاده کن؛ یا یک برنامه اختصاصی برای همین تجهیز بساز.',
                     action: FilledButton.icon(
                       onPressed: _loading ? null : _createPlan,
                       icon: const Icon(Icons.add),
