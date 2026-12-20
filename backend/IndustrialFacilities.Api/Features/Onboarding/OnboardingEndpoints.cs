@@ -8,10 +8,11 @@ namespace IndustrialFacilities.Api.Features.Onboarding;
 
 public static class OnboardingEndpoints
 {
-    private static readonly string[] DefaultSteps = ["site", "asset", "workOrder"];
+    private static readonly string[] DefaultSteps = ["workflowGuide", "site", "asset", "workOrder"];
 
     private static readonly (string Id, string Title, string Description)[] SupportedSteps =
     [
+        ("workflowGuide", "آشنایی با گردش‌کار دابریا", "راهنمای کوتاه نحوه ساخت سایت و تجهیز، پیشنهادهای مرجع، دستورکار، چاپ برگه میدانی و ثبت نتیجه."),
         ("site", "تعریف سایت کارخانه", "ساخت حداقل یک سایت واقعی و تعیین منطقه زمانی آن."),
         ("functionalLocation", "تعریف مکان عملکردی", "ساخت ناحیه، خط یا موقعیت عملکردی برای سامان‌دهی تجهیزات."),
         ("asset", "ثبت شناسنامه اولین تجهیز", "ثبت تجهیز واقعی با نوع فنی و مشخصات پلاک."),
@@ -32,6 +33,9 @@ public static class OnboardingEndpoints
         endpoints.MapPut("/api/v1/onboarding/settings", SaveSettings)
             .RequireAuthorization(AuthenticationPolicies.TenantAdminOnly)
             .WithName("SaveTenantOnboardingSettings");
+        endpoints.MapPost("/api/v1/onboarding/acknowledge-workflow-guide", AcknowledgeWorkflowGuide)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("AcknowledgeWorkflowGuide");
         return endpoints;
     }
 
@@ -42,6 +46,9 @@ public static class OnboardingEndpoints
     {
         var settings = await db.TenantOnboardingSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId, cancellationToken);
+        var memberProgress = await db.TenantUserOnboardingProgress.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId && x.UserId == actor.UserId, cancellationToken);
+        var acknowledgedSteps = ReadCompletedSteps(memberProgress?.CompletedStepsJson);
         var membershipId = await db.TenantMemberships.AsNoTracking()
             .Where(x => x.TenantId == actor.TenantId && x.UserId == actor.UserId && x.IsActive)
             .Select(x => (Guid?)x.Id)
@@ -81,6 +88,7 @@ public static class OnboardingEndpoints
 
         var completion = new Dictionary<string, bool>(StringComparer.Ordinal)
         {
+            ["workflowGuide"] = acknowledgedSteps.Contains("workflowGuide", StringComparer.Ordinal),
             ["site"] = hasSite,
             ["functionalLocation"] = hasFunctionalLocation,
             ["asset"] = hasAsset,
@@ -106,6 +114,43 @@ public static class OnboardingEndpoints
             }),
             version = settings?.Version ?? 0
         });
+    }
+
+    private static async Task<IResult> AcknowledgeWorkflowGuide(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var progress = await db.TenantUserOnboardingProgress
+            .SingleOrDefaultAsync(
+                x => x.TenantId == actor.TenantId && x.UserId == actor.UserId,
+                cancellationToken);
+        var completed = ReadCompletedSteps(progress?.CompletedStepsJson);
+        if (!completed.Contains("workflowGuide", StringComparer.Ordinal))
+        {
+            completed.Add("workflowGuide");
+            if (progress is null)
+            {
+                progress = new TenantUserOnboardingProgress
+                {
+                    TenantId = actor.TenantId,
+                    UserId = actor.UserId,
+                    CompletedStepsJson = JsonSerializer.Serialize(completed),
+                    UpdatedAtUtc = DateTimeOffset.UtcNow,
+                    Version = 1
+                };
+                db.TenantUserOnboardingProgress.Add(progress);
+            }
+            else
+            {
+                progress.CompletedStepsJson = JsonSerializer.Serialize(completed);
+                progress.UpdatedAtUtc = DateTimeOffset.UtcNow;
+                progress.Version++;
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return await GetSetup(db, actor, cancellationToken);
     }
 
     private static async Task<IResult> SaveSettings(
@@ -164,6 +209,20 @@ public static class OnboardingEndpoints
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    private static HashSet<string> ReadCompletedSteps(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            return (JsonSerializer.Deserialize<string[]>(json) ?? [])
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
         }
     }
 }
