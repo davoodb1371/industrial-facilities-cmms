@@ -42,6 +42,14 @@ public static class OnboardingEndpoints
     {
         var settings = await db.TenantOnboardingSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId, cancellationToken);
+        var membershipId = await db.TenantMemberships.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId && x.UserId == actor.UserId && x.IsActive)
+            .Select(x => (Guid?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        var canManageSettings = membershipId.HasValue && await db.TenantMembershipRoles.AsNoTracking()
+            .AnyAsync(x => x.MembershipId == membershipId.Value &&
+                           x.RoleCode == TenantRoleCodes.TenantAdmin,
+                cancellationToken);
         var requiredSteps = ReadRequiredSteps(settings?.RequiredStepsJson) ?? DefaultSteps;
 
         var hasSite = await db.Sites.AnyAsync(x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken);
@@ -88,6 +96,7 @@ public static class OnboardingEndpoints
         return Results.Ok(new
         {
             requiredSteps,
+            canManageSettings,
             completion,
             supportedSteps = SupportedSteps.Select(step => new
             {
