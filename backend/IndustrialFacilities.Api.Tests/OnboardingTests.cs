@@ -165,6 +165,32 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Workflow_guide_is_always_required_and_first_even_when_admin_omits_it()
+    {
+        await _factory.SetMembershipRolesAsync(ApiFactory.TenantA, TenantRoleCodes.TenantAdmin);
+
+        using var saveOperationalSteps = await _client.PutAsJsonAsync(
+            "/api/v1/onboarding/settings",
+            new { requiredSteps = new[] { "workOrder", "asset" } });
+        Assert.Equal(HttpStatusCode.OK, saveOperationalSteps.StatusCode);
+        using var operationalDocument = JsonDocument.Parse(await saveOperationalSteps.Content.ReadAsStringAsync());
+        Assert.Equal(
+            new[] { "workflowGuide", "asset", "workOrder" },
+            operationalDocument.RootElement.GetProperty("requiredSteps")
+                .EnumerateArray().Select(x => x.GetString()).ToArray());
+
+        using var saveNoOperationalSteps = await _client.PutAsJsonAsync(
+            "/api/v1/onboarding/settings",
+            new { requiredSteps = Array.Empty<string>() });
+        Assert.Equal(HttpStatusCode.OK, saveNoOperationalSteps.StatusCode);
+        using var emptyDocument = JsonDocument.Parse(await saveNoOperationalSteps.Content.ReadAsStringAsync());
+        Assert.Equal(
+            new[] { "workflowGuide" },
+            emptyDocument.RootElement.GetProperty("requiredSteps")
+                .EnumerateArray().Select(x => x.GetString()).ToArray());
+    }
+
+    [Fact]
     public async Task Asset_manager_cannot_change_tenant_onboarding_policy()
     {
         using var response = await _client.PutAsJsonAsync(

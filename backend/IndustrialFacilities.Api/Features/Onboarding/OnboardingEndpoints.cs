@@ -224,6 +224,9 @@ public static class OnboardingEndpoints
     private static string[] OrderRequiredSteps(IEnumerable<string> values)
     {
         var selected = values.ToHashSet(StringComparer.Ordinal);
+        // All members must understand the product workflow before setup begins.
+        // Tenant admins choose operational gates, but cannot remove this first step.
+        selected.Add("workflowGuide");
         return SupportedSteps
             .Where(step => selected.Contains(step.Id))
             .Select(step => step.Id)

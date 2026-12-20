@@ -36,7 +36,8 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
           .toList();
       final required = (result['requiredSteps'] as List? ?? const [])
           .map((item) => item.toString())
-          .toSet();
+          .toSet()
+        ..add('workflowGuide');
       if (!mounted) return;
       setState(() {
         _steps = steps;
@@ -66,6 +67,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
       _error = null;
     });
     try {
+      _required.add('workflowGuide');
       final orderedRequired = _steps
           .map((step) => step['id'].toString())
           .where(_required.contains)
@@ -135,7 +137,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                           ),
                           SizedBox(height: 8),
                           Text(
-                            'فقط موارد انتخاب‌شده اجباری می‌شوند. تکمیل هر مرحله از اطلاعات واقعی سازمان کنترل می‌شود؛ پیشرفت کاربر روی ویندوز و موبایل مشترک است.',
+                            'راهنمای آشنایی همیشه اجباری و اولین گام است. شما سایر مراحل موردنیاز کارخانه را انتخاب می‌کنید؛ تکمیل هر مرحله از اطلاعات واقعی سازمان کنترل می‌شود و پیشرفت کاربر روی ویندوز و موبایل مشترک است.',
                             style: TextStyle(
                               color: Color(0xFFD5E5E8),
                               fontSize: 11,
@@ -188,7 +190,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: CheckboxListTile(
                             value: _required.contains(id),
-                            onChanged: _saving
+                            onChanged: _saving || id == 'workflowGuide'
                                 ? null
                                 : (checked) => setState(() {
                                       if (checked == true) {
@@ -205,7 +207,9 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                               ),
                             ),
                             subtitle: Text(
-                              step['description'].toString(),
+                              id == 'workflowGuide'
+                                  ? 'همیشه اجباری است و پیش از سایر مراحل اجرا می‌شود.'
+                                  : step['description'].toString(),
                               style: const TextStyle(
                                 color: Color(0xFF718790),
                                 fontSize: 11,
@@ -223,7 +227,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                         child: const Padding(
                           padding: EdgeInsets.all(13),
                           child: Text(
-                            'نکته: مدیر می‌تواند همه مراحل را اختیاری کند. در آن حالت کاربر مستقیم وارد داشبورد می‌شود. هیچ PM یا چک‌لیست مرجعی به‌صورت خودکار نصب نمی‌شود.',
+                            'نکته: راهنمای شروع برای همه کاربران اجباری است. می‌توانید همه مراحل عملیاتی دیگر را اختیاری کنید. هیچ PM یا چک‌لیست مرجعی به‌صورت خودکار نصب نمی‌شود.',
                             style: TextStyle(
                               color: Color(0xFF47636D),
                               fontSize: 11,

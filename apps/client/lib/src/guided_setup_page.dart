@@ -91,6 +91,8 @@ class GuidedSetupPage extends StatelessWidget {
         .where(_definitions.containsKey)
         .toList(growable: false);
     final total = steps.length;
+    final currentIndex = steps.indexWhere((step) => completion[step] != true);
+    final currentStep = currentIndex < 0 ? null : steps[currentIndex];
     final progress = total == 0 ? 1.0 : _completed / total;
 
     return Directionality(
@@ -140,7 +142,7 @@ class GuidedSetupPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 17),
                       const Text(
-                        'ابتدا جریان کار کارخانه را آماده کنید',
+                        'ابتدا مسیر کار را یاد بگیرید؛ سپس هر بار یک کار واقعی را انجام دهید',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 23,
@@ -150,7 +152,7 @@ class GuidedSetupPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'این مراحل را مدیر سازمان تعیین کرده است. دابریا فقط کارهای ضروری همین کارخانه را نشان می‌دهد؛ کتابخانه کامل PM، بازرسی و اورهال در این صفحه نمایش داده نمی‌شود.',
+                        'راهنمای شروع همیشه اولین گام است. پس از آن فقط یک مرحله از کارهای انتخاب‌شده توسط مدیر نمایش داده می‌شود؛ با ثبت واقعی هر مرحله، گام بعدی باز می‌شود. فهرست کامل PM، بازرسی و اورهال به کاربر نشان داده نمی‌شود.',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: .84),
                           fontSize: 12,
@@ -208,26 +210,43 @@ class GuidedSetupPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (steps.isEmpty)
+                if (currentStep == null)
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(18),
                       child: Text(
-                        'مدیر سازمان در حال حاضر مرحله اجباری‌ای تعیین نکرده است.',
+                        'همه مراحل الزامی تکمیل شده‌اند؛ داشبورد عملیاتی آماده ورود است.',
                         textAlign: TextAlign.center,
                       ),
                     ),
+                  )
+                else ...[
+                  Text(
+                    'مرحله ${_fa(currentIndex + 1)} از ${_fa(total)} — کار جاری',
+                    style: const TextStyle(
+                      color: Color(0xFF173F4B),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
-                for (var index = 0; index < steps.length; index++) ...[
+                  const SizedBox(height: 10),
                   _SetupStepCard(
-                    number: index + 1,
-                    title: _definitions[steps[index]]!.$1,
-                    description: _definitions[steps[index]]!.$2,
-                    complete: completion[steps[index]] == true,
-                    actionLabel: _definitions[steps[index]]!.$3,
-                    onPressed: () => onOpenStep(steps[index]),
+                    number: currentIndex + 1,
+                    title: _definitions[currentStep]!.$1,
+                    description: _definitions[currentStep]!.$2,
+                    complete: false,
+                    actionLabel: _definitions[currentStep]!.$3,
+                    onPressed: () => onOpenStep(currentStep),
                   ),
-                  if (index != steps.length - 1) const SizedBox(height: 10),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'تا وقتی اطلاعات واقعی این مرحله ثبت نشود، مرحله بعدی نمایش داده نمی‌شود. پس از بازگشت از بخش مربوط، وضعیت را دوباره بررسی کنید.',
+                    style: TextStyle(
+                      color: Color(0xFF718790),
+                      fontSize: 11,
+                      height: 1.8,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 18),
                 Container(

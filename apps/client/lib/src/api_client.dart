@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'offline_operation_queue.dart';
 import 'oidc_auth_service.dart';
+import 'session_refresh_gate.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -47,6 +48,7 @@ class DemoApiSession {
   static String cacheUserId = '';
   static String cacheTenantId = '';
   static bool _legacyLocalDemoCandidate = false;
+  static final SessionRefreshGate _oidcRefreshGate = SessionRefreshGate();
 
   static String? get offlineSessionScope {
     if (oidcMode) {
@@ -227,7 +229,24 @@ class DemoApiSession {
     await _secureStorage.write(key: _identityTenantIdKey, value: cacheTenantId);
   }
 
-  static Future<bool> refreshOidcSession() async {
+  static Future<bool> refreshOidcSession({String? rejectedAccessToken}) {
+    if (!oidcMode || refreshToken.trim().isEmpty || oidcIssuer.trim().isEmpty) {
+      return Future<bool>.value(false);
+    }
+
+    return _oidcRefreshGate.run(() async {
+      // Another request may already have rotated the credential while this
+      // request's older 401 response was in flight. Reuse the new token.
+      if (rejectedAccessToken != null &&
+          bearerToken.isNotEmpty &&
+          bearerToken != rejectedAccessToken) {
+        return true;
+      }
+      return _refreshOidcSessionOnce();
+    });
+  }
+
+  static Future<bool> _refreshOidcSessionOnce() async {
     if (!oidcMode || refreshToken.trim().isEmpty || oidcIssuer.trim().isEmpty) {
       return false;
     }
@@ -1104,6 +1123,7 @@ class PreventiveMaintenanceApiClient {
         ? (idempotencyKey ?? _newIdempotencyKey())
         : null;
     final uri = Uri.parse(baseUrl + path);
+    final requestAccessToken = bearerToken.trim();
     if (!uri.hasScheme ||
         (uri.scheme != 'http' && uri.scheme != 'https') ||
         uri.host.isEmpty) {
@@ -1124,7 +1144,7 @@ class PreventiveMaintenanceApiClient {
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set(
         HttpHeaders.authorizationHeader,
-        'Bearer ' + bearerToken.trim(),
+        'Bearer ' + requestAccessToken,
       );
       if (operationKey != null) {
         request.headers.set('Idempotency-Key', operationKey);
@@ -1156,7 +1176,11 @@ class PreventiveMaintenanceApiClient {
       if (response.statusCode == 401 && allowDemoReauthentication) {
         final renewed = DemoApiSession.canRefreshLocalDemo
             ? await DemoApiSession.refreshLocalDemoSession()
-            : (DemoApiSession.oidcMode ? await DemoApiSession.refreshOidcSession() : false);
+            : (DemoApiSession.oidcMode
+                ? await DemoApiSession.refreshOidcSession(
+                    rejectedAccessToken: requestAccessToken,
+                  )
+                : false);
         if (renewed) {
           bearerToken = DemoApiSession.bearerToken;
           return await _request(

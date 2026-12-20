@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:industrial_facilities_cmms/src/guided_setup_page.dart';
 
 void main() {
-  testWidgets('guided setup displays only manager-selected mandatory steps', (tester) async {
+  testWidgets('guided setup exposes only the first incomplete required step', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: GuidedSetupPage(
-          requiredSteps: const ['asset', 'bom', 'workOrder'],
+          requiredSteps: const ['workflowGuide', 'asset', 'bom', 'workOrder'],
           completion: const {
+            'workflowGuide': false,
             'asset': false,
             'bom': false,
             'workOrder': false,
@@ -23,11 +24,47 @@ void main() {
     );
 
     expect(find.text('راه‌اندازی سازمان'), findsOneWidget);
-    expect(find.text('ثبت شناسنامه اولین تجهیز'), findsOneWidget);
-    expect(find.text('تکمیل BOM تجهیز'), findsOneWidget);
-    expect(find.text('صدور اولین دستورکار'), findsOneWidget);
+    expect(find.text('آشنایی با گردش‌کار دابریا'), findsOneWidget);
+    expect(find.text('خواندن راهنما'), findsOneWidget);
+    expect(find.text('ثبت شناسنامه اولین تجهیز'), findsNothing);
+    expect(find.text('تکمیل BOM تجهیز'), findsNothing);
+    expect(find.text('صدور اولین دستورکار'), findsNothing);
     expect(find.text('تعریف سایت کارخانه'), findsNothing);
-    expect(find.text('۰ از ۳ مرحله'), findsOneWidget);
+    expect(find.text('۰ از ۴ مرحله'), findsOneWidget);
+  });
+
+  testWidgets('the next required step appears only after real completion is refreshed', (tester) async {
+    final opened = <String>[];
+    var assetComplete = false;
+    Widget page() => MaterialApp(
+          home: GuidedSetupPage(
+            requiredSteps: const ['asset', 'bom', 'workOrder'],
+            completion: {
+              'asset': assetComplete,
+              'bom': false,
+              'workOrder': false,
+            },
+            onOpenStep: opened.add,
+            onRefresh: () {},
+            canManageSettings: false,
+            onOpenSettings: () {},
+          ),
+        );
+
+    await tester.pumpWidget(page());
+    expect(find.text('ثبت شناسنامه اولین تجهیز'), findsOneWidget);
+    expect(find.text('تکمیل BOM تجهیز'), findsNothing);
+
+    await tester.tap(find.text('ثبت تجهیز'));
+    await tester.pump();
+    expect(opened, ['asset']);
+
+    assetComplete = true;
+    await tester.pumpWidget(page());
+    expect(find.text('ثبت شناسنامه اولین تجهیز'), findsNothing);
+    expect(find.text('تکمیل BOM تجهیز'), findsOneWidget);
+    expect(find.text('صدور اولین دستورکار'), findsNothing);
+    expect(find.text('۱ از ۳ مرحله'), findsOneWidget);
   });
 
   testWidgets('guided setup progress is derived from required tenant records', (tester) async {
@@ -50,11 +87,13 @@ void main() {
     );
 
     expect(find.text('۲ از ۳ مرحله'), findsOneWidget);
-    expect(find.text('تکمیل شد'), findsNWidgets(2));
     expect(find.text('ایجاد دستورکار'), findsOneWidget);
+    expect(find.text('تعریف سایت کارخانه'), findsNothing);
+    expect(find.text('ثبت شناسنامه اولین تجهیز'), findsNothing);
+    expect(find.text('تکمیل شد'), findsNothing);
   });
 
-  testWidgets('manager can disable every required setup step', (tester) async {
+  testWidgets('an empty optional-step policy does not expose unrelated setup tasks', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: GuidedSetupPage(
@@ -69,39 +108,8 @@ void main() {
     );
 
     expect(find.text('۰ از ۰ مرحله'), findsOneWidget);
-    expect(find.text('مدیر سازمان در حال حاضر مرحله اجباری‌ای تعیین نکرده است.'), findsOneWidget);
+    expect(find.text('همه مراحل الزامی تکمیل شده‌اند؛ داشبورد عملیاتی آماده ورود است.'), findsOneWidget);
     expect(find.text('تعریف سایت کارخانه'), findsNothing);
-  });
-
-  testWidgets('guided setup opens the selected workflow and refreshes on request', (tester) async {
-    final opened = <String>[];
-    var refreshCount = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: GuidedSetupPage(
-          requiredSteps: const ['asset', 'workOrder'],
-          completion: const {'asset': false, 'workOrder': false},
-          onOpenStep: opened.add,
-          onRefresh: () => refreshCount++,
-          canManageSettings: false,
-          onOpenSettings: () {},
-        ),
-      ),
-    );
-
-    await tester.tap(find.text('ثبت تجهیز'));
-    await tester.pump();
-    expect(opened, ['asset']);
-
-    await tester.ensureVisible(find.text('ایجاد دستورکار'));
-    await tester.tap(find.text('ایجاد دستورکار'));
-    await tester.pump();
-    expect(opened, ['asset', 'workOrder']);
-
-    await tester.ensureVisible(find.text('بررسی دوباره وضعیت راه‌اندازی'));
-    await tester.tap(find.text('بررسی دوباره وضعیت راه‌اندازی'));
-    await tester.pump();
-    expect(refreshCount, 1);
   });
 
   testWidgets('tenant manager can open mandatory-step settings before dashboard unlock', (tester) async {
