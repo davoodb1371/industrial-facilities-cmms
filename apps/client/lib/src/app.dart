@@ -43,7 +43,7 @@ class _AppHomePageState extends State<AppHomePage> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isWindows) _issuerController.text = DemoApiSession.baseUrl;
+    if (kDebugMode && Platform.isWindows) _issuerController.text = DemoApiSession.baseUrl;
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDashboard());
   }
 
@@ -933,10 +933,11 @@ class _AppHomePageState extends State<AppHomePage> {
                 ),
               ),
             ),
-            Text(
-              'نسخه دمو',
-              style: TextStyle(color: Color(0xFF8299A2), fontSize: 10),
-            ),
+            if (kDebugMode)
+              Text(
+                'نسخه توسعه',
+                style: TextStyle(color: Color(0xFF8299A2), fontSize: 10),
+              ),
           ],
         ),
       );
