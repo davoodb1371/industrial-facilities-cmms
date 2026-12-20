@@ -1434,6 +1434,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   Future<void> _editBomItem({Map<String, dynamic>? existing}) async {
     final partNo = TextEditingController(text: existing?['partNumber']?.toString() ?? '');
     final name = TextEditingController(text: existing?['name']?.toString() ?? '');
+    final description = TextEditingController(text: existing?['description']?.toString() ?? '');
     final qty = TextEditingController(text: existing?['quantity']?.toString() ?? '1');
     final unit = TextEditingController(text: existing?['unit']?.toString() ?? 'عدد');
     final manufacturer = TextEditingController(text: existing?['manufacturer']?.toString() ?? '');
@@ -1465,9 +1466,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   TextField(
                     minLines: 2,
                     maxLines: 3,
-                    controller: TextEditingController(text: description),
+                    controller: description,
                     decoration: const InputDecoration(labelText: 'شرح فنی'),
-                    onChanged: (value) => description = value,
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String?>(
@@ -1551,7 +1551,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     'linkedAssetId': linkedAssetId,
                     'partNumber': partNo.text.trim(),
                     'name': name.text.trim(),
-                    'description': description.trim().isEmpty ? null : description.trim(),
+                    'description': description.text.trim().isEmpty ? null : description.text.trim(),
                     'quantity': amount,
                     'unit': unit.text.trim(),
                     'manufacturer': manufacturer.text.trim().isEmpty ? null : manufacturer.text.trim(),
@@ -1574,6 +1574,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
 
     partNo.dispose();
     name.dispose();
+    description.dispose();
     qty.dispose();
     unit.dispose();
     manufacturer.dispose();
