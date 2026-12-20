@@ -1656,7 +1656,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
     }
 
     _pages = [];
-    // Technical instructions and acceptance criteria need room on paper.
+    // Keep the printable checklist focused on field results and measurements.
     const firstPageCapacity = 8;
     const nextPageCapacity = 8;
     var start = 0;
