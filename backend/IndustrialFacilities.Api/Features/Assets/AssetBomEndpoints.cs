@@ -3,6 +3,7 @@ using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
 
 namespace IndustrialFacilities.Api.Features.Assets;
 
@@ -159,7 +160,7 @@ public static class AssetBomEndpoints
     private static async Task<IResult> DeleteItem(
         Guid assetId,
         Guid itemId,
-        DeleteAssetBomItemRequest request,
+        [FromBody] DeleteAssetBomItemRequest request,
         FacilitiesDbContext db,
         RequestActor actor,
         HttpContext httpContext,

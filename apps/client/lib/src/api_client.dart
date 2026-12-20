@@ -464,7 +464,7 @@ class PreventiveMaintenanceApiClient {
         },
       ));
 
-  Future<Map<String, dynamic>> getOnboardingSetup() =>
+  Future<Map<String, dynamic>> getOnboardingSetup() async =>
       _asMap(await _request('GET', '/api/v1/onboarding/setup'));
 
   Future<Map<String, dynamic>> saveOnboardingPolicy(

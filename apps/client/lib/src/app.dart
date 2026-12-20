@@ -123,6 +123,7 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 
   Future<void> _signOut() async {
+    _onboardingEvaluated = false;
     final serverRevoked = await DemoApiSession.signOut();
     if (!mounted) return;
     setState(() {
@@ -411,7 +412,7 @@ class _AppHomePageState extends State<AppHomePage> {
                                 icon: Icons.event_available_rounded,
                                 accent: const Color(0xFF4779B9),
                                 caption: 'برنامه‌های نزدیک موعد',
-                                onTap: () => _open(context, const PreventiveMaintenancePage()),
+                                onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               DashboardMetricCard(
                                 title: 'اضطراری و اورهال',
@@ -553,7 +554,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'بانک تجهیزات این کارخانه هنوز راه‌اندازی نشده است',
+                        'تجهیزات واقعی کارخانه را ثبت کنید',
                         style: TextStyle(
                           color: Color(0xFF173F4B),
                           fontWeight: FontWeight.w900,
@@ -562,7 +563,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'برای شروع، بسته کارخانه مرجع را نصب و خانواده‌های موردنیاز را انتخاب کن.',
+                        'از سایت و دارایی‌های واقعی خود شروع کنید. برنامه‌های PM و بازرسی فقط هنگام تعریف هر تجهیز به‌صورت پیشنهاد قابل انتخاب و ویرایش نمایش داده می‌شوند.',
                         style: TextStyle(
                           color: Color(0xFF718790),
                           fontSize: 11,
@@ -579,17 +580,16 @@ class _AppHomePageState extends State<AppHomePage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _SetupCountChip(value: '۱۲', label: 'خانواده تجهیز'),
-                _SetupCountChip(value: '۵۶', label: 'نوع تجهیز'),
-                _SetupCountChip(value: '۶۰', label: 'دارایی نمونه'),
-                _SetupCountChip(value: '۷۰', label: 'فرم آماده'),
+                _SetupCountChip(value: '۱', label: 'شناسنامه واقعی'),
+                _SetupCountChip(value: '۲', label: 'درخت و BOM'),
+                _SetupCountChip(value: '۳', label: 'پیشنهاد انتخابی'),
               ],
             ),
             const SizedBox(height: 15),
             FilledButton.icon(
-              onPressed: () => _openReferencePlant(context),
+              onPressed: () => _open(context, const AssetRegistryPage()),
               icon: const Icon(Icons.playlist_add_check_circle_rounded),
-              label: const Text('راه‌اندازی کارخانه و افزودن تجهیزات'),
+              label: const Text('شروع با تعریف تجهیزات واقعی'),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF0D7778),
                 foregroundColor: Colors.white,
@@ -598,7 +598,7 @@ class _AppHomePageState extends State<AppHomePage> {
             ),
             const SizedBox(height: 7),
             const Text(
-              'اطلاعات نمونه جایگزین شناسنامه واقعی نیست؛ نصب، غیرمخرب و قابل تکرار است و داده‌های فعلی را حذف نمی‌کند.',
+              'هیچ تجهیز یا برنامه نمونه‌ای خودکار به کارخانه اضافه نمی‌شود. انتخاب و تأیید هر پیشنهاد با مسئول برنامه‌ریزی است.',
               style: TextStyle(
                 color: Color(0xFF899BA2),
                 fontSize: 10,

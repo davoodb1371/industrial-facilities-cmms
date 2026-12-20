@@ -1186,6 +1186,61 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     );
   }
 
+  Future<Map<String, dynamic>?> _editReferencePlan(Map<String, dynamic> current) async {
+    final title = TextEditingController(text: current['title']?.toString() ?? '');
+    final interval = TextEditingController(text: current['intervalValue']?.toString() ?? '1');
+    final lead = TextEditingController(text: current['leadTimeDays']?.toString() ?? '0');
+    var frequency = current['frequency']?.toString() ?? 'months';
+    final value = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('ویرایش برنامه پیشنهادی'),
+            content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان برنامه *')),
+              DropdownButtonFormField<String>(
+                initialValue: frequency,
+                decoration: const InputDecoration(labelText: 'واحد تناوب'),
+                items: const [
+                  DropdownMenuItem(value: 'days', child: Text('روز')),
+                  DropdownMenuItem(value: 'weeks', child: Text('هفته')),
+                  DropdownMenuItem(value: 'months', child: Text('ماه')),
+                  DropdownMenuItem(value: 'years', child: Text('سال')),
+                ],
+                onChanged: (value) { if (value != null) setDialogState(() => frequency = value); },
+              ),
+              TextField(controller: interval, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'تکرار هر چند واحد *')),
+              TextField(controller: lead, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'هشدار چند روز قبل از سررسید')),
+              const Text('این ویرایش فقط برای تجهیز جاری اعمال می‌شود؛ تناوب نهایی باید با مسئول فنی تأیید شود.',
+                  style: TextStyle(fontSize: 11, height: 1.5)),
+            ])),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+              FilledButton(onPressed: () {
+                final n = int.tryParse(interval.text.trim());
+                final l = int.tryParse(lead.text.trim());
+                if (title.text.trim().isEmpty || n == null || n < 1 || n > 1200 ||
+                    l == null || l < 0 || l > 3650) return;
+                Navigator.pop(dialogContext, {
+                  'title': title.text.trim(), 'frequency': frequency,
+                  'intervalValue': n, 'leadTimeDays': l, 'isEdited': true,
+                });
+              }, child: const Text('ثبت ویرایش')),
+            ],
+          ),
+        ),
+      ),
+    );
+    title.dispose();
+    interval.dispose();
+    lead.dispose();
+    return value;
+  }
+
   Future<void> _createAsset({
     String? initialFamilyId,
     String? initialTypeId,
@@ -1651,95 +1706,148 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           return;
         }
 
+        final planSelection = <String, bool>{
+          for (final item in suggestedMaintenance) item['code'].toString(): true,
+        };
+        final formSelection = <String, bool>{
+          for (final item in suggestedForms) item['code'].toString(): true,
+        };
+        final planDrafts = <String, Map<String, dynamic>>{
+          for (final item in suggestedMaintenance)
+            item['code'].toString(): {
+              'title': item['title']?.toString() ?? '',
+              'frequency': item['frequency']?.toString() ?? 'months',
+              'intervalValue': (item['intervalValue'] as num?)?.toInt() ?? 1,
+              'leadTimeDays': (item['leadTimeDays'] as num?)?.toInt() ?? 0,
+              'isEdited': false,
+            },
+        };
+        List<Map<String, dynamic>> collectPlanOverrides(List<String> codes) {
+          final overrides = <Map<String, dynamic>>[];
+          for (final code in codes) {
+            final draft = planDrafts[code];
+            Map<String, dynamic>? source;
+            for (final item in suggestedMaintenance) {
+              if (item['code'].toString() == code) { source = item; break; }
+            }
+            if (draft == null || source == null || draft['isEdited'] != true) continue;
+            final result = <String, dynamic>{'code': code};
+            if (draft['title'] != source['title']) result['title'] = draft['title'];
+            if (draft['frequency'] != source['frequency']) result['frequency'] = draft['frequency'];
+            if ((draft['intervalValue'] as num).toInt() !=
+                ((source['intervalValue'] as num?)?.toInt() ?? 1)) {
+              result['intervalValue'] = draft['intervalValue'];
+            }
+            if ((draft['leadTimeDays'] as num).toInt() !=
+                ((source['leadTimeDays'] as num?)?.toInt() ?? 0)) {
+              result['leadTimeDays'] = draft['leadTimeDays'];
+            }
+            if (result.length > 1) overrides.add(result);
+          }
+          return overrides;
+        }
+
         final packageChoice = await showDialog<Map<String, dynamic>>(
           context: context,
           builder: (dialogContext) => StatefulBuilder(
-            builder: (dialogContext, setDialogState) {
-              final planSelection = <String, bool>{
-                for (final item in suggestedMaintenance) item['code'].toString(): true,
-              };
-              final formSelection = <String, bool>{
-                for (final item in suggestedForms) item['code'].toString(): true,
-              };
-              return Directionality(
-                textDirection: TextDirection.rtl,
-                child: AlertDialog(
-                  title: const Text('پیشنهادهای مرجع برای این تجهیز'),
-                  content: SizedBox(
-                    width: 620,
-                    height: 520,
-                    child: ListView(
-                      children: [
-                        Text(
-                          'برای «${body['name']}» این برنامه‌ها و قالب‌ها برای نوع ${suggestedName ?? 'تجهیز'} پیشنهاد شده‌اند. چیزی به‌صورت خودکار نصب نمی‌شود؛ موارد دلخواه را انتخاب کنید. بعد از ورود به پرونده تجهیز می‌توانید برنامه‌ها را بازبینی و ویرایش کنید.',
-                          style: const TextStyle(height: 1.7),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text('برنامه‌های نگهداری پیشنهادی',
-                            style: TextStyle(fontWeight: FontWeight.w900)),
-                        if (suggestedMaintenance.isEmpty)
-                          const Text('برنامه مرجعی برای این نوع تعریف نشده است.'),
-                        for (final item in suggestedMaintenance)
-                          CheckboxListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            value: planSelection[item['code'].toString()] ?? false,
-                            title: Text(item['title'].toString()),
-                            subtitle: Text(
-                              '${item['intervalValue'] ?? 1} ${_referenceFrequencyLabel(item['frequency'])}'
-                              '${item['isOverhaulReview'] == true ? ' • بازنگری مهندسی اورهال' : ''}',
-                            ),
-                            onChanged: (value) => setDialogState(() =>
-                                planSelection[item['code'].toString()] = value == true),
+            builder: (dialogContext, setDialogState) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Text('پیشنهادهای مرجع برای این تجهیز'),
+                content: SizedBox(
+                  width: 620,
+                  height: 520,
+                  child: ListView(
+                    children: [
+                      Text(
+                        'برای «${body['name']}» الگوهای متناسب با نوع تجهیز پیشنهاد شده‌اند. هیچ برنامه‌ای خودکار نصب نمی‌شود؛ همه یا موارد منتخب را بارگذاری کنید.',
+                        style: const TextStyle(height: 1.7),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text('برنامه‌های نگهداری پیشنهادی',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                      if (suggestedMaintenance.isEmpty)
+                        const Text('برنامه مرجعی برای این نوع تعریف نشده است.'),
+                      for (final item in suggestedMaintenance)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: planSelection[item['code'].toString()] ?? false,
+                          title: Text(planDrafts[item['code'].toString()]?['title']?.toString() ?? item['title'].toString()),
+                          subtitle: Text(
+                            '${planDrafts[item['code'].toString()]?['intervalValue'] ?? 1} '
+                            '${_referenceFrequencyLabel(planDrafts[item['code'].toString()]?['frequency'] ?? item['frequency'])}'
+                            '${item['isOverhaulReview'] == true ? ' • بازنگری مهندسی اورهال' : ''}'
+                            '${planDrafts[item['code'].toString()]?['isEdited'] == true ? ' • ویرایش شده' : ''}',
                           ),
-                        const Divider(),
-                        const Text('قالب‌های بازرسی و اجرایی',
-                            style: TextStyle(fontWeight: FontWeight.w900)),
-                        if (suggestedForms.isEmpty)
-                          const Text('قالب مرجعی برای این نوع تعریف نشده است.'),
-                        for (final item in suggestedForms)
-                          CheckboxListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            value: formSelection[item['code'].toString()] ?? false,
-                            title: Text(item['title'].toString()),
-                            subtitle: Text('${item['category'] ?? 'قالب اجرایی'}'),
-                            onChanged: (value) => setDialogState(() =>
-                                formSelection[item['code'].toString()] = value == true),
+                          secondary: IconButton(
+                            tooltip: 'ویرایش عنوان و تناوب',
+                            icon: const Icon(Icons.tune_rounded),
+                            onPressed: () async {
+                              final code = item['code'].toString();
+                              final changed = await _editReferencePlan(planDrafts[code]!);
+                              if (changed != null) setDialogState(() => planDrafts[code] = changed);
+                            },
                           ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'این الگوها نقطه شروع هستند، نه دستور تأییدشده OEM. پیش از اجرا، تناوب و معیارها را با مدل/سریال و شرایط واقعی سایت تطبیق دهید. نصب، هیچ دستورکاری صادر نمی‌کند.',
-                          style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF8A6B36)),
+                          onChanged: (value) => setDialogState(
+                            () => planSelection[item['code'].toString()] = value == true,
+                          ),
                         ),
-                      ],
-                    ),
+                      const Divider(),
+                      const Text('قالب‌های بازرسی و اجرایی',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                      if (suggestedForms.isEmpty)
+                        const Text('قالب مرجعی برای این نوع تعریف نشده است.'),
+                      for (final item in suggestedForms)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: formSelection[item['code'].toString()] ?? false,
+                          title: Text(item['title'].toString()),
+                          subtitle: Text(item['category']?.toString() ?? 'قالب اجرایی'),
+                          onChanged: (value) => setDialogState(
+                            () => formSelection[item['code'].toString()] = value == true,
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'قالب‌ها و برنامه‌ها به همین تجهیز اختصاص داده می‌شوند. هیچ دستورکاری صادر نمی‌شود؛ تناوب و معیارها باید با شرایط واقعی سایت تأیید شوند.',
+                        style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF8A6B36)),
+                      ),
+                    ],
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('فعلاً بعداً'),
-                    ),
-                    OutlinedButton(
-                      onPressed: () => Navigator.pop(dialogContext, {
-                        'planCodes': suggestedMaintenance.map((x) => x['code'].toString()).toList(),
-                        'formCodes': suggestedForms.map((x) => x['code'].toString()).toList(),
-                      }),
-                      child: const Text('بارگذاری همه'),
-                    ),
-                    FilledButton(
-                      onPressed: () {
-                        final plans = planSelection.entries.where((x) => x.value).map((x) => x.key).toList();
-                        final forms = formSelection.entries.where((x) => x.value).map((x) => x.key).toList();
-                        if (plans.isEmpty && forms.isEmpty) return;
-                        Navigator.pop(dialogContext, {'planCodes': plans, 'formCodes': forms});
-                      },
-                      child: const Text('بارگذاری موارد انتخاب‌شده'),
-                    ),
-                  ],
                 ),
-              );
-            },
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('فعلاً بعداً'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      final plans = suggestedMaintenance.map((x) => x['code'].toString()).toList();
+                      final forms = suggestedForms.map((x) => x['code'].toString()).toList();
+                      Navigator.pop(dialogContext, {
+                        'planCodes': plans, 'formCodes': forms,
+                        'planOverrides': collectPlanOverrides(plans),
+                      });
+                    },
+                    child: const Text('بارگذاری همه'),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      final plans = planSelection.entries.where((x) => x.value).map((x) => x.key).toList();
+                      final forms = formSelection.entries.where((x) => x.value).map((x) => x.key).toList();
+                      if (plans.isEmpty && forms.isEmpty) return;
+                      Navigator.pop(dialogContext, {
+                        'planCodes': plans, 'formCodes': forms,
+                        'planOverrides': collectPlanOverrides(plans),
+                      });
+                    },
+                    child: const Text('بارگذاری موارد انتخاب‌شده'),
+                  ),
+                ],
+              ),
+            ),
           ),
         );
 
@@ -1750,10 +1858,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                 .map((value) => value.toString()).toList();
             final formCodes = (packageChoice['formCodes'] as List? ?? const [])
                 .map((value) => value.toString()).toList();
+            final planOverrides = (packageChoice['planOverrides'] as List? ?? const [])
+                .map((value) => Map<String, dynamic>.from(value as Map)).toList();
             final result = await api.installStandardMaintenanceForAsset(
               assetId,
               planCodes: planCodes,
               formCodes: formCodes,
+              planOverrides: planOverrides,
             );
             final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
             final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
