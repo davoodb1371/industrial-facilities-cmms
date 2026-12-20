@@ -642,11 +642,15 @@ class PreventiveMaintenanceApiClient {
 
   Future<List<Map<String, dynamic>>> listFormTemplates({
     bool includeInactive = false,
-  }) =>
-      _getList(
-        '/api/v1/forms/templates' +
-            (includeInactive ? '?includeInactive=true' : ''),
-      );
+    String? assetId,
+  }) {
+    final query = <String, String>{
+      if (includeInactive) 'includeInactive': 'true',
+      if (assetId != null) 'assetId': assetId,
+    };
+    final suffix = query.isEmpty ? '' : '?' + Uri(queryParameters: query).query;
+    return _getList('/api/v1/forms/templates' + suffix);
+  }
 
   Future<List<Map<String, dynamic>>> listFormSubmissions({
     String? assetId,
