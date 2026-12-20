@@ -1815,8 +1815,7 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
     _pages = [];
     var start = 0;
     while (start < fields.length) {
-      // Printed inspection rows now include instructions and acceptance criteria.
-      // Keep fewer rows per A4 page so the text remains readable and writable.
+      // Keep clear writing space for field results on the printed checklist.
       final capacity = _pages.isEmpty ? 4 : 6;
       final end = (start + capacity).clamp(0, fields.length);
       _pages.add(fields.sublist(start, end));
@@ -1888,8 +1887,6 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
   }
 
   Widget _fieldRow(Map<String, dynamic> field, int index) {
-    final instruction = field['instruction']?.toString().trim() ?? '';
-    final criteria = field['acceptanceCriteria']?.toString().trim() ?? '';
     final severity = field['severity'];
     final severityLabel = _severityLabel(severity);
     final unit = field['unit']?.toString().trim() ?? '';
@@ -2011,29 +2008,6 @@ class _WorkOrderPrintPreviewState extends State<_WorkOrderPrintPreview> {
                 ),
             ],
           ),
-          if (instruction.isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(
-              'راهنمای اجرا: $instruction',
-              style: const TextStyle(
-                fontSize: 8.5,
-                color: Color(0xFF354D58),
-                height: 1.4,
-              ),
-            ),
-          ],
-          if (criteria.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'معیار پذیرش: $criteria',
-              style: const TextStyle(
-                fontSize: 8.5,
-                color: Color(0xFF354D58),
-                fontWeight: FontWeight.w700,
-                height: 1.4,
-              ),
-            ),
-          ],
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
