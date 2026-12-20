@@ -45,10 +45,27 @@ public static class PreventiveMaintenanceEndpoints
         return Results.Ok(assets);
     }
 
-    private static async Task<IResult> ListPlans(FacilitiesDbContext db, RequestActor actor, CancellationToken cancellationToken)
+    private static async Task<IResult> ListPlans(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        Guid? assetId,
+        CancellationToken cancellationToken)
     {
-        var entities = await db.PreventiveMaintenancePlans.AsNoTracking()
-            .Where(x => x.TenantId == actor.TenantId)
+        if (assetId.HasValue)
+        {
+            var assetExists = await db.Assets.AsNoTracking().AnyAsync(
+                x => x.Id == assetId.Value && x.TenantId == actor.TenantId,
+                cancellationToken);
+            if (!assetExists)
+                return Results.NotFound(new { error = "تجهیز در سازمان جاری پیدا نشد." });
+        }
+
+        var query = db.PreventiveMaintenancePlans.AsNoTracking()
+            .Where(x => x.TenantId == actor.TenantId);
+        if (assetId.HasValue)
+            query = query.Where(x => x.AssetId == assetId.Value);
+
+        var entities = await query
             .OrderBy(x => x.NextDueOn).ThenBy(x => x.Code)
             .ToListAsync(cancellationToken);
         return Results.Ok(entities.Select(ToResponse).ToList());
