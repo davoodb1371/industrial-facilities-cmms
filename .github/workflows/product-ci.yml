@@ -166,7 +166,7 @@ jobs:
 
           path = Path("android/app/src/main/AndroidManifest.xml")
           source = path.read_text(encoding="utf-8")
-          application = re.compile(r"<application\\b([^>]*)>")
+          application = re.compile(r"<application\b([^>]*)>")
           match = application.search(source)
           if match is None:
               raise SystemExit("Android manifest has no application element.")
