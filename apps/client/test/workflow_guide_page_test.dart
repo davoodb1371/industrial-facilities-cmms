@@ -11,9 +11,34 @@ void main() {
     );
 
     expect(find.text('آشنایی با گردش‌کار دابریا'), findsOneWidget);
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.textContaining('شناسنامه تجهیز و پیشنهادهای اختصاصی'),
+      180,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('شناسنامه تجهیز و پیشنهادهای اختصاصی'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.textContaining('درخت تجهیز و BOM'),
+      180,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('درخت تجهیز و BOM'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.textContaining('دستورکار، اجرا و چاپ میدانی'),
+      180,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('دستورکار، اجرا و چاپ میدانی'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.textContaining('کدهای REF'),
+      180,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('کدهای REF'), findsOneWidget);
   });
 
@@ -30,10 +55,15 @@ void main() {
     );
 
     expect(completed, 0);
-    final continueButton = find.byType(FilledButton);
-    expect(continueButton, findsOneWidget);
-    await tester.ensureVisible(continueButton);
-    await tester.tap(continueButton);
+    final scrollable = find.byType(Scrollable).first;
+    final continueLabel = find.textContaining('راهنما را مطالعه کردم');
+    await tester.scrollUntilVisible(
+      continueLabel,
+      220,
+      scrollable: scrollable,
+    );
+    expect(continueLabel, findsOneWidget);
+    await tester.tap(continueLabel);
     await tester.pumpAndSettle();
     expect(completed, 1);
   });
