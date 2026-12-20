@@ -67,7 +67,7 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
         using var tenantBSetup = await tenantB.GetAsync("/api/v1/onboarding/setup");
         using var tenantBDocument = JsonDocument.Parse(await tenantBSetup.Content.ReadAsStringAsync());
         Assert.Equal(
-            new[] { "site", "asset", "workOrder" },
+            new[] { "workflowGuide", "site", "asset", "workOrder" },
             tenantBDocument.RootElement.GetProperty("requiredSteps")
                 .EnumerateArray().Select(x => x.GetString()).ToArray());
     }
@@ -92,4 +92,27 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Workflow_guide_acknowledgement_is_saved_per_member_not_per_tenant()
+    {
+        using var acknowledge = await _client.PostAsync(
+            "/api/v1/onboarding/acknowledge-workflow-guide",
+            content: null);
+        Assert.Equal(HttpStatusCode.OK, acknowledge.StatusCode);
+
+        using var ownSetup = await _client.GetAsync("/api/v1/onboarding/setup");
+        using var ownDocument = JsonDocument.Parse(await ownSetup.Content.ReadAsStringAsync());
+        Assert.True(
+            ownDocument.RootElement.GetProperty("completion")
+                .GetProperty("workflowGuide").GetBoolean());
+
+        using var tenantB = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var otherSetup = await tenantB.GetAsync("/api/v1/onboarding/setup");
+        using var otherDocument = JsonDocument.Parse(await otherSetup.Content.ReadAsStringAsync());
+        Assert.False(
+            otherDocument.RootElement.GetProperty("completion")
+                .GetProperty("workflowGuide").GetBoolean());
+    }
+
 }
