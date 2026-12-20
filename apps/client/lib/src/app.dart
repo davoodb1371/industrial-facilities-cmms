@@ -560,6 +560,21 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               _ModuleCard(
+                                icon: Icons.account_tree_rounded,
+                                title: 'درخت و BOM تجهیزات',
+                                subtitle: 'ساختار والد و زیرتجهیز، قطعات هر تجهیز',
+                                accent: const Color(0xFF16877F),
+                                onTap: () => _open(
+                                  context,
+                                  EquipmentSetupPage(
+                                    assets: _assets,
+                                    title: 'ساختار مهندسی تجهیزات',
+                                    description: 'یک تجهیز را انتخاب کنید؛ در پرونده همان تجهیز می‌توانید درخت والد/زیرتجهیز و BOM قطعات را مشاهده و تکمیل کنید. فهرست عمومی برنامه‌های نگهداری و بازرسی نمایش داده نمی‌شود.',
+                                    initialTabIndex: 1,
+                                  ),
+                                ),
+                              ),
+                              _ModuleCard(
                                 icon: Icons.assignment_rounded,
                                 title: 'درخواست و دستورکار',
                                 subtitle: 'ارجاع، اجرا و خاتمه عملیات',
