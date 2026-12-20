@@ -8,6 +8,7 @@ public sealed class AssetBillOfMaterialItem
     public Guid AssetId { get; set; }
     public Guid? ParentItemId { get; set; }
     public Guid? LinkedAssetId { get; set; }
+    public string? ReferenceSourceCode { get; set; }
     public string PartNumber { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
