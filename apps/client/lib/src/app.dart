@@ -46,7 +46,7 @@ class _AppHomePageState extends State<AppHomePage> {
   void initState() {
     super.initState();
     DemoApiSession.onSessionExpired = _handleSessionExpired;
-    if (kDebugMode && Platform.isWindows) _issuerController.text = DemoApiSession.baseUrl;
+    if (DemoApiSession.localDemoAllowedForBuild) _issuerController.text = DemoApiSession.baseUrl;
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDashboard());
   }
 
@@ -82,7 +82,7 @@ class _AppHomePageState extends State<AppHomePage> {
 
   Future<void> _signInLocalDemo() async {
     final url = _issuerController.text.trim();
-    if (!kDebugMode || !Platform.isWindows || !DemoApiSession.canUseLocalDemoAt(url)) {
+    if (!DemoApiSession.localDemoAllowedForBuild || !DemoApiSession.canUseLocalDemoAt(url)) {
       setState(() => _authError = 'ورود دمو فقط به API محلی ویندوز در 127.0.0.1:5080 مجاز است.');
       return;
     }
@@ -229,8 +229,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         : const Icon(Icons.lock_open_rounded),
                     label: const Text('ورود سازمانی امن'),
                   ),
-                  if (kDebugMode &&
-                  Platform.isWindows &&
+                  if (DemoApiSession.localDemoAllowedForBuild &&
                   DemoApiSession.canUseLocalDemoAt(_issuerController.text)) ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
