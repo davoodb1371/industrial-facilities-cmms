@@ -18,7 +18,7 @@ void main() {
     expect(find.text('نشست سازمانی در دسترس نیست'), findsOneWidget);
     expect(find.text('بازیابی نشست سازمانی'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
-    expect(find.textContaining('توکن'), findsNothing);
+    expect(find.textContaining('آدرس سرویس'), findsNothing);
     expect(find.textContaining('ورود آزمایشی'), findsOneWidget);
 
     await tester.tap(find.text('بازیابی نشست سازمانی'));
