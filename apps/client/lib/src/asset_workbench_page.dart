@@ -1971,9 +1971,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
                     children: [
-                      Card(
-                        color: const Color(0xFFEAF2F3),
-                        child: const Padding(
+                      const Card(
+                        color: Color(0xFFEAF2F3),
+                        child: Padding(
                           padding: EdgeInsets.all(12),
                           child: Text(
                             'BOM، ساختار مهندسی قطعات و مجموعه‌های نصب‌شده است؛ این اطلاعات به‌تنهایی موجودی انبار یا رزرو قطعه ایجاد نمی‌کند.',
