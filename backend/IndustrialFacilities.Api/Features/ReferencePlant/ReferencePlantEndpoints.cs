@@ -99,24 +99,8 @@ public static class ReferencePlantEndpoints
                             options = field.Options
                         }),
                         hasStandardMaintenance = cadences.Length > 0 && forms.Length > 0,
-                        dailyOperatorRound = equipment?.DailyRound ?? false,
-                        overhaulEngineeringReview = equipment?.OverhaulReview ?? false,
-                        suggestedMaintenance = cadences.Select(cadence => new
-                        {
-                            code = cadence.Code,
-                            title = cadence.Title,
-                            frequency = cadence.Frequency,
-                            intervalValue = cadence.IntervalValue,
-                            formCode = cadence.FormCode,
-                            isOverhaulReview = cadence.IsOverhaulReview
-                        }),
-                        suggestedForms = forms.Select(form => new
-                        {
-                            code = form.Code,
-                            title = form.Title,
-                            category = form.Category,
-                            description = form.Description
-                        }),
+                        suggestedMaintenanceCount = cadences.Length,
+                        suggestedFormCount = forms.Length,
                         recommendedSystemComponents = GetRecommendedSystemComponents(family.Code, type.Code),
                         reviewNote = "این موارد پیشنهاد کتابخانه مرجع هستند، نه دستورالعمل تأییدشده سازنده. تناوب، حدود پذیرش، قطعات، ابزار، صلاحیت اجراکننده و الزامات قانونی باید با مدل/سریال OEM و شرایط همین سایت تطبیق و توسط مسئول فنی تأیید شوند."
                     };
@@ -134,6 +118,7 @@ public static class ReferencePlantEndpoints
 
     private static async Task<IResult> InstallAssetMaintenanceLibraryAsync(
         Guid assetId,
+        InstallAssetMaintenanceLibraryRequest request,
         FacilitiesDbContext db,
         RequestActor actor,
         HttpContext httpContext,
@@ -180,9 +165,54 @@ public static class ReferencePlantEndpoints
         if (equipmentDefinition is null)
             return Results.Conflict(new { error = "برای این نوع تجهیز، الگوی تناوب نگهداری هنوز تعریف نشده است." });
 
-        var cadences = GetCadences(equipmentDefinition).ToArray();
-        if (cadences.Length == 0)
+        var referenceCadences = GetCadences(equipmentDefinition).ToArray();
+        if (referenceCadences.Length == 0)
             return Results.Conflict(new { error = "برای این نوع تجهیز هیچ برنامه دوره‌ای تعریف نشده است." });
+
+        var selectedCodes = request.SelectedCadenceCodes?
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (selectedCodes is { Length: 0 })
+            return Results.BadRequest(new { error = "برای نصب سفارشی دست‌کم یک فعالیت را انتخاب کنید." });
+        if (selectedCodes is not null)
+        {
+            var unknownCodes = selectedCodes
+                .Where(code => !referenceCadences.Any(item =>
+                    string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase)))
+                .ToArray();
+            if (unknownCodes.Length > 0)
+                return Results.BadRequest(new { error = "کد فعالیت مرجع نامعتبر است: " + string.Join(", ", unknownCodes) });
+        }
+
+        var overrides = request.Overrides ?? [];
+        var invalidOverride = overrides.FirstOrDefault(item =>
+            string.IsNullOrWhiteSpace(item.CadenceCode) ||
+            !referenceCadences.Any(cadence =>
+                string.Equals(cadence.Code, item.CadenceCode, StringComparison.OrdinalIgnoreCase)) ||
+            (item.IntervalValue.HasValue && item.IntervalValue.Value is < 1 or > 365) ||
+            (item.Title is not null && (string.IsNullOrWhiteSpace(item.Title) || item.Title.Trim().Length > 180)));
+        if (invalidOverride is not null)
+            return Results.BadRequest(new { error = "یکی از اصلاحات برنامه مرجع نامعتبر است؛ عنوان و تناوب را بازبینی کنید." });
+
+        var selectedSet = selectedCodes?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var cadences = referenceCadences
+            .Where(cadence => selectedSet is null || selectedSet.Contains(cadence.Code))
+            .Select(cadence =>
+            {
+                var change = overrides.FirstOrDefault(item =>
+                    string.Equals(item.CadenceCode, cadence.Code, StringComparison.OrdinalIgnoreCase));
+                return change is null
+                    ? cadence
+                    : cadence with
+                    {
+                        Title = change.Title?.Trim() ?? cadence.Title,
+                        Frequency = change.Frequency ?? cadence.Frequency,
+                        IntervalValue = change.IntervalValue ?? cadence.IntervalValue
+                    };
+            })
+            .ToArray();
 
         var today = PlantToday(site.TimeZoneId);
         var requiredFormCodes = cadences.Select(x => x.FormCode)
@@ -261,7 +291,9 @@ public static class ReferencePlantEndpoints
                 continue;
             }
 
-            var dueOn = cadence.GetFirstDueDate(today);
+            var cadenceChange = overrides.FirstOrDefault(item =>
+                string.Equals(item.CadenceCode, cadence.Code, StringComparison.OrdinalIgnoreCase));
+            var dueOn = cadenceChange?.FirstDueOn ?? cadence.GetFirstDueDate(today);
             var linkedForm = activeFormByCode[cadence.FormCode];
             var description =
                 "دامنه پیشنهادی: " + GetTaskScope(equipmentDefinition, cadence) +
@@ -316,6 +348,7 @@ public static class ReferencePlantEndpoints
                 assetCode = asset.Code,
                 familyCode = family.Code,
                 assetTypeCode = assetType.Code,
+                selectedCadenceCodes = cadences.Select(item => item.Code).ToArray(),
                 plansCreated,
                 formsCreated,
                 skippedExisting
@@ -1194,6 +1227,17 @@ public sealed record ReferencePlantInstallRequest(
     string[]? FamilyCodes,
     bool IncludeMaintenancePlans = true,
     bool IncludeForms = true);
+
+public sealed record InstallAssetMaintenanceLibraryRequest(
+    string[]? SelectedCadenceCodes = null,
+    ReferenceCadenceInstallOverride[]? Overrides = null);
+
+public sealed record ReferenceCadenceInstallOverride(
+    string CadenceCode,
+    string? Title = null,
+    IndustrialFacilities.Api.Domain.Enums.MaintenanceFrequency? Frequency = null,
+    int? IntervalValue = null,
+    DateOnly? FirstDueOn = null);
 
 public sealed record ReferenceAssetMaintenanceInstallResponse(
     Guid AssetId,
