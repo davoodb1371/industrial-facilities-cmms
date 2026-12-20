@@ -184,10 +184,17 @@ class DemoApiSession {
         cacheTenantId = savedIdentityTenantId?.trim() ?? '';
         accessTokenExpiresAtUtc = DateTime.tryParse(savedExpiry ?? '')?.toUtc();
         bearerToken = savedToken?.trim() ?? '';
-        if (refreshToken.isEmpty) return false;
+        if (refreshToken.isEmpty) {
+          await notifySessionExpired();
+          return false;
+        }
         final expiresSoon = accessTokenExpiresAtUtc == null ||
             accessTokenExpiresAtUtc!.isBefore(DateTime.now().toUtc().add(const Duration(minutes: 2)));
-        if (bearerToken.isEmpty || expiresSoon) return await refreshOidcSession();
+        if (bearerToken.isEmpty || expiresSoon) {
+          final refreshed = await refreshOidcSession();
+          if (!refreshed) await notifySessionExpired();
+          return refreshed;
+        }
         return true;
       }
       if (savedToken == null || savedToken.trim().isEmpty) return false;
