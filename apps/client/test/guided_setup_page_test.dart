@@ -62,6 +62,7 @@ void main() {
 
     await tester.tap(find.text('ثبت تجهیز'));
     await tester.pump();
+    await tester.ensureVisible(find.text('ایجاد دستورکار'));
     await tester.tap(find.text('ایجاد دستورکار'));
     await tester.pump();
 
