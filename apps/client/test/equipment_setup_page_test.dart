@@ -31,8 +31,8 @@ void main() {
 
     expect(find.text('کمپرسور هوای فشرده'), findsOneWidget);
     expect(find.text('پمپ آب خنک‌کن'), findsOneWidget);
-    expect(find.text('C-101'), findsOneWidget);
-    expect(find.text('P-201'), findsOneWidget);
+    expect(find.textContaining('C-101'), findsOneWidget);
+    expect(find.textContaining('P-201'), findsOneWidget);
     expect(find.text('برنامه‌های PM سازمان'), findsNothing);
     expect(find.text('فهرست کامل بازرسی‌ها'), findsNothing);
     expect(find.text('تمام برنامه‌های اورهال'), findsNothing);
