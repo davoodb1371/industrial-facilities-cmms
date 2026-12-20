@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'dashboard_visuals.dart';
+import 'session_required_panel.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key});
@@ -11,8 +12,6 @@ class ReportsPage extends StatefulWidget {
 }
 
 class _ReportsPageState extends State<ReportsPage> {
-  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
-  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
 
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _assets = [];
@@ -35,34 +34,6 @@ class _ReportsPageState extends State<ReportsPage> {
       _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    setState(() => _loading = true);
-    try {
-      final token = _tokenController.text.trim().isEmpty
-          ? await requestDevelopmentToken(
-              baseUrl: _baseUrlController.text,
-              username: 'demo-admin',
-              password: 'Demo-Only-2026!',
-            )
-          : _tokenController.text.trim();
-      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
-      _api = DemoApiSession.client;
-      _tokenController.text = token;
-      await _load();
-    } catch (error) {
-      _message(error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
   }
 
   Future<void> _load() async {
@@ -126,194 +97,12 @@ class _ReportsPageState extends State<ReportsPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
-  Widget _connectionPanel() => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Container(
-            margin: const EdgeInsets.all(20),
-            padding: const EdgeInsets.all(23),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFE5ECF0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.analytics_rounded, size: 44, color: Color(0xFF7864A8)),
-                const SizedBox(height: 13),
-                Text(
-                  'اتصال برای مشاهده گزارش‌های واقعی',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF183746),
-                      ),
-                ),
-                const SizedBox(height: 18),
-                TextField(
-                  controller: _baseUrlController,
-                  decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _tokenController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'توکن (برای ورود خودکار خالی بگذارید)',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _loading ? null : _connect,
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('ورود دمو و دریافت گزارش‌ها'),
-                ),
-              ],
-            ),
-          ),
-        ),
+  Widget _connectionPanel() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
+        title: 'نشست سازمانی برای گزارش‌ها در دسترس نیست',
       );
 
-  @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
-          appBar: AppBar(
-            title: const Text('گزارش عملیات نگهداری'),
-            actions: [
-              IconButton(
-                tooltip: 'به‌روزرسانی گزارش',
-                onPressed: _loading ? null : _load,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: SafeArea(
-            child: _api == null
-                ? _connectionPanel()
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth >= 940;
-                      final isTablet = constraints.maxWidth >= 650;
-                      final horizontal = isWide ? 32.0 : (isTablet ? 24.0 : 15.0);
-                      return RefreshIndicator(
-                        onRefresh: _load,
-                        child: SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: EdgeInsets.fromLTRB(horizontal, 10, horizontal, 30),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1250),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _reportHero(isWide),
-                                  if (_loading)
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 14),
-                                      child: LinearProgressIndicator(),
-                                    ),
-                                  if (DemoApiSession.offlineReadOnlyMode)
-                                    const Card(
-                                      color: Color(0xFFFFF3CD),
-                                      child: ListTile(
-                                        dense: true,
-                                        leading: Icon(Icons.cloud_off_outlined),
-                                        title: Text('حالت آفلاین — گزارش‌ها از آخرین داده‌های ذخیره‌شده‌اند.'),
-                                        subtitle: Text('برای به‌روزرسانی و ثبت عملیات به سرویس متصل شوید.'),
-                                      ),
-                                    ),
-                                  const SizedBox(height: 24),
-                                  const DashboardSectionTitle(
-                                    title: 'شاخص‌های کلیدی عملکرد',
-                                    subtitle: 'محاسبه‌شده از سوابق ثبت‌شده در سامانه',
-                                  ),
-                                  GridView.count(
-                                    crossAxisCount: isWide ? 4 : 2,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
-                                    childAspectRatio: isWide ? 1.55 : (isTablet ? 1.75 : 1.25),
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    children: [
-                                      DashboardMetricCard(
-                                        title: 'کل تجهیزات',
-                                        value: _assets.length.toString(),
-                                        icon: Icons.precision_manufacturing_rounded,
-                                        accent: const Color(0xFF197C83),
-                                        caption: 'دارایی‌های ثبت‌شده',
-                                      ),
-                                      DashboardMetricCard(
-                                        title: 'دستورکارهای باز',
-                                        value: _openOrders.toString(),
-                                        icon: Icons.assignment_late_rounded,
-                                        accent: const Color(0xFFD18B32),
-                                        caption: 'در انتظار اقدام',
-                                      ),
-                                      DashboardMetricCard(
-                                        title: 'تجهیزات بحرانی',
-                                        value: _criticalAssets.toString(),
-                                        icon: Icons.warning_amber_rounded,
-                                        accent: const Color(0xFFB95C52),
-                                        caption: 'بحرانی و با اهمیت بالا',
-                                      ),
-                                      DashboardMetricCard(
-                                        title: 'PM تکمیل‌شده',
-                                        value: _pmRateLabel,
-                                        icon: Icons.event_available_rounded,
-                                        accent: const Color(0xFF4779B9),
-                                        caption: 'از کل دستورکارهای PM',
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 25),
-                                  const DashboardSectionTitle(
-                                    title: 'تحلیل وضعیت و حجم کار',
-                                    subtitle: 'توزیع دستورکارها بر اساس وضعیت و نوع فعالیت',
-                                  ),
-                                  if (isTablet)
-                                    Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(child: _statusPanel()),
-                                        const SizedBox(width: 14),
-                                        Expanded(child: _typePanel()),
-                                      ],
-                                    )
-                                  else ...[
-                                    _statusPanel(),
-                                    const SizedBox(height: 14),
-                                    _typePanel(),
-                                  ],
-                                  const SizedBox(height: 18),
-                                  Text(
-                                    'داده‌های تحلیل‌شده: ' +
-                                        _assets.length.toString() +
-                                        ' تجهیز، ' +
-                                        _orders.length.toString() +
-                                        ' دستورکار، ' +
-                                        _duePlans.length.toString() +
-                                        ' برنامه سررسیدشده',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Color(0xFF8A9AA2),
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ),
-      );
 
   Widget _reportHero(bool isWide) => Container(
         padding: EdgeInsets.all(isWide ? 27 : 21),
