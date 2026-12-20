@@ -34,11 +34,35 @@ public static partial class FormManagementEndpoints
         FacilitiesDbContext db,
         RequestActor actor,
         bool? includeInactive,
+        Guid? assetId,
         CancellationToken cancellationToken)
     {
         var query = db.ControlledFormTemplates.AsNoTracking()
             .Where(x => x.TenantId == actor.TenantId);
         if (includeInactive != true) query = query.Where(x => x.IsActive);
+        if (assetId.HasValue)
+        {
+            var assetExists = await db.Assets.AnyAsync(
+                x => x.Id == assetId.Value && x.TenantId == actor.TenantId,
+                cancellationToken);
+            if (!assetExists) return Results.NotFound(new { error = "تجهیز در سازمان جاری پیدا نشد." });
+
+            // Only return forms already connected to this equipment's PM plans,
+            // work orders or submitted field records. Unrelated tenant forms stay hidden.
+            query = query.Where(template =>
+                db.PreventiveMaintenancePlans.Any(plan =>
+                    plan.TenantId == actor.TenantId &&
+                    plan.AssetId == assetId.Value &&
+                    plan.FormTemplateId == template.Id) ||
+                db.WorkOrders.Any(order =>
+                    order.TenantId == actor.TenantId &&
+                    order.AssetId == assetId.Value &&
+                    order.FormTemplateId == template.Id) ||
+                db.FormSubmissions.Any(submission =>
+                    submission.TenantId == actor.TenantId &&
+                    submission.AssetId == assetId.Value &&
+                    submission.TemplateId == template.Id));
+        }
 
         var templates = await query
             .OrderBy(x => x.Code)
