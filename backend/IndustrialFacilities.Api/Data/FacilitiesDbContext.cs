@@ -183,6 +183,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             });
             entity.HasKey(x => x.Id);
             entity.HasAlternateKey(x => new { x.Id, x.TenantId, x.AssetId });
+            entity.Property(x => x.ReferenceSourceCode).HasMaxLength(100);
             entity.Property(x => x.PartNumber).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(1000);
@@ -193,6 +194,9 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.Property(x => x.Revision).HasMaxLength(80);
             entity.Property(x => x.ReferenceDocument).HasMaxLength(200);
             entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.ReferenceSourceCode })
+                .IsUnique()
+                .HasFilter("\"ReferenceSourceCode\" IS NOT NULL");
             entity.HasIndex(x => new { x.TenantId, x.AssetId, x.SortOrder });
             entity.HasIndex(x => new { x.TenantId, x.PartNumber });
             entity.HasOne<Asset>().WithMany()
