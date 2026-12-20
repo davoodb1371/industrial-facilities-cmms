@@ -947,23 +947,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           }
 
           String cadenceSummary(Map<String, dynamic> type) {
-            final cadences =
-                (type['suggestedMaintenance'] as List? ?? const [])
-                    .map((item) => Map<String, dynamic>.from(item as Map))
-                    .toList();
-            if (cadences.isEmpty) return 'بسته PM مرجع برای این نوع در کتابخانه تعریف نشده است.';
-            return cadences.take(5).map((cadence) {
-              final interval = (cadence['intervalValue'] as num?)?.toInt() ?? 1;
-              final frequency = _referenceFrequencyLabel(cadence['frequency']);
-              final intervalText = interval == 1
-                  ? 'هر ' + frequency
-                  : 'هر ' + interval.toString() + ' ' + frequency;
-              final title = cadence['title'].toString();
-              final reviewNote = cadence['isOverhaulReview'] == true
-                  ? ' — بازنگری مهندسی دامنه، نه الزام اورهال در این فاصله'
-                  : '';
-              return title + ' (' + intervalText + ')' + reviewNote;
-            }).join(' • ');
+            final planCount =
+                (type['suggestedMaintenanceCount'] as num?)?.toInt() ?? 0;
+            final formCount =
+                (type['suggestedFormCount'] as num?)?.toInt() ?? 0;
+            return 'برای این نوع، پیشنهاد مرجع شامل $planCount فعالیت و $formCount قالب مرتبط است. جزئیات فقط پس از ثبت تجهیز و با انتخاب شما نمایش داده می‌شود.';
           }
 
           return Directionality(
@@ -1039,12 +1027,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                 const SizedBox(height: 5),
                                 Text(
                                   type['hasStandardMaintenance'] == true
-                                      ? 'بسته مرجع: ' +
-                                          ((type['suggestedForms'] as List?)?.length ?? 0).toString() +
-                                          ' قالب اجرایی • ' +
-                                          ((type['suggestedMaintenance'] as List?)?.length ?? 0).toString() +
-                                          ' برنامه پیشنهادی'
-                                      : 'بسته PM مرجع: هنوز تعریف نشده',
+                                      ? cadenceSummary(type)
+                                      : 'برای این نوع هنوز بسته مرجع نگهداری و بازرسی ثبت نشده است؛ می‌توانید بعد از ایجاد تجهیز برنامه اختصاصی بسازید.',
                                   style: TextStyle(
                                     color: type['hasStandardMaintenance'] == true
                                         ? const Color(0xFF287B69)
@@ -1053,13 +1037,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                if (type['hasStandardMaintenance'] == true) ...[
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    cadenceSummary(type),
-                                    style: const TextStyle(fontSize: 10, height: 1.5),
-                                  ),
-                                ],
                                 if ((type['recommendedSystemComponents'] as List? ?? const []).isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   const Text(
@@ -1174,6 +1151,289 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       suggestedName: selected['name'].toString(),
       installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
     );
+  }
+
+  Future<void> _offerReferenceMaintenance(
+    PreventiveMaintenanceApiClient api,
+    String assetId, {
+    required String assetName,
+    required String assetTypeName,
+  }) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('پیشنهاد مرجع برای همین تجهیز'),
+          content: Text(
+            'برای «$assetName» ($assetTypeName) بسته مرجع وجود دارد. می‌توانید همه پیشنهادها را به برنامه‌های خود اضافه کنید، فقط موارد موردنیاز را انتخاب و ویرایش کنید، یا فعلاً هیچ‌کدام را وارد نکنید. هیچ دستورکاری خودکار صادر نمی‌شود.',
+            style: const TextStyle(height: 1.8),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'later'),
+              child: const Text('فعلاً نه'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, 'custom'),
+              child: const Text('انتخاب و ویرایش'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'full'),
+              child: const Text('بارگذاری کامل بسته'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || choice == 'later' || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      Map<String, dynamic> result;
+      if (choice == 'full') {
+        result = await api.installStandardMaintenanceForAsset(assetId);
+      } else {
+        final options = await api.getReferenceMaintenanceOptions(assetId);
+        final activities = (options['activities'] as List? ?? const [])
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        if (activities.isEmpty) {
+          _message('برای این نوع تجهیز پیشنهاد مرجعی برای بارگذاری وجود ندارد.');
+          return;
+        }
+
+        final titleControllers = <String, TextEditingController>{
+          for (final item in activities)
+            item['cadenceCode'].toString():
+                TextEditingController(text: item['title'].toString()),
+        };
+        final intervalControllers = <String, TextEditingController>{
+          for (final item in activities)
+            item['cadenceCode'].toString(): TextEditingController(
+              text: (item['intervalValue'] ?? 1).toString(),
+            ),
+        };
+        final frequencyValues = <String, String>{
+          for (final item in activities)
+            item['cadenceCode'].toString():
+                item['frequency']?.toString() ?? 'months',
+        };
+        final selectedCodes = activities
+            .map((item) => item['cadenceCode'].toString())
+            .toSet();
+
+        final selected = await showDialog<Map<String, dynamic>>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Text('انتخاب و ویرایش پیشنهادهای این تجهیز'),
+                content: SizedBox(
+                  width: 650,
+                  height: 610,
+                  child: ListView(
+                    children: [
+                      const Text(
+                        'فقط مواردی را انتخاب کنید که با مدل، شماره سریال و شرایط واقعی کارکرد تجهیز سازگارند. عنوان و تناوب انتخابی قبل از ایجاد برنامه قابل ویرایش است.',
+                        style: TextStyle(fontSize: 11, height: 1.7),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final item in activities)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: selectedCodes.contains(
+                                    item['cadenceCode'].toString(),
+                                  ),
+                                  onChanged: (value) => setDialogState(() {
+                                    final code = item['cadenceCode'].toString();
+                                    if (value == true) {
+                                      selectedCodes.add(code);
+                                    } else {
+                                      selectedCodes.remove(code);
+                                    }
+                                  }),
+                                  title: Text(
+                                    item['title'].toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'قالب مرتبط: ${item['formTitle']}',
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                ),
+                                if (item['isOverhaulReview'] == true)
+                                  const Text(
+                                    'بازنگری مهندسی دامنه اورهال است؛ به معنی سررسید قطعی اورهال نیست.',
+                                    style: TextStyle(
+                                      color: Color(0xFF94652A),
+                                      fontSize: 10,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: titleControllers[
+                                      item['cadenceCode'].toString()],
+                                  decoration: const InputDecoration(
+                                    labelText: 'عنوان در برنامه سازمان',
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: TextField(
+                                        controller: intervalControllers[
+                                            item['cadenceCode'].toString()],
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(
+                                          labelText: 'فاصله تکرار',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 3,
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: frequencyValues[
+                                            item['cadenceCode'].toString()],
+                                        decoration: const InputDecoration(
+                                          labelText: 'واحد تناوب',
+                                        ),
+                                        items: const [
+                                          DropdownMenuItem(
+                                            value: 'days',
+                                            child: Text('روز'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'weeks',
+                                            child: Text('هفته'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'months',
+                                            child: Text('ماه'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'years',
+                                            child: Text('سال'),
+                                          ),
+                                        ],
+                                        onChanged: (value) {
+                                          if (value != null) {
+                                            setDialogState(() {
+                                              frequencyValues[
+                                                  item['cadenceCode']
+                                                      .toString()] = value;
+                                            });
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('انصراف'),
+                  ),
+                  FilledButton(
+                    onPressed: selectedCodes.isEmpty
+                        ? null
+                        : () {
+                            final overrides = <Map<String, dynamic>>[];
+                            for (final item in activities) {
+                              final code = item['cadenceCode'].toString();
+                              if (!selectedCodes.contains(code)) continue;
+                              final title =
+                                  titleControllers[code]!.text.trim();
+                              final interval =
+                                  int.tryParse(intervalControllers[code]!.text.trim());
+                              if (title.isEmpty ||
+                                  interval == null ||
+                                  interval < 1 ||
+                                  interval > 365) {
+                                ScaffoldMessenger.of(dialogContext)
+                                    .showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'عنوان و فاصله تکرار باید معتبر باشند؛ فاصله از ۱ تا ۳۶۵ است.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              overrides.add({
+                                'cadenceCode': code,
+                                'title': title,
+                                'frequency': frequencyValues[code],
+                                'intervalValue': interval,
+                              });
+                            }
+                            Navigator.pop(dialogContext, {
+                              'selectedCadenceCodes': selectedCodes.toList(),
+                              'overrides': overrides,
+                            });
+                          },
+                    child: const Text('ثبت موارد انتخاب‌شده'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        for (final controller in titleControllers.values) {
+          controller.dispose();
+        }
+        for (final controller in intervalControllers.values) {
+          controller.dispose();
+        }
+        if (selected == null || !mounted) return;
+        result = await api.installStandardMaintenanceForAsset(
+          assetId,
+          selectedCadenceCodes:
+              (selected['selectedCadenceCodes'] as List).cast<String>(),
+          overrides: (selected['overrides'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList(),
+        );
+      }
+
+      final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
+      final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _message(
+        'پیشنهادهای انتخابی وارد برنامه تجهیز شدند: $plansCreated فعالیت و $formsCreated قالب؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است.',
+      );
+      await _load();
+    } catch (error) {
+      _message(
+        'شناسنامه تجهیز ثبت شده، اما افزودن پیشنهادهای مرجع انجام نشد. ' +
+            _errorText(error),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _createAsset({
@@ -1631,50 +1891,12 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           return;
         }
 
-        final installPackage = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => Directionality(
-            textDirection: TextDirection.rtl,
-            child: AlertDialog(
-              title: const Text('بسته نگهداری مرجع را اضافه کنم؟'),
-              content: Text(
-                'برای «${body['name']}» می‌توان برنامه‌های PM و فرم‌های اجرایی مرتبط با نوع ${suggestedName ?? 'تجهیز'} را از کتابخانه مرجع نصب کرد. این کار هیچ دستورکاری صادر نمی‌کند؛ تناوب‌ها و حدود پذیرش باید پیش از اجرا با دفترچه OEM و شرایط کارخانه تأیید شوند.',
-                style: const TextStyle(height: 1.7),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('فعلاً نه'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('نصب برنامه‌ها و فرم‌های مرجع'),
-                ),
-              ],
-            ),
-          ),
+        await _offerReferenceMaintenance(
+          api,
+          assetId,
+          assetName: body['name'].toString(),
+          assetTypeName: suggestedName ?? 'تجهیز',
         );
-
-        if (installPackage == true && mounted) {
-          setState(() => _loading = true);
-          try {
-            final result = await api.installStandardMaintenanceForAsset(assetId);
-            final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
-            final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
-            final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
-            _message(
-              'بسته مرجع نصب شد: $plansCreated برنامه PM و $formsCreated قالب اجرایی؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است. تناوب و دستورالعمل را مسئول فنی تأیید کند.',
-            );
-            await _load();
-          } catch (error) {
-            _message(
-              'شناسنامه تجهیز ثبت شده، اما نصب بسته مرجع انجام نشد. از صفحه تجهیز دوباره تلاش کنید. ' +
-                  _errorText(error),
-            );
-          } finally {
-            if (mounted) setState(() => _loading = false);
-          }
-        }
       }
     } catch (error) {
       _message(_errorText(error));
