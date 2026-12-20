@@ -54,7 +54,7 @@ public static class OnboardingEndpoints
             item => item.TenantId == actor.TenantId && item.IsActive,
             cancellationToken);
         var assetCount = await db.Assets.CountAsync(
-            item => item.TenantId == actor.TenantId && item.Status.ToString() != "Retired",
+            item => item.TenantId == actor.TenantId && item.Status != AssetStatus.Retired,
             cancellationToken);
         var childAssetCount = await db.Assets.CountAsync(
             item => item.TenantId == actor.TenantId && item.ParentAssetId != null,
@@ -137,9 +137,12 @@ public static class OnboardingEndpoints
             .Select(value => value.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var unknown = values.Where(value => !AvailableSteps.Contains(value, StringComparer.Ordinal)).ToArray();
-        if (unknown.Length > 0)
-            return Results.BadRequest(new { error = "شناسه مرحله نامعتبر است: " + string.Join(", ", unknown) });
+        var unsupported = values.Where(value => value != "welcome").ToArray();
+        if (unsupported.Length > 0)
+            return Results.BadRequest(new
+            {
+                error = "تکمیل مراحل عملیاتی باید از روی داده واقعی سازمان تأیید شود؛ فقط مرحله آشنایی قابل علامت‌گذاری دستی است."
+            });
 
         var policy = await db.TenantOnboardingPolicies.SingleOrDefaultAsync(
             item => item.TenantId == actor.TenantId,

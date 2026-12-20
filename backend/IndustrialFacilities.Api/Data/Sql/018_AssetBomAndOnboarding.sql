@@ -51,3 +51,22 @@ CREATE TABLE "UserOnboardingProgress" (
 
 CREATE UNIQUE INDEX "IX_UserOnboardingProgress_TenantId_UserId"
     ON "UserOnboardingProgress" ("TenantId", "UserId");
+
+CREATE TABLE "AssetFormTemplateLinks" (
+    "Id" uuid NOT NULL PRIMARY KEY,
+    "TenantId" uuid NOT NULL,
+    "SiteId" uuid NOT NULL,
+    "AssetId" uuid NOT NULL,
+    "FormTemplateId" uuid NOT NULL,
+    "CreatedAtUtc" timestamp with time zone NOT NULL,
+    "CreatedByUserId" uuid NOT NULL,
+    "Version" integer NOT NULL DEFAULT 1,
+    CONSTRAINT "FK_AssetFormTemplateLinks_Assets_AssetId_TenantId_SiteId"
+        FOREIGN KEY ("AssetId", "TenantId", "SiteId")
+        REFERENCES "Assets" ("Id", "TenantId", "SiteId") ON DELETE RESTRICT,
+    CONSTRAINT "FK_AssetFormTemplateLinks_ControlledFormTemplates_FormTemplateId_TenantId"
+        FOREIGN KEY ("FormTemplateId", "TenantId")
+        REFERENCES "ControlledFormTemplates" ("Id", "TenantId") ON DELETE RESTRICT
+);
+CREATE UNIQUE INDEX "IX_AssetFormTemplateLinks_TenantId_AssetId_FormTemplateId"
+    ON "AssetFormTemplateLinks" ("TenantId", "AssetId", "FormTemplateId");

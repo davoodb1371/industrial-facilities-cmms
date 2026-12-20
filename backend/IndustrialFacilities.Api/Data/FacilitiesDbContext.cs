@@ -16,6 +16,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<FunctionalLocation> FunctionalLocations => Set<FunctionalLocation>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<AssetBomItem> AssetBomItems => Set<AssetBomItem>();
+    public DbSet<AssetFormTemplateLink> AssetFormTemplateLinks => Set<AssetFormTemplateLink>();
     public DbSet<TenantOnboardingPolicy> TenantOnboardingPolicies => Set<TenantOnboardingPolicy>();
     public DbSet<UserOnboardingProgress> UserOnboardingProgress => Set<UserOnboardingProgress>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -182,6 +183,24 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .WithMany()
                 .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetFormTemplateLink>(entity =>
+        {
+            entity.ToTable("AssetFormTemplateLinks");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.FormTemplateId }).IsUnique();
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ControlledFormTemplate>()
+                .WithMany()
+                .HasForeignKey(x => new { x.FormTemplateId, x.TenantId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId })
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -413,7 +432,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.Property(x => x.Category).HasMaxLength(60).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(1000);
             entity.Property(x => x.SchemaJson).HasColumnType("jsonb").IsRequired();
-            entity.Property(x => x.Version).IsRequired();
+            entity.Property(x => x.Version).IsRequired().IsConcurrencyToken();
             entity.HasIndex(x => new { x.TenantId, x.Code, x.Version }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.IsActive, x.Code });
             entity.HasOne<Tenant>().WithMany()
