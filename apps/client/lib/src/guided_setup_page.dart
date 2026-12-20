@@ -19,6 +19,11 @@ class GuidedSetupPage extends StatelessWidget {
   final VoidCallback onOpenSettings;
 
   static const _definitions = <String, (String, String, String)>{
+    'workflowGuide': (
+      'آشنایی با گردش‌کار دابریا',
+      'راهنمای کوتاه نحوه ساخت سایت و تجهیز، پیشنهادهای مرجع، دستورکار، چاپ برگه میدانی و ثبت نتیجه.',
+      'خواندن راهنما',
+    ),
     'site': (
       'تعریف سایت کارخانه',
       'سایت واقعی کارخانه و منطقه زمانی آن را ثبت کنید.',
