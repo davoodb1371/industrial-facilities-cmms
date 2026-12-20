@@ -8,6 +8,7 @@ import 'oidc_auth_service.dart';
 import 'asset_registry_page.dart';
 import 'dashboard_visuals.dart';
 import 'forms_documents_page.dart';
+import 'guided_setup_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
 import 'reference_plant_page.dart';
@@ -24,6 +25,7 @@ class _AppHomePageState extends State<AppHomePage> {
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _duePlans = [];
+  List<Map<String, dynamic>> _plans = [];
   bool _loading = false;
   bool _connected = false;
   DateTime? _lastUpdated;
@@ -102,6 +104,7 @@ class _AppHomePageState extends State<AppHomePage> {
       _assets = [];
       _orders = [];
       _duePlans = [];
+      _plans = [];
       _lastUpdated = null;
     });
     if (!serverRevoked && mounted) {
@@ -199,14 +202,16 @@ class _AppHomePageState extends State<AppHomePage> {
       final api = DemoApiSession.client;
       final results = await Future.wait([
         api.listAssetRegistry(),
-        api.listWorkOrders(),
+        api.listWorkOrders(includeClosed: true),
         api.listDuePlans(),
+        api.listPlans(),
       ]);
       if (!mounted) return;
       setState(() {
         _assets = results[0];
         _orders = results[1];
         _duePlans = results[2];
+        _plans = results[3];
         _connected = !DemoApiSession.offlineReadOnlyMode;
         _lastUpdated = DateTime.now();
       });
@@ -222,6 +227,9 @@ class _AppHomePageState extends State<AppHomePage> {
 
   int _countWhere(bool Function(Map<String, dynamic>) predicate) =>
       _orders.where(predicate).length;
+
+  bool get _guidedSetupComplete =>
+      _assets.isNotEmpty && _plans.isNotEmpty && _orders.isNotEmpty;
 
   int get _openOrders => _countWhere(
         (order) =>
@@ -319,6 +327,22 @@ class _AppHomePageState extends State<AppHomePage> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 if (!_sessionAvailable) return _authenticationGate(context);
+                if (!_guidedSetupComplete) {
+                  return GuidedSetupPage(
+                    hasAssets: _assets.isNotEmpty,
+                    hasMaintenancePlans: _plans.isNotEmpty,
+                    hasWorkOrders: _orders.isNotEmpty,
+                    onOpenAssets: () => _openSetupStep(
+                      context,
+                      const AssetRegistryPage(),
+                    ),
+                    onOpenWorkOrders: () => _openSetupStep(
+                      context,
+                      const WorkOrdersPage(),
+                    ),
+                    onRefresh: _loading ? () {} : _loadDashboard,
+                  );
+                }
                 final isWide = constraints.maxWidth >= 1000;
                 final isTablet = constraints.maxWidth >= 650;
                 final horizontal = isWide ? 34.0 : (isTablet ? 26.0 : 16.0);
@@ -502,6 +526,13 @@ class _AppHomePageState extends State<AppHomePage> {
           ),
         ),
       );
+
+  Future<void> _openSetupStep(BuildContext context, Widget page) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+    if (mounted) await _loadDashboard();
+  }
 
   Future<void> _openReferencePlant(BuildContext context) async {
     await Navigator.of(context).push<void>(
