@@ -75,9 +75,13 @@ public sealed class PreventiveMaintenanceApiTests : IClassFixture<ApiFactory>, I
                 name = "کمپرسور دوم برای آزمون دامنه",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
-                specifications = new { }
+                manufacturer = compressor.GetProperty("manufacturer").GetString(),
+                model = compressor.GetProperty("model").GetString(),
+                specifications = compressor.GetProperty("specifications")
             });
-        Assert.Equal(HttpStatusCode.Created, secondAssetResponse.StatusCode);
+        Assert.True(
+            secondAssetResponse.StatusCode == HttpStatusCode.Created,
+            await secondAssetResponse.Content.ReadAsStringAsync());
         using var secondAssetDocument = JsonDocument.Parse(await secondAssetResponse.Content.ReadAsStringAsync());
         var secondAssetId = secondAssetDocument.RootElement.GetProperty("id").GetGuid();
 
