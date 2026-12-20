@@ -424,12 +424,57 @@ class PreventiveMaintenanceApiClient {
       _getList('/api/v1/preventive-maintenance/assets');
 
   Future<Map<String, dynamic>> installStandardMaintenanceForAsset(
-    String assetId,
-  ) async => _asMap(await _request(
+    String assetId, {
+    List<String>? selectedCadenceCodes,
+    List<Map<String, dynamic>> overrides = const [],
+  }) async => _asMap(await _request(
         'POST',
         '/api/v1/reference-plant/assets/' + assetId + '/install-maintenance',
-        body: const {},
+        body: {
+          if (selectedCadenceCodes != null) 'selectedCadenceCodes': selectedCadenceCodes,
+          'overrides': overrides,
+        },
       ));
+
+  Future<Map<String, dynamic>> getOnboardingSetup() async =>
+      _asMap(await _request('GET', '/api/v1/onboarding/setup'));
+
+  Future<Map<String, dynamic>> saveOnboardingSettings(
+    List<String> requiredSteps,
+  ) async =>
+      _asMap(await _request(
+        'PUT',
+        '/api/v1/onboarding/settings',
+        body: {'requiredSteps': requiredSteps},
+      ));
+
+  Future<List<Map<String, dynamic>>> listAssetBom(String assetId) =>
+      _getList('/api/v1/assets/' + assetId + '/bom');
+
+  Future<Map<String, dynamic>> createAssetBomItem(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/bom',
+        body: body,
+      ));
+
+  Future<Map<String, dynamic>> updateAssetBomItem(
+    String assetId,
+    String itemId,
+    Map<String, dynamic> body,
+  ) async =>
+      _asMap(await _request(
+        'PUT',
+        '/api/v1/assets/' + assetId + '/bom/' + itemId,
+        body: body,
+      ));
+
+  Future<void> deleteAssetBomItem(String assetId, String itemId) async {
+    await _request('DELETE', '/api/v1/assets/' + assetId + '/bom/' + itemId);
+  }
 
   Future<List<Map<String, dynamic>>> listSites() =>
       _getList('/api/v1/sites');
