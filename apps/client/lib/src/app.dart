@@ -6,12 +6,11 @@ import 'access_management_page.dart';
 import 'api_client.dart';
 import 'oidc_auth_service.dart';
 import 'asset_registry_page.dart';
+import 'equipment_setup_page.dart';
 import 'dashboard_visuals.dart';
-import 'forms_documents_page.dart';
 import 'guided_setup_page.dart';
 import 'onboarding_settings_page.dart';
 import 'workflow_guide_page.dart';
-import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
 
@@ -25,7 +24,6 @@ class AppHomePage extends StatefulWidget {
 class _AppHomePageState extends State<AppHomePage> {
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
-  List<Map<String, dynamic>> _duePlans = [];
   Map<String, dynamic> _onboarding = {};
   bool _canManageOnboarding = false;
   bool _onboardingLoaded = false;
@@ -107,7 +105,6 @@ class _AppHomePageState extends State<AppHomePage> {
       _connected = false;
       _assets = [];
       _orders = [];
-      _duePlans = [];
       _onboarding = {};
       _onboardingLoaded = false;
       _lastUpdated = null;
@@ -212,15 +209,13 @@ class _AppHomePageState extends State<AppHomePage> {
       final results = await Future.wait([
         api.listAssetRegistry(),
         api.listWorkOrders(includeClosed: true),
-        api.listDuePlans(),
         api.getOnboardingSetup(),
       ]);
       if (!mounted) return;
       setState(() {
         _assets = results[0] as List<Map<String, dynamic>>;
         _orders = results[1] as List<Map<String, dynamic>>;
-        _duePlans = results[2] as List<Map<String, dynamic>>;
-        _onboarding = results[3] as Map<String, dynamic>;
+        _onboarding = results[2] as Map<String, dynamic>;
         _canManageOnboarding = _onboarding['canManageSettings'] == true;
         _onboardingLoaded = true;
         _connected = !DemoApiSession.offlineReadOnlyMode;
@@ -265,12 +260,55 @@ class _AppHomePageState extends State<AppHomePage> {
             if (mounted) await _loadDashboard();
           },
         );
+      case 'site':
+        // The site is provisioned for the tenant; this step confirms the
+        // organizational equipment registry before the first asset is added.
+        return const AssetRegistryPage();
+      case 'functionalLocation':
+        return const AssetRegistryPage(initialAction: 'functionalLocation');
+      case 'asset':
+        return const AssetRegistryPage(initialAction: 'assistant');
+      case 'assetTree':
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'درخت تجهیزات',
+          description: 'تجهیز اصلی را انتخاب کنید تا ساختار والد/زیرتجهیزات آن را ببینید و تکمیل کنید.',
+          initialTabIndex: 1,
+        );
+      case 'bom':
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'BOM تجهیز',
+          description: 'یک تجهیز را انتخاب کنید. BOM فقط برای همان تجهیز و درخت قطعات آن نمایش داده می‌شود.',
+          initialTabIndex: 2,
+        );
+      case 'maintenancePlan':
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'برنامه نگهداری تجهیز',
+          description: 'تجهیز را انتخاب کنید تا فقط پیشنهادهای مرجع همان نوع تجهیز را ببینید؛ بارگذاری کامل یا انتخاب و ویرایش فقط با تصمیم شما انجام می‌شود.',
+          initialTabIndex: 0,
+        );
+      case 'inspectionForm':
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'قالب بازرسی تجهیز',
+          description: 'تجهیز را انتخاب کنید تا قالب‌های مرتبط یا پیشنهاد بازرسی همان نوع تجهیز را ببینید؛ کتابخانه کامل فرم‌ها نمایش داده نمی‌شود.',
+          initialTabIndex: 4,
+          referenceMode: 'inspection',
+        );
+      case 'overhaulPlan':
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'برنامه اورهال تجهیز',
+          description: 'تجهیز را انتخاب کنید تا پیشنهادهای مرتبط با اورهال همان تجهیز بررسی و در صورت تأیید ثبت شوند.',
+          initialTabIndex: 0,
+          referenceMode: 'overhaul',
+        );
       case 'workOrder':
         return const WorkOrdersPage();
       case 'teamAccess':
         return const AccessManagementPage();
-      case 'inspectionForm':
-        return const FormsDocumentsPage();
       default:
         return const AssetRegistryPage();
     }
@@ -467,14 +505,6 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                               DashboardMetricCard(
-                                title: 'سررسیدهای PM',
-                                value: _duePlans.length.toString(),
-                                icon: Icons.event_available_rounded,
-                                accent: const Color(0xFF4779B9),
-                                caption: 'برنامه‌های نزدیک موعد',
-                                onTap: () => _open(context, const PreventiveMaintenancePage()),
-                              ),
-                              DashboardMetricCard(
                                 title: 'اضطراری و اورهال',
                                 value: _emergencyOrders.toString(),
                                 icon: Icons.warning_amber_rounded,
@@ -527,13 +557,6 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.calendar_month_rounded,
-                                title: 'برنامه نگهداری',
-                                subtitle: 'برنامه، سررسید و تولید کار',
-                                accent: const Color(0xFF4779B9),
-                                onTap: () => _open(context, const PreventiveMaintenancePage()),
-                              ),
-                              _ModuleCard(
                                 icon: Icons.assignment_rounded,
                                 title: 'درخواست و دستورکار',
                                 subtitle: 'ارجاع، اجرا و خاتمه عملیات',
@@ -541,28 +564,11 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.handyman_rounded,
-                                title: 'تعمیرات و اورهال',
-                                subtitle: 'تعمیرات اساسی و توقف برنامه‌ریزی‌شده',
-                                accent: const Color(0xFFB95C52),
-                                onTap: () => _open(
-                                  context,
-                                  const WorkOrdersPage(typeFilter: 'overhaul'),
-                                ),
-                              ),
-                              _ModuleCard(
                                 icon: Icons.analytics_rounded,
                                 title: 'گزارش‌های مدیریتی',
                                 subtitle: 'شاخص‌ها و تحلیل عملکرد',
                                 accent: const Color(0xFF7864A8),
                                 onTap: () => _open(context, const ReportsPage()),
-                              ),
-                              _ModuleCard(
-                                icon: Icons.fact_check_rounded,
-                                title: 'فرم‌های اجرایی و سوابق',
-                                subtitle: 'قالب‌های بازرسی و سرویس، گزارش اجرا و چاپ A4',
-                                accent: const Color(0xFF528A69),
-                                onTap: () => _open(context, const FormsDocumentsPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.admin_panel_settings_rounded,
