@@ -33,6 +33,8 @@ CREATE TABLE "AssetBillOfMaterialItems" (
     "UpdatedAtUtc" timestamp with time zone NOT NULL,
     "UpdatedByUserId" uuid NOT NULL,
     "Version" integer NOT NULL DEFAULT 1,
+    CONSTRAINT "AK_AssetBillOfMaterialItems_Id_TenantId_AssetId"
+        UNIQUE ("Id", "TenantId", "AssetId"),
     CONSTRAINT "FK_AssetBillOfMaterialItems_Tenants_TenantId"
         FOREIGN KEY ("TenantId") REFERENCES "Tenants" ("Id") ON DELETE RESTRICT,
     CONSTRAINT "FK_AssetBillOfMaterialItems_Assets_AssetId_TenantId_SiteId"
@@ -50,8 +52,6 @@ CREATE TABLE "AssetBillOfMaterialItems" (
     CONSTRAINT "CK_AssetBillOfMaterialItems_Name" CHECK (length(trim("Name")) > 0)
 );
 
-CREATE UNIQUE INDEX "IX_AssetBillOfMaterialItems_Id_TenantId_AssetId"
-    ON "AssetBillOfMaterialItems" ("Id", "TenantId", "AssetId");
 CREATE UNIQUE INDEX "IX_AssetBillOfMaterialItems_TenantId_AssetId_ReferenceSourceCode"
     ON "AssetBillOfMaterialItems" ("TenantId", "AssetId", "ReferenceSourceCode")
     WHERE "ReferenceSourceCode" IS NOT NULL;
