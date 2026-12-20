@@ -10,13 +10,15 @@ import 'package:industrial_facilities_cmms/src/reports_page.dart';
 
 Future<void> tapAfterScrolling(WidgetTester tester, String label) async {
   final target = find.text(label);
-  if (target.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      target,
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-  }
+  await tester.scrollUntilVisible(
+    target,
+    220,
+    scrollable: find.byType(Scrollable).first,
+  );
+  // scrollUntilVisible can stop as soon as a cached child is built; ensure
+  // the target is actually inside the viewport before tapping.
+  await tester.ensureVisible(target);
+  await tester.pump();
   await tester.tap(target);
   await tester.pump();
 }
