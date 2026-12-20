@@ -737,7 +737,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       '|' +
       item['code'].toString().toUpperCase();
 
-  String _referenceFrequencyLabel(Object? value) {
     switch (value?.toString().toLowerCase()) {
       case 'days':
         return 'روز';
