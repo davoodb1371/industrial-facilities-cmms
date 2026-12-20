@@ -30,6 +30,14 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
   late List<Map<String, dynamic>> _assets = List.of(widget.assets);
   bool _loading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reload();
+    });
+  }
+
   Future<void> _reload() async {
     if (DemoApiSession.bearerToken.isEmpty) return;
     setState(() => _loading = true);
