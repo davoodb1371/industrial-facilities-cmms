@@ -414,8 +414,13 @@ class PreventiveMaintenanceApiClient {
   final String baseUrl;
   String bearerToken;
 
-  Future<List<Map<String, dynamic>>> listPlans() =>
-      _getList('/api/v1/preventive-maintenance/plans');
+  Future<List<Map<String, dynamic>>> listPlans({String? assetId}) {
+    final query = <String, String>{
+      if (assetId != null && assetId.isNotEmpty) 'assetId': assetId,
+    };
+    final suffix = query.isEmpty ? '' : '?' + Uri(queryParameters: query).query;
+    return _getList('/api/v1/preventive-maintenance/plans' + suffix);
+  }
 
   Future<List<Map<String, dynamic>>> listDuePlans() =>
       _getList('/api/v1/preventive-maintenance/plans/due');
