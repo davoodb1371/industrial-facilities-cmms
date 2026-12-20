@@ -16,6 +16,8 @@ void main() {
           },
           onOpenStep: (_) {},
           onRefresh: () {},
+          canManageSettings: false,
+          onOpenSettings: () {},
         ),
       ),
     );
@@ -41,6 +43,8 @@ void main() {
           },
           onOpenStep: (_) {},
           onRefresh: () {},
+          canManageSettings: false,
+          onOpenSettings: () {},
         ),
       ),
     );
@@ -58,6 +62,8 @@ void main() {
           completion: const {},
           onOpenStep: (_) {},
           onRefresh: () {},
+          canManageSettings: false,
+          onOpenSettings: () {},
         ),
       ),
     );
