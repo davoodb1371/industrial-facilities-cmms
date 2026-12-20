@@ -219,6 +219,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Validate Android release variant (CI signing only; not distributable)
+        shell: bash
+        run: |
+          # Compile the optimized release variant so release-only code paths
+          # (including the disabled local-demo gate) are covered by CI.
+          flutter build apk --release
+
   windows-build:
     name: Build Windows desktop application
     runs-on: windows-latest
