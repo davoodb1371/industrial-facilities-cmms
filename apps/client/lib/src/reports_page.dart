@@ -174,7 +174,7 @@ class _ReportsPageState extends State<ReportsPage> {
                               crossAxisCount: columns,
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
-                              childAspectRatio: isWide ? 1.7 : 1.35,
+                              childAspectRatio: isWide ? 1.65 : (isTablet ? 1.3 : 1.0),
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               children: [
