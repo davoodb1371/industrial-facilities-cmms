@@ -1431,6 +1431,354 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     }
   }
 
+  Future<void> _editBomItem({Map<String, dynamic>? existing}) async {
+    final partNo = TextEditingController(text: existing?['partNumber']?.toString() ?? '');
+    final name = TextEditingController(text: existing?['name']?.toString() ?? '');
+    final qty = TextEditingController(text: existing?['quantity']?.toString() ?? '1');
+    final unit = TextEditingController(text: existing?['unit']?.toString() ?? 'عدد');
+    final manufacturer = TextEditingController(text: existing?['manufacturer']?.toString() ?? '');
+    final model = TextEditingController(text: existing?['model']?.toString() ?? '');
+    final revision = TextEditingController(text: existing?['revision']?.toString() ?? '');
+    final reference = TextEditingController(text: existing?['referenceDocument']?.toString() ?? '');
+    var description = existing?['description']?.toString() ?? '';
+    var parentId = existing?['parentItemId']?.toString();
+    var linkedAssetId = existing?['linkedAssetId']?.toString();
+    var critical = existing?['isCritical'] == true;
+    var consumable = existing?['isConsumable'] == true;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text(existing == null ? 'افزودن قلم به BOM' : 'ویرایش قلم BOM'),
+            content: SizedBox(
+              width: 560,
+              height: 590,
+              child: ListView(
+                children: [
+                  TextField(controller: partNo, decoration: const InputDecoration(labelText: 'شماره فنی *')),
+                  const SizedBox(height: 8),
+                  TextField(controller: name, decoration: const InputDecoration(labelText: 'نام قطعه یا مجموعه *')),
+                  const SizedBox(height: 8),
+                  TextField(
+                    minLines: 2,
+                    maxLines: 3,
+                    controller: TextEditingController(text: description),
+                    decoration: const InputDecoration(labelText: 'شرح فنی'),
+                    onChanged: (value) => description = value,
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String?>(
+                    initialValue: parentId,
+                    decoration: const InputDecoration(labelText: 'والد در ساختار BOM'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('سطح اصلی')),
+                      ..._bomItems.where((x) => x['id'].toString() != existing?['id']?.toString()).map(
+                        (x) => DropdownMenuItem<String?>(
+                          value: x['id'].toString(),
+                          child: Text(x['partNumber'].toString() + ' — ' + x['name'].toString(), overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) => setDialogState(() => parentId = value),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String?>(
+                    initialValue: linkedAssetId,
+                    decoration: const InputDecoration(labelText: 'اتصال به زیرتجهیز واقعی (اختیاری)'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('بدون اتصال')),
+                      ..._assetRegistry.where((x) =>
+                        x['id'].toString() != _assetId &&
+                        x['siteId'].toString() == widget.asset['siteId'].toString()
+                      ).map((x) => DropdownMenuItem<String?>(
+                        value: x['id'].toString(),
+                        child: Text(x['code'].toString() + ' — ' + x['name'].toString(), overflow: TextOverflow.ellipsis),
+                      )),
+                    ],
+                    onChanged: (value) => setDialogState(() => linkedAssetId = value),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'تعداد *'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: TextField(controller: unit, decoration: const InputDecoration(labelText: 'واحد *'))),
+                  ]),
+                  const SizedBox(height: 8),
+                  TextField(controller: manufacturer, decoration: const InputDecoration(labelText: 'سازنده')),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: TextField(controller: model, decoration: const InputDecoration(labelText: 'مدل'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: TextField(controller: revision, decoration: const InputDecoration(labelText: 'Revision'))),
+                  ]),
+                  const SizedBox(height: 8),
+                  TextField(controller: reference, decoration: const InputDecoration(labelText: 'مرجع نقشه یا دفترچه')),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: critical,
+                    onChanged: (v) => setDialogState(() => critical = v == true),
+                    title: const Text('قطعه بحرانی'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: consumable,
+                    onChanged: (v) => setDialogState(() => consumable = v == true),
+                    title: const Text('قطعه مصرفی'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+              FilledButton(
+                onPressed: () {
+                  final amount = double.tryParse(qty.text.trim().replaceAll(',', '.'));
+                  if (partNo.text.trim().isEmpty || name.text.trim().isEmpty ||
+                      unit.text.trim().isEmpty || amount == null ||
+                      !amount.isFinite || amount <= 0) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(content: Text('شماره فنی، نام، واحد و تعداد معتبر الزامی است.')),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, {
+                    'parentItemId': parentId,
+                    'linkedAssetId': linkedAssetId,
+                    'partNumber': partNo.text.trim(),
+                    'name': name.text.trim(),
+                    'description': description.trim().isEmpty ? null : description.trim(),
+                    'quantity': amount,
+                    'unit': unit.text.trim(),
+                    'manufacturer': manufacturer.text.trim().isEmpty ? null : manufacturer.text.trim(),
+                    'model': model.text.trim().isEmpty ? null : model.text.trim(),
+                    'revision': revision.text.trim().isEmpty ? null : revision.text.trim(),
+                    'referenceDocument': reference.text.trim().isEmpty ? null : reference.text.trim(),
+                    'isCritical': critical,
+                    'isConsumable': consumable,
+                    'sortOrder': existing?['sortOrder'] ?? _bomItems.length,
+                    if (existing != null) 'expectedVersion': existing['version'],
+                  });
+                },
+                child: const Text('ذخیره قلم'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    partNo.dispose();
+    name.dispose();
+    qty.dispose();
+    unit.dispose();
+    manufacturer.dispose();
+    model.dispose();
+    revision.dispose();
+    reference.dispose();
+    if (result == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      if (existing == null) {
+        await _api!.createAssetBomItem(_assetId, result);
+      } else {
+        await _api!.updateAssetBomItem(_assetId, existing['id'].toString(), result);
+      }
+      await _load();
+      _message(existing == null ? 'قلم به BOM اضافه شد.' : 'قلم BOM ویرایش شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _deleteBomItem(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف قلم BOM'),
+        content: Text('«${item['partNumber']} — ${item['name']}» حذف شود؟ در صورت وجود زیرمجموعه، ابتدا باید آن را جابه‌جا کنید.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('بازگشت')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await _api!.deleteAssetBomItem(_assetId, item['id'].toString());
+      await _load();
+      _message('قلم BOM حذف شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  List<Widget> _bomChildren(String? parentId, int depth, Set<String> visited) {
+    final items = _bomItems.where((x) => x['parentItemId']?.toString() == parentId).toList()
+      ..sort((a, b) => ((a['sortOrder'] as num?)?.toInt() ?? 0).compareTo((b['sortOrder'] as num?)?.toInt() ?? 0));
+    final result = <Widget>[];
+    for (final item in items) {
+      final id = item['id'].toString();
+      if (!visited.add(id)) continue;
+      Map<String, dynamic>? linked;
+      for (final asset in _assetRegistry) {
+        if (asset['id'].toString() == item['linkedAssetId']?.toString()) {
+          linked = asset;
+          break;
+        }
+      }
+      result.add(
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: depth * 18.0),
+          child: Card(
+            margin: const EdgeInsets.only(bottom: 7),
+            child: ListTile(
+              leading: Icon(
+                item['isCritical'] == true ? Icons.warning_amber_rounded : Icons.settings_outlined,
+                color: item['isCritical'] == true ? const Color(0xFFB95C52) : const Color(0xFF447A85),
+              ),
+              title: Text(item['partNumber'].toString() + ' — ' + item['name'].toString()),
+              subtitle: Text(
+                '${item['quantity']} ${item['unit']}'
+                '${item['isConsumable'] == true ? ' • مصرفی' : ''}'
+                '${linked == null ? '' : ' • زیرتجهیز: ${linked['code']}'}',
+              ),
+              trailing: Wrap(
+                spacing: 0,
+                children: [
+                  IconButton(
+                    tooltip: 'ویرایش',
+                    onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(existing: item),
+                    icon: const Icon(Icons.edit_outlined, size: 19),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف',
+                    onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _deleteBomItem(item),
+                    icon: const Icon(Icons.delete_outline, size: 19, color: Color(0xFFB95C52)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      result.addAll(_bomChildren(id, depth + 1, Set<String>.from(visited)));
+    }
+    return result;
+  }
+
+  Widget _bomTab() => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+            child: Row(
+              children: [
+                Expanded(child: Text('BOM مهندسی (${_bomItems.length} قلم)', style: const TextStyle(fontWeight: FontWeight.w900))),
+                OutlinedButton.icon(
+                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('افزودن قطعه'),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _bomItems.isEmpty
+                ? _emptyState(
+                    Icons.inventory_2_outlined,
+                    'BOM این تجهیز ثبت نشده است',
+                    'شماره فنی، تعداد نصب‌شده و زیرمجموعه‌های قطعات را ثبت کنید. موجودی قابل مصرف در ماژول انبار مدیریت می‌شود.',
+                    action: OutlinedButton.icon(
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(),
+                      icon: const Icon(Icons.add),
+                      label: const Text('تعریف اولین قلم BOM'),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
+                    children: [
+                      Card(
+                        color: const Color(0xFFEAF2F3),
+                        child: const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text(
+                            'BOM، ساختار مهندسی قطعات و مجموعه‌های نصب‌شده است؛ این اطلاعات به‌تنهایی موجودی انبار یا رزرو قطعه ایجاد نمی‌کند.',
+                            style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF47636D)),
+                          ),
+                        ),
+                      ),
+                      ..._bomChildren(null, 0, <String>{}),
+                    ],
+                  ),
+          ),
+        ],
+      );
+
+  Widget _assetNode(Map<String, dynamic> asset, int depth, Set<String> path) {
+    final id = asset['id'].toString();
+    if (!path.add(id)) return const SizedBox.shrink();
+    final children = _assetRegistry.where((x) => x['parentAssetId']?.toString() == id).toList();
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: depth * 18.0),
+      child: Column(
+        children: [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.account_tree_rounded, color: Color(0xFF176D70)),
+              title: Text(asset['code'].toString() + ' — ' + asset['name'].toString()),
+              subtitle: Text([
+                if ((asset['model'] ?? '').toString().isNotEmpty) 'مدل: ${asset['model']}',
+                if ((asset['serialNumber'] ?? '').toString().isNotEmpty) 'سریال: ${asset['serialNumber']}',
+              ].join(' • ')),
+              onTap: id == _assetId ? null : () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => AssetWorkbenchPage(asset: asset)),
+              ),
+            ),
+          ),
+          for (final child in children) _assetNode(child, depth + 1, Set<String>.from(path)),
+        ],
+      ),
+    );
+  }
+
+  Widget _treeTab() {
+    var root = widget.asset;
+    final byId = {for (final asset in _assetRegistry) asset['id'].toString(): asset};
+    var parentId = root['parentAssetId']?.toString();
+    final visited = <String>{_assetId};
+    while (parentId != null && parentId.isNotEmpty && visited.add(parentId)) {
+      final parent = byId[parentId];
+      if (parent == null) break;
+      root = parent;
+      parentId = root['parentAssetId']?.toString();
+    }
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        const Card(
+          color: Color(0xFFEAF2F3),
+          child: Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'ساختار والد و زیرتجهیز از شناسنامه‌های واقعی سایت خوانده می‌شود. برای افزودن زیرتجهیز، هنگام ثبت شناسنامه تجهیز والد را انتخاب کنید.',
+              style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF47636D)),
+            ),
+          ),
+        ),
+        _assetNode(root, 0, <String>{}),
+      ],
+    );
+  }
+
   Widget _identityTab() {
     final specifications = widget.asset['specifications'] as Map? ?? const {};
     return ListView(
@@ -1531,7 +1879,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   ),
                 Expanded(
                   child: DefaultTabController(
-                    length: 4,
+                    length: 6,
                     child: Column(
                       children: [
                         const TabBar(
@@ -1539,7 +1887,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           labelColor: Color(0xFF0D7778),
                           unselectedLabelColor: Color(0xFF71858E),
                           tabs: [
-                            Tab(text: 'برنامه‌ها و چک‌لیست'),
+                            Tab(text: 'برنامه‌های این تجهیز'),
+                            Tab(text: 'درخت تجهیز'),
+                            Tab(text: 'BOM قطعات'),
                             Tab(text: 'دستورکارها'),
                             Tab(text: 'فرم‌ها و سوابق'),
                             Tab(text: 'شناسنامه'),
@@ -1549,6 +1899,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           child: TabBarView(
                             children: [
                               _plansTab(),
+                              _treeTab(),
+                              _bomTab(),
                               _ordersTab(),
                               _formsTab(),
                               _identityTab(),
