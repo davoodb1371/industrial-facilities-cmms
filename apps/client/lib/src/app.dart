@@ -228,8 +228,20 @@ class _AppHomePageState extends State<AppHomePage> {
   int _countWhere(bool Function(Map<String, dynamic>) predicate) =>
       _orders.where(predicate).length;
 
+  bool get _hasPlanForRegisteredAsset => _plans.any((plan) {
+        final planAssetId = plan['assetId']?.toString();
+        return planAssetId != null &&
+            _assets.any((asset) => asset['id']?.toString() == planAssetId);
+      });
+
+  bool get _hasWorkOrderForRegisteredAsset => _orders.any((order) {
+        final orderAssetId = order['assetId']?.toString();
+        return orderAssetId != null &&
+            _assets.any((asset) => asset['id']?.toString() == orderAssetId);
+      });
+
   bool get _guidedSetupComplete =>
-      _assets.isNotEmpty && _plans.isNotEmpty && _orders.isNotEmpty;
+      _assets.isNotEmpty && _hasPlanForRegisteredAsset && _hasWorkOrderForRegisteredAsset;
 
   int get _openOrders => _countWhere(
         (order) =>
@@ -330,8 +342,8 @@ class _AppHomePageState extends State<AppHomePage> {
                 if (!_guidedSetupComplete) {
                   return GuidedSetupPage(
                     hasAssets: _assets.isNotEmpty,
-                    hasMaintenancePlans: _plans.isNotEmpty,
-                    hasWorkOrders: _orders.isNotEmpty,
+                    hasMaintenancePlans: _hasPlanForRegisteredAsset,
+                    hasWorkOrders: _hasWorkOrderForRegisteredAsset,
                     onOpenAssets: () => _openSetupStep(
                       context,
                       const AssetRegistryPage(),
