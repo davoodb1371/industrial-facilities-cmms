@@ -111,6 +111,8 @@ class _AppHomePageState extends State<AppHomePage> {
       _onboarding = {};
       _onboardingLoaded = false;
       _lastUpdated = null;
+      _selectedDestination = 0;
+      _activeWorkspace = null;
     });
     if (!serverRevoked && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -765,72 +767,6 @@ class _AppHomePageState extends State<AppHomePage> {
                 subtitle: 'برای پیگیری، ارجاع، چاپ و ثبت نتیجه کار وارد صف دستورکارها شوید.',
               ),
               _workQueueCard(context, isWide: isWide),
-              const SizedBox(height: 28),
-              const DashboardSectionTitle(
-                title: '۲. دارایی و مهندسی',
-                subtitle: 'ابتدا تجهیز را پیدا کنید؛ سپس پرونده و برنامه فنی همان تجهیز را تکمیل کنید.',
-              ),
-              GridView.count(
-                crossAxisCount: cardColumns,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: isWide ? 3.8 : 2.9,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _ModuleCard(
-                    icon: Icons.precision_manufacturing_rounded,
-                    title: 'بانک تجهیزات',
-                    subtitle: 'ثبت سایت، مکان عملکردی و شناسنامه دارایی',
-                    accent: const Color(0xFF197C83),
-                    onTap: () => _open(context, const AssetRegistryPage()),
-                  ),
-                  _ModuleCard(
-                    icon: Icons.account_tree_rounded,
-                    title: 'پرونده فنی تجهیز',
-                    subtitle: 'درخت، BOM و برنامه‌های نگهداری و بازرسی وابسته',
-                    accent: const Color(0xFF7864A8),
-                    onTap: () => _open(
-                      context,
-                      EquipmentSetupPage(
-                        assets: _assets,
-                        title: 'پرونده فنی تجهیزات',
-                        description: 'یک تجهیز را انتخاب کنید تا ساختار، قطعات و برنامه‌های فنی همان تجهیز را مدیریت کنید.',
-                        initialTabIndex: 0,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              const DashboardSectionTitle(
-                title: '۳. مدیریت و پایش',
-                subtitle: 'گزارش‌ها و دسترسی کاربران در یک بخش جدا از کار اجرایی قرار دارند.',
-              ),
-              GridView.count(
-                crossAxisCount: cardColumns,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: isWide ? 3.8 : 2.9,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _ModuleCard(
-                    icon: Icons.analytics_rounded,
-                    title: 'گزارش‌های مدیریتی',
-                    subtitle: 'وضعیت عملیات و سوابق نگهداری',
-                    accent: const Color(0xFF537BA8),
-                    onTap: () => _open(context, const ReportsPage()),
-                  ),
-                  _ModuleCard(
-                    icon: Icons.admin_panel_settings_rounded,
-                    title: 'کاربران و دسترسی',
-                    subtitle: 'اعضا، نقش‌ها و سطح مجوزها',
-                    accent: const Color(0xFF7765A8),
-                    onTap: () => _open(context, const AccessManagementPage()),
-                  ),
-                ],
-              ),
               const SizedBox(height: 24),
               _footer(),
             ],
@@ -1016,79 +952,4 @@ class _AppHomePageState extends State<AppHomePage> {
       _activeWorkspace = page;
     });
   }
-}
-
-
-
-class _ModuleCard extends StatelessWidget {
-  const _ModuleCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE4ECEF)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 43,
-                  height: 43,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(icon, color: accent, size: 23),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Color(0xFF214653),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          color: Color(0xFF718790),
-                          fontSize: 10,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_left_rounded, color: Color(0xFF9AABB1)),
-              ],
-            ),
-          ),
-        ),
-      );
 }
