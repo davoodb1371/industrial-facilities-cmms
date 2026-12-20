@@ -42,8 +42,6 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     setState(() {
       _api = DemoApiSession.client;
-      _baseUrlController.text = DemoApiSession.baseUrl;
-      _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
   }
