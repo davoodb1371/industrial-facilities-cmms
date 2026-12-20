@@ -11,6 +11,7 @@ using IndustrialFacilities.Api.Features.Forms;
 using IndustrialFacilities.Api.Features.Intelligence;
 using IndustrialFacilities.Api.Features.PreventiveMaintenance;
 using IndustrialFacilities.Api.Features.ReferencePlant;
+using IndustrialFacilities.Api.Features.Onboarding;
 using IndustrialFacilities.Api.Features.WorkOrders;
 using IndustrialFacilities.Api.Features.MeterReadings;
 using IndustrialFacilities.Api.Features.Failures;
@@ -464,6 +465,8 @@ app.MapGet("/api/v1/info", () =>
     .WithName("ProductInfo");
 
 app.MapAssetRegistryEndpoints();
+app.MapAssetBomEndpoints();
+app.MapOnboardingEndpoints();
 app.MapAssetMeterReadingEndpoints();
 app.MapFailureEventEndpoints();
 app.MapAccessManagementEndpoints();
