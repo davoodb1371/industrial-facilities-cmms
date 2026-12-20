@@ -1441,7 +1441,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     final model = TextEditingController(text: existing?['model']?.toString() ?? '');
     final revision = TextEditingController(text: existing?['revision']?.toString() ?? '');
     final reference = TextEditingController(text: existing?['referenceDocument']?.toString() ?? '');
-    var description = existing?['description']?.toString() ?? '';
     var parentId = existing?['parentItemId']?.toString();
     var linkedAssetId = existing?['linkedAssetId']?.toString();
     var critical = existing?['isCritical'] == true;
