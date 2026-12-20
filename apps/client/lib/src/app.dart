@@ -39,10 +39,12 @@ class _AppHomePageState extends State<AppHomePage> {
   final TextEditingController _issuerController = TextEditingController();
   int _selectedDestination = 0;
   Widget? _activeWorkspace;
+  bool _sessionExpiryHandling = false;
 
   @override
   void initState() {
     super.initState();
+    DemoApiSession.onSessionExpired = _handleSessionExpired;
     if (kDebugMode && Platform.isWindows) _issuerController.text = DemoApiSession.baseUrl;
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDashboard());
   }
@@ -101,6 +103,43 @@ class _AppHomePageState extends State<AppHomePage> {
     }
   }
 
+  Future<void> _handleSessionExpired() async {
+    if (!mounted || _sessionExpiryHandling) return;
+    _sessionExpiryHandling = true;
+    try {
+      // Always clear the local credential set. Server-side revoke can fail
+      // when the identity provider is the reason the access/refresh token died.
+      try {
+        await DemoApiSession.signOut();
+      } catch (_) {
+        // signOut clears local fields in its finally block.
+      }
+      if (!mounted) return;
+      setState(() {
+        _sessionAvailable = false;
+        _connected = false;
+        _loading = false;
+        _assets = [];
+        _orders = [];
+        _onboarding = {};
+        _onboardingLoaded = false;
+        _onboardingError = null;
+        _lastUpdated = null;
+        _selectedDestination = 0;
+        _activeWorkspace = null;
+        _authError = 'نشست سازمانی منقضی یا باطل شده است؛ دوباره وارد حساب سازمانی شوید.';
+      });
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('نشست شما پایان یافته است. برای ادامه دوباره وارد شوید.')),
+        );
+      }
+    } finally {
+      _sessionExpiryHandling = false;
+    }
+  }
+
   Future<void> _signOut() async {
     final serverRevoked = await DemoApiSession.signOut();
     if (!mounted) return;
@@ -126,6 +165,9 @@ class _AppHomePageState extends State<AppHomePage> {
 
   @override
   void dispose() {
+    if (DemoApiSession.onSessionExpired == _handleSessionExpired) {
+      DemoApiSession.onSessionExpired = null;
+    }
     _issuerController.dispose();
     super.dispose();
   }
