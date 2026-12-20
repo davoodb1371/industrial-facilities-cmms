@@ -13,6 +13,7 @@ import 'onboarding_settings_page.dart';
 import 'workflow_guide_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
+import 'more_workspace_page.dart';
 
 class AppHomePage extends StatefulWidget {
   const AppHomePage({super.key});
@@ -35,6 +36,8 @@ class _AppHomePageState extends State<AppHomePage> {
   bool _authBusy = false;
   String? _authError;
   final TextEditingController _issuerController = TextEditingController();
+  int _selectedDestination = 0;
+  Widget? _activeWorkspace;
 
   @override
   void initState() {
@@ -345,7 +348,11 @@ class _AppHomePageState extends State<AppHomePage> {
         textDirection: TextDirection.rtl,
         child: Scaffold(
           backgroundColor: const Color(0xFFF3F6F8),
-          appBar: AppBar(
+          appBar: (!_sessionAvailable ||
+                  !_onboardingLoaded ||
+                  !_guidedSetupComplete ||
+                  (_selectedDestination == 0 && _activeWorkspace == null))
+              ? AppBar(
             backgroundColor: const Color(0xFFF3F6F8),
             surfaceTintColor: Colors.transparent,
             titleSpacing: 20,
@@ -408,7 +415,8 @@ class _AppHomePageState extends State<AppHomePage> {
                 ),
               const SizedBox(width: 8),
             ],
-          ),
+          )
+              : null,
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -454,13 +462,187 @@ class _AppHomePageState extends State<AppHomePage> {
                     onRefresh: _loading ? () {} : _loadDashboard,
                   );
                 }
-                return _dashboardHome(context, constraints);
+                final isWide = constraints.maxWidth >= 900;
+                final workspace = _workspaceForDestination(context);
+                if (!isWide) return workspace;
+                return Row(
+                  children: [
+                    _navigationRail(),
+                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE2EAED)),
+                    Expanded(child: workspace),
+                  ],
+                );
               },
             ),
           ),
+          bottomNavigationBar: _sessionAvailable &&
+                  _onboardingLoaded &&
+                  _guidedSetupComplete &&
+                  MediaQuery.sizeOf(context).width < 900
+              ? _mobileNavigationBar()
+              : null,
         ),
       );
 
+
+
+  Widget _workspaceForDestination(BuildContext context) {
+    final active = _activeWorkspace;
+    if (active != null) return active;
+
+    switch (_selectedDestination) {
+      case 1:
+        return const WorkOrdersPage();
+      case 2:
+        return const AssetRegistryPage();
+      case 3:
+        return EquipmentSetupPage(
+          assets: _assets,
+          title: 'پرونده فنی تجهیزات',
+          description: 'یک تجهیز را انتخاب کنید تا شناسنامه، درخت، قطعات و برنامه‌های فنی همان تجهیز را مدیریت کنید.',
+          initialTabIndex: 0,
+        );
+      case 4:
+        return MoreWorkspacePage(
+          canManageOnboarding: _canManageOnboarding,
+          onOpen: (page) => _open(context, page),
+          onSignOut: _signOut,
+        );
+      default:
+        return _dashboardHome(context, MediaQuery.sizeOf(context).width >= 900
+            ? const BoxConstraints(maxWidth: 1200)
+            : BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width));
+    }
+  }
+
+  void _selectDestination(int index) {
+    if (index == _selectedDestination && _activeWorkspace == null) return;
+    setState(() {
+      _selectedDestination = index;
+      _activeWorkspace = null;
+    });
+  }
+
+  NavigationRail _navigationRail() => NavigationRail(
+        selectedIndex: _selectedDestination,
+        onDestinationSelected: _selectDestination,
+        labelType: NavigationRailLabelType.all,
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFDCEFED),
+        selectedIconTheme: const IconThemeData(color: Color(0xFF126A6B)),
+        unselectedIconTheme: const IconThemeData(color: Color(0xFF718790)),
+        selectedLabelTextStyle: const TextStyle(
+          color: Color(0xFF165D62),
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+        ),
+        unselectedLabelTextStyle: const TextStyle(
+          color: Color(0xFF718790),
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+        leading: Padding(
+          padding: const EdgeInsets.fromLTRB(5, 14, 5, 22),
+          child: Column(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0B5961), Color(0xFF16877F)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.factory_rounded, color: Colors.white),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'DABERIA',
+                style: TextStyle(
+                  color: Color(0xFF153946),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .7,
+                ),
+              ),
+            ],
+          ),
+        ),
+        trailing: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: IconButton(
+            tooltip: 'خروج از حساب',
+            onPressed: _loading ? null : _signOut,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ),
+        destinations: const [
+          NavigationRailDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: Text('خانه'),
+          ),
+          NavigationRailDestination(
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment_rounded),
+            label: Text('دستورکارها'),
+          ),
+          NavigationRailDestination(
+            icon: Icon(Icons.precision_manufacturing_outlined),
+            selectedIcon: Icon(Icons.precision_manufacturing_rounded),
+            label: Text('تجهیزات'),
+          ),
+          NavigationRailDestination(
+            icon: Icon(Icons.account_tree_outlined),
+            selectedIcon: Icon(Icons.account_tree_rounded),
+            label: Text('پرونده فنی'),
+          ),
+          NavigationRailDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view_rounded),
+            label: Text('بیشتر'),
+          ),
+        ],
+      );
+
+  NavigationBar _mobileNavigationBar() => NavigationBar(
+        selectedIndex: _selectedDestination,
+        onDestinationSelected: _selectDestination,
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFDCEFED),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        height: 66,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'خانه',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment_rounded),
+            label: 'دستورکار',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.precision_manufacturing_outlined),
+            selectedIcon: Icon(Icons.precision_manufacturing_rounded),
+            label: 'تجهیزات',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.account_tree_outlined),
+            selectedIcon: Icon(Icons.account_tree_rounded),
+            label: 'پرونده فنی',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view_rounded),
+            label: 'بیشتر',
+          ),
+        ],
+      );
 
   Widget _dashboardHome(BuildContext context, BoxConstraints constraints) {
     final isWide = constraints.maxWidth >= 1000;
@@ -822,9 +1004,17 @@ class _AppHomePageState extends State<AppHomePage> {
       );
 
   void _open(BuildContext context, Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => page),
-    );
+    final destination = switch (page) {
+      WorkOrdersPage() => 1,
+      AssetRegistryPage() => 2,
+      EquipmentSetupPage() => 3,
+      ReportsPage() || AccessManagementPage() || OnboardingSettingsPage() => 4,
+      _ => _selectedDestination,
+    };
+    setState(() {
+      _selectedDestination = destination;
+      _activeWorkspace = page;
+    });
   }
 }
 
