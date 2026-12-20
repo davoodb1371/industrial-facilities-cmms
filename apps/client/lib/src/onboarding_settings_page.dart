@@ -214,8 +214,8 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                         );
                       }),
                       const SizedBox(height: 8),
-                      Card(
-                        color: const Color(0xFFEAF2F3),
+                      const Card(
+                        color: Color(0xFFEAF2F3),
                         child: const Padding(
                           padding: EdgeInsets.all(13),
                           child: Text(
