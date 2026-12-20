@@ -3,37 +3,43 @@ import 'package:material_ui/material_ui.dart';
 import 'package:industrial_facilities_cmms/src/guided_setup_page.dart';
 
 void main() {
-  testWidgets('guided setup exposes the required equipment, plan and work-order steps', (tester) async {
+  testWidgets('guided setup displays only manager-selected mandatory steps', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: GuidedSetupPage(
-          hasAssets: false,
-          hasMaintenancePlans: false,
-          hasWorkOrders: false,
-          onOpenAssets: () {},
-          onOpenWorkOrders: () {},
+          requiredSteps: const ['asset', 'bom', 'workOrder'],
+          completion: const {
+            'asset': false,
+            'bom': false,
+            'workOrder': false,
+            'site': true,
+          },
+          onOpenStep: (_) {},
           onRefresh: () {},
         ),
       ),
     );
 
-    expect(find.text('راهنمای اجباری شروع کار'), findsOneWidget);
-    expect(find.text('ثبت یا انتخاب اولین تجهیز'), findsOneWidget);
-    expect(find.text('تعریف برنامه برای همان تجهیز'), findsOneWidget);
-    expect(find.text('صدور اولین دستورکار اجرایی'), findsOneWidget);
+    expect(find.text('راه‌اندازی سازمان'), findsOneWidget);
+    expect(find.text('ثبت شناسنامه اولین تجهیز'), findsOneWidget);
+    expect(find.text('تکمیل BOM تجهیز'), findsOneWidget);
+    expect(find.text('صدور اولین دستورکار'), findsOneWidget);
+    expect(find.text('تعریف سایت کارخانه'), findsNothing);
     expect(find.text('۰ از ۳ مرحله'), findsOneWidget);
-    expect(find.text('رد کردن راه‌اندازی'), findsNothing);
   });
 
-  testWidgets('guided setup calculates progress from persisted operational records', (tester) async {
+  testWidgets('guided setup progress is derived from required tenant records', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: GuidedSetupPage(
-          hasAssets: true,
-          hasMaintenancePlans: true,
-          hasWorkOrders: false,
-          onOpenAssets: () {},
-          onOpenWorkOrders: () {},
+          requiredSteps: const ['site', 'asset', 'workOrder'],
+          completion: const {
+            'site': true,
+            'asset': true,
+            'workOrder': false,
+            'bom': true,
+          },
+          onOpenStep: (_) {},
           onRefresh: () {},
         ),
       ),
@@ -44,29 +50,49 @@ void main() {
     expect(find.text('ایجاد دستورکار'), findsOneWidget);
   });
 
-  testWidgets('guided setup actions open the corresponding workflows', (tester) async {
-    var assetsOpened = 0;
-    var ordersOpened = 0;
+  testWidgets('manager can disable every required setup step', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: GuidedSetupPage(
-          hasAssets: false,
-          hasMaintenancePlans: false,
-          hasWorkOrders: false,
-          onOpenAssets: () => assetsOpened++,
-          onOpenWorkOrders: () => ordersOpened++,
+          requiredSteps: const [],
+          completion: const {},
+          onOpenStep: (_) {},
           onRefresh: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('۰ از ۰ مرحله'), findsOneWidget);
+    expect(find.text('مدیر سازمان در حال حاضر مرحله اجباری‌ای تعیین نکرده است.'), findsOneWidget);
+    expect(find.text('تعریف سایت کارخانه'), findsNothing);
+  });
+
+  testWidgets('guided setup opens the selected workflow and refreshes on request', (tester) async {
+    final opened = <String>[];
+    var refreshCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GuidedSetupPage(
+          requiredSteps: const ['asset', 'workOrder'],
+          completion: const {'asset': false, 'workOrder': false},
+          onOpenStep: opened.add,
+          onRefresh: () => refreshCount++,
         ),
       ),
     );
 
     await tester.tap(find.text('ثبت تجهیز'));
     await tester.pump();
+    expect(opened, ['asset']);
+
     await tester.ensureVisible(find.text('ایجاد دستورکار'));
     await tester.tap(find.text('ایجاد دستورکار'));
     await tester.pump();
+    expect(opened, ['asset', 'workOrder']);
 
-    expect(assetsOpened, 1);
-    expect(ordersOpened, 1);
+    await tester.ensureVisible(find.text('بررسی دوباره وضعیت راه‌اندازی'));
+    await tester.tap(find.text('بررسی دوباره وضعیت راه‌اندازی'));
+    await tester.pump();
+    expect(refreshCount, 1);
   });
 }
