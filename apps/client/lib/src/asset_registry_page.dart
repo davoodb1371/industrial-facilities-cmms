@@ -1976,34 +1976,50 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       final createdAsset = await api.createAsset(body);
       await _load();
       _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
-      if (suggestedName != null && !installStandardMaintenanceAfterCreate) {
-        _message(
-          'نوع فنی ثبت شد، اما بسته PM مرجع برای این نوع موجود نیست. برنامه اختصاصی را با دفترچه OEM و تأیید مسئول فنی تعریف کنید.',
-        );
-      }
 
-      if (installStandardMaintenanceAfterCreate && mounted) {
-        var assetId = (createdAsset['id'] ?? '').toString();
-        if (assetId.isEmpty) {
-          final refreshedAssets = await api.listAssetRegistry();
-          for (final item in refreshedAssets) {
-            if (item['code'].toString() == body['code'].toString()) {
-              assetId = item['id'].toString();
-              break;
-            }
+      var assetId = (createdAsset['id'] ?? '').toString();
+      if (assetId.isEmpty) {
+        final refreshedAssets = await api.listAssetRegistry();
+        for (final item in refreshedAssets) {
+          if (item['code'].toString() == body['code'].toString()) {
+            assetId = item['id'].toString();
+            break;
           }
         }
+      }
 
-        if (assetId.isEmpty) {
-          _message('تجهیز ثبت شد، اما شناسه آن برای نصب بسته مرجع دریافت نشد.');
-          return;
+      if (assetId.isEmpty) {
+        _message('تجهیز ثبت شد، اما شناسه آن برای بررسی پیشنهادهای اختصاصی دریافت نشد.');
+        return;
+      }
+
+      // Check the reference package for this exact asset after every creation
+      // path (assistant or manual). Unknown/custom equipment returns no items;
+      // no tenant-wide PM or inspection catalogue is ever displayed.
+      var hasReferenceMaintenance = installStandardMaintenanceAfterCreate;
+      if (!hasReferenceMaintenance) {
+        try {
+          final options = await api.getReferenceMaintenanceOptions(assetId);
+          hasReferenceMaintenance =
+              (options['activities'] as List? ?? const []).isNotEmpty;
+        } catch (error) {
+          _message(
+            'شناسنامه تجهیز ثبت شد، اما بررسی پیشنهادهای مرجع انجام نشد: ' +
+                _errorText(error),
+          );
         }
+      }
 
+      if (hasReferenceMaintenance && mounted) {
         await _offerReferenceMaintenance(
           api,
           assetId,
           assetName: body['name'].toString(),
-          assetTypeName: suggestedName ?? 'تجهیز',
+          assetTypeName: suggestedName ?? 'نوع تجهیز ثبت‌شده',
+        );
+      } else if (suggestedName != null && mounted) {
+        _message(
+          'برای این نوع تجهیز بسته مرجع نگهداری و بازرسی تعریف نشده است. می‌توانید بعداً برنامه اختصاصی همان تجهیز را با مدارک OEM بسازید.',
         );
       }
     } catch (error) {
