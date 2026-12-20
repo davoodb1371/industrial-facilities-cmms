@@ -88,8 +88,8 @@ class _AppHomePageState extends State<AppHomePage> {
     try {
       final token = await requestDevelopmentToken(
         baseUrl: url,
-        username: 'demo-admin',
-        password: 'Demo-Only-2026!',
+        username: DemoApiSession.demoUsername,
+        password: DemoApiSession.demoPassword,
       );
       await DemoApiSession.configure(url: url, token: token, localDemo: true);
       if (!mounted) return;
