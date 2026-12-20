@@ -146,6 +146,8 @@ public class ApiFactory : WebApplicationFactory<Program>
                 "OpenIddictApplications",
                 "FormSubmissions",
                 "IdempotencyRecords",
+                "AssetBillOfMaterialItems",
+                "TenantOnboardingSettings",
                 "ControlledFormTemplates",
                 "PreventiveMaintenanceOccurrences",
                 "PreventiveMaintenancePlans",
