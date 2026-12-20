@@ -148,6 +148,7 @@ public class ApiFactory : WebApplicationFactory<Program>
                 "IdempotencyRecords",
                 "AssetBillOfMaterialItems",
                 "TenantOnboardingSettings",
+                "TenantUserOnboardingProgress",
                 "ControlledFormTemplates",
                 "PreventiveMaintenanceOccurrences",
                 "PreventiveMaintenancePlans",
