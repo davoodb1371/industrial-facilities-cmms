@@ -67,7 +67,7 @@ public static class OnboardingEndpoints
                    EF.Functions.ILike(template.Code, "%OVERHAUL%"))
             select plan.Id).AnyAsync(cancellationToken);
         var hasWorkOrder = await db.WorkOrders.AnyAsync(
-            x => x.TenantId == actor.TenantId, cancellationToken);
+            x => x.TenantId == actor.TenantId && x.AssetId != null, cancellationToken);
         var hasTeamAccess = await db.TenantMemberships.CountAsync(
             x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken) > 1;
 
