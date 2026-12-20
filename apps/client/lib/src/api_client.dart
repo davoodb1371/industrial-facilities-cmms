@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'offline_operation_queue.dart';
@@ -35,6 +36,16 @@ class DemoApiSession {
   static const _accessTokenExpiryKey = 'ifcmms.session.accessTokenExpiry';
   static const _identityUserIdKey = 'ifcmms.session.identityUserId';
   static const _identityTenantIdKey = 'ifcmms.session.identityTenantId';
+  static const bool _allowReleaseLocalDemo = bool.fromEnvironment(
+    'DABERIA_ALLOW_LOCAL_DEMO',
+    defaultValue: false,
+  );
+
+  /// Local demo credentials are available only in Windows debug or an
+  /// explicitly designated Windows demo-preview build. Normal release builds
+  /// accept organization OIDC sessions only.
+  static bool get localDemoAllowedForBuild =>
+      Platform.isWindows && (kDebugMode || _allowReleaseLocalDemo);
 
   static String baseUrl = 'http://127.0.0.1:5080';
   static String bearerToken = '';
@@ -179,6 +190,13 @@ class DemoApiSession {
           savedToken != null &&
           _isBundledWindowsApi(baseUrl) &&
           _looksLikeLegacyDemoToken(savedToken);
+
+      // Do not resurrect old demo/manual credentials in a normal release.
+      // Windows demo-preview builds opt in explicitly at compile time.
+      if (!oidcMode && !localDemoAllowedForBuild) {
+        await signOut();
+        return false;
+      }
       if (localDemoMode) return await refreshLocalDemoSession();
       if (oidcMode) {
         oidcIssuer = savedIssuer?.trim() ?? (baseUrl + '/');
