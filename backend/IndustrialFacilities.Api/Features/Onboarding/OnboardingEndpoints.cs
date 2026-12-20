@@ -70,8 +70,21 @@ public static class OnboardingEndpoints
         var hasMaintenancePlan = await db.PreventiveMaintenancePlans.AnyAsync(
             x => x.TenantId == actor.TenantId, cancellationToken);
         var hasInspectionForm = await db.ControlledFormTemplates.AnyAsync(
-            x => x.TenantId == actor.TenantId && x.IsActive &&
-                 (x.Category == "inspection" || x.Category == "statutory-inspection"), cancellationToken);
+            template => template.TenantId == actor.TenantId && template.IsActive &&
+                       (template.Category == "inspection" || template.Category == "statutory-inspection") &&
+                       (db.PreventiveMaintenancePlans.Any(plan =>
+                            plan.TenantId == actor.TenantId &&
+                            plan.AssetId != Guid.Empty &&
+                            plan.FormTemplateId == template.Id) ||
+                        db.WorkOrders.Any(order =>
+                            order.TenantId == actor.TenantId &&
+                            order.AssetId != null &&
+                            order.FormTemplateId == template.Id) ||
+                        db.FormSubmissions.Any(submission =>
+                            submission.TenantId == actor.TenantId &&
+                            submission.AssetId != null &&
+                            submission.TemplateId == template.Id)),
+            cancellationToken);
         var hasOverhaulPlan = await (
             from plan in db.PreventiveMaintenancePlans
             join template in db.ControlledFormTemplates
