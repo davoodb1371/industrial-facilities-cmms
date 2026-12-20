@@ -11,7 +11,6 @@ import 'forms_documents_page.dart';
 import 'guided_setup_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
-import 'reference_plant_page.dart';
 import 'work_orders_page.dart';
 
 class AppHomePage extends StatefulWidget {
@@ -27,7 +26,9 @@ class _AppHomePageState extends State<AppHomePage> {
   List<Map<String, dynamic>> _duePlans = [];
   List<Map<String, dynamic>> _plans = [];
   Map<String, dynamic> _onboarding = {};
+  bool _canManageOnboarding = false;
   bool _onboardingLoaded = false;
+  String? _onboardingError;
   bool _loading = false;
   bool _connected = false;
   DateTime? _lastUpdated;
@@ -204,6 +205,10 @@ class _AppHomePageState extends State<AppHomePage> {
     setState(() => _loading = true);
     try {
       final api = DemoApiSession.client;
+      setState(() {
+        _onboardingLoaded = false;
+        _onboardingError = null;
+      });
       final results = await Future.wait([
         api.listAssetRegistry(),
         api.listWorkOrders(includeClosed: true),
@@ -218,6 +223,7 @@ class _AppHomePageState extends State<AppHomePage> {
         _duePlans = results[2];
         _plans = results[3];
         _onboarding = results[4];
+        _canManageOnboarding = _onboarding['canManageSettings'] == true;
         _onboardingLoaded = true;
         _connected = !DemoApiSession.offlineReadOnlyMode;
         _lastUpdated = DateTime.now();
@@ -226,6 +232,8 @@ class _AppHomePageState extends State<AppHomePage> {
       if (!mounted) return;
       setState(() {
         _connected = false;
+        _onboardingLoaded = false;
+        _onboardingError = 'دریافت وضعیت راه‌اندازی سازمان ممکن نشد. اتصال را بررسی و دوباره تلاش کنید.';
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -256,6 +264,8 @@ class _AppHomePageState extends State<AppHomePage> {
         return const WorkOrdersPage();
       case 'teamAccess':
         return const AccessManagementPage();
+      case 'inspectionForm':
+        return const FormsDocumentsPage();
       default:
         return const AssetRegistryPage();
     }
@@ -358,12 +368,39 @@ class _AppHomePageState extends State<AppHomePage> {
               builder: (context, constraints) {
                 if (!_sessionAvailable) return _authenticationGate(context);
                 if (!_onboardingLoaded) {
-                  return const Center(child: CircularProgressIndicator());
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFF718790)),
+                          const SizedBox(height: 12),
+                          Text(
+                            _onboardingError ?? 'در حال دریافت تنظیمات راه‌اندازی سازمان...',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(height: 1.7),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _loading ? null : _loadDashboard,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('تلاش دوباره'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 }
                 if (!_guidedSetupComplete) {
                   return GuidedSetupPage(
                     requiredSteps: _requiredSetupSteps,
                     completion: _setupCompletion,
+                    canManageSettings: _canManageOnboarding,
+                    onOpenSettings: () => _openSetupStep(
+                      context,
+                      const OnboardingSettingsPage(),
+                    ),
                     onOpenStep: (step) => _openSetupStep(
                       context,
                       _pageForSetupStep(step),
@@ -550,107 +587,6 @@ class _AppHomePageState extends State<AppHomePage> {
     );
     if (mounted) await _loadDashboard();
   }
-
-  Future<void> _openReferencePlant(BuildContext context) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ReferencePlantPage()),
-    );
-    if (mounted) await _loadDashboard();
-  }
-
-  Widget _emptyPlantSetupCard(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFD8E9E8)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0B164653),
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5F3F1),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: const Icon(
-                    Icons.factory_rounded,
-                    color: Color(0xFF0D7778),
-                    size: 25,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'بانک تجهیزات این کارخانه هنوز راه‌اندازی نشده است',
-                        style: TextStyle(
-                          color: Color(0xFF173F4B),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'برای شروع، بسته کارخانه مرجع را نصب و خانواده‌های موردنیاز را انتخاب کن.',
-                        style: TextStyle(
-                          color: Color(0xFF718790),
-                          fontSize: 11,
-                          height: 1.7,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _SetupCountChip(value: '۱۲', label: 'خانواده تجهیز'),
-                _SetupCountChip(value: '۵۶', label: 'نوع تجهیز'),
-                _SetupCountChip(value: '۶۰', label: 'دارایی نمونه'),
-                _SetupCountChip(value: '۷۰', label: 'فرم آماده'),
-              ],
-            ),
-            const SizedBox(height: 15),
-            FilledButton.icon(
-              onPressed: () => _openReferencePlant(context),
-              icon: const Icon(Icons.playlist_add_check_circle_rounded),
-              label: const Text('راه‌اندازی کارخانه و افزودن تجهیزات'),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D7778),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-            ),
-            const SizedBox(height: 7),
-            const Text(
-              'اطلاعات نمونه جایگزین شناسنامه واقعی نیست؛ نصب، غیرمخرب و قابل تکرار است و داده‌های فعلی را حذف نمی‌کند.',
-              style: TextStyle(
-                color: Color(0xFF899BA2),
-                fontSize: 10,
-                height: 1.7,
-              ),
-            ),
-          ],
-        ),
-      );
 
   Widget _heroCard({required bool isWide, required bool isTablet}) => Container(
         constraints: const BoxConstraints(minHeight: 230),
@@ -885,201 +821,3 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 }
 
-class _SetupCountChip extends StatelessWidget {
-  const _SetupCountChip({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F6F7),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                color: Color(0xFF176D70),
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Color(0xFF6F858E),
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      );
-}
-
-class _ModuleCard extends StatelessWidget {
-  const _ModuleCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.all(17),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE5ECF0)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x060D3142),
-                  blurRadius: 16,
-                  offset: Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 47,
-                      height: 47,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [accent.withValues(alpha: .18), accent.withValues(alpha: .07)],
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                        ),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Icon(icon, color: accent, size: 25),
-                    ),
-                    const Spacer(),
-                    const Icon(
-                      Icons.arrow_outward_rounded,
-                      color: Color(0xFF9BAEB6),
-                      size: 17,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 17),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF234653),
-                      ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 10,
-                        height: 1.6,
-                        color: const Color(0xFF8599A2),
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-class _IndustrialIllustrationPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final fill = Paint()..color = Colors.white;
-    final line = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .018
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final baseY = size.height * .83;
-    canvas.drawRect(
-      Rect.fromLTWH(size.width * .06, baseY, size.width * .88, size.height * .11),
-      fill,
-    );
-
-    void building(double x, double y, double w, double h) {
-      canvas.drawRect(Rect.fromLTWH(x, y, w, h), fill);
-      final rows = (h / (size.height * .15)).floor().clamp(1, 5);
-      final columns = (w / (size.width * .12)).floor().clamp(1, 4);
-      for (var row = 0; row < rows; row++) {
-        for (var col = 0; col < columns; col++) {
-          final window = Rect.fromLTWH(
-            x + w * .12 + col * w * .22,
-            y + h * .12 + row * h * .21,
-            w * .09,
-            h * .08,
-          );
-          canvas.drawRect(window, line);
-        }
-      }
-    }
-
-    building(size.width * .08, size.height * .42, size.width * .24, size.height * .41);
-    building(size.width * .38, size.height * .26, size.width * .25, size.height * .57);
-    building(size.width * .69, size.height * .48, size.width * .23, size.height * .35);
-
-    canvas.drawRect(
-      Rect.fromLTWH(size.width * .46, size.height * .12, size.width * .08, size.height * .14),
-      fill,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(size.width * .73, size.height * .28, size.width * .07, size.height * .20),
-      fill,
-    );
-    canvas.drawLine(
-      Offset(size.width * .14, size.height * .37),
-      Offset(size.width * .14, size.height * .19),
-      line,
-    );
-    canvas.drawLine(
-      Offset(size.width * .14, size.height * .19),
-      Offset(size.width * .22, size.height * .19),
-      line,
-    );
-    canvas.drawLine(
-      Offset(size.width * .22, size.height * .19),
-      Offset(size.width * .22, size.height * .37),
-      line,
-    );
-    canvas.drawCircle(Offset(size.width * .80, size.height * .17), size.width * .045, line);
-    canvas.drawLine(
-      Offset(size.width * .80, size.height * .215),
-      Offset(size.width * .80, size.height * .28),
-      line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _IndustrialIllustrationPainter oldDelegate) => false;
-}
