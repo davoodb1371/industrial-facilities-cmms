@@ -26,6 +26,8 @@ class _AppHomePageState extends State<AppHomePage> {
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _duePlans = [];
   List<Map<String, dynamic>> _plans = [];
+  Map<String, dynamic> _onboarding = {};
+  bool _onboardingLoaded = false;
   bool _loading = false;
   bool _connected = false;
   DateTime? _lastUpdated;
@@ -105,6 +107,8 @@ class _AppHomePageState extends State<AppHomePage> {
       _orders = [];
       _duePlans = [];
       _plans = [];
+      _onboarding = {};
+      _onboardingLoaded = false;
       _lastUpdated = null;
     });
     if (!serverRevoked && mounted) {
@@ -205,6 +209,7 @@ class _AppHomePageState extends State<AppHomePage> {
         api.listWorkOrders(includeClosed: true),
         api.listDuePlans(),
         api.listPlans(),
+        api.getOnboardingSetup(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -212,6 +217,8 @@ class _AppHomePageState extends State<AppHomePage> {
         _orders = results[1];
         _duePlans = results[2];
         _plans = results[3];
+        _onboarding = results[4];
+        _onboardingLoaded = true;
         _connected = !DemoApiSession.offlineReadOnlyMode;
         _lastUpdated = DateTime.now();
       });
@@ -228,20 +235,31 @@ class _AppHomePageState extends State<AppHomePage> {
   int _countWhere(bool Function(Map<String, dynamic>) predicate) =>
       _orders.where(predicate).length;
 
-  bool get _hasPlanForRegisteredAsset => _plans.any((plan) {
-        final planAssetId = plan['assetId']?.toString();
-        return planAssetId != null &&
-            _assets.any((asset) => asset['id']?.toString() == planAssetId);
-      });
+  List<String> get _requiredSetupSteps =>
+      (_onboarding['requiredSteps'] as List? ?? const [])
+          .map((step) => step.toString())
+          .toList();
 
-  bool get _hasWorkOrderForRegisteredAsset => _orders.any((order) {
-        final orderAssetId = order['assetId']?.toString();
-        return orderAssetId != null &&
-            _assets.any((asset) => asset['id']?.toString() == orderAssetId);
-      });
+  Map<String, bool> get _setupCompletion {
+    final raw = _onboarding['completion'] as Map? ?? const {};
+    return {
+      for (final entry in raw.entries) entry.key.toString(): entry.value == true,
+    };
+  }
 
-  bool get _guidedSetupComplete =>
-      _assets.isNotEmpty && _hasPlanForRegisteredAsset && _hasWorkOrderForRegisteredAsset;
+  bool get _guidedSetupComplete => _onboardingLoaded &&
+      _requiredSetupSteps.every((step) => _setupCompletion[step] == true);
+
+  Widget _pageForSetupStep(String step) {
+    switch (step) {
+      case 'workOrder':
+        return const WorkOrdersPage();
+      case 'teamAccess':
+        return const AccessManagementPage();
+      default:
+        return const AssetRegistryPage();
+    }
+  }
 
   int get _openOrders => _countWhere(
         (order) =>
@@ -339,18 +357,16 @@ class _AppHomePageState extends State<AppHomePage> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 if (!_sessionAvailable) return _authenticationGate(context);
+                if (!_onboardingLoaded) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 if (!_guidedSetupComplete) {
                   return GuidedSetupPage(
-                    hasAssets: _assets.isNotEmpty,
-                    hasMaintenancePlans: _hasPlanForRegisteredAsset,
-                    hasWorkOrders: _hasWorkOrderForRegisteredAsset,
-                    onOpenAssets: () => _openSetupStep(
+                    requiredSteps: _requiredSetupSteps,
+                    completion: _setupCompletion,
+                    onOpenStep: (step) => _openSetupStep(
                       context,
-                      const AssetRegistryPage(),
-                    ),
-                    onOpenWorkOrders: () => _openSetupStep(
-                      context,
-                      const WorkOrdersPage(),
+                      _pageForSetupStep(step),
                     ),
                     onRefresh: _loading ? () {} : _loadDashboard,
                   );
@@ -367,10 +383,6 @@ class _AppHomePageState extends State<AppHomePage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _heroCard(isWide: isWide, isTablet: isTablet),
-                          if (_connected && _assets.isEmpty) ...[
-                            const SizedBox(height: 18),
-                            _emptyPlantSetupCard(context),
-                          ],
                           const SizedBox(height: 25),
                           const DashboardSectionTitle(
                             title: 'داشبورد مدیریت نگهداری و تعمیرات',
@@ -471,13 +483,6 @@ class _AppHomePageState extends State<AppHomePage> {
                                 subtitle: 'شناسنامه، نوع و مکان عملکردی',
                                 accent: const Color(0xFF197C83),
                                 onTap: () => _open(context, const AssetRegistryPage()),
-                              ),
-                              _ModuleCard(
-                                icon: Icons.factory_rounded,
-                                title: 'کارخانه مرجع',
-                                subtitle: 'نصب بانک جامع تجهیزات، PM و فرم‌های آماده',
-                                accent: const Color(0xFF0D7778),
-                                onTap: () => _openReferencePlant(context),
                               ),
                               _ModuleCard(
                                 icon: Icons.calendar_month_rounded,
