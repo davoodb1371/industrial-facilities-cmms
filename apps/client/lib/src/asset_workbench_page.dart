@@ -89,8 +89,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           .where((item) => item['assetId'].toString() == _assetId)
           .toList()
         ..sort((a, b) => a['nextDueOn'].toString().compareTo(b['nextDueOn'].toString()));
-      final catalogTemplates = results[2] as List<Map<String, dynamic>>;
-      final linkedTemplates = results[4] as List<Map<String, dynamic>>;
+      final catalogTemplates = results[2];
+      final linkedTemplates = results[4];
       final visibleIds = <String>{
         ...linkedTemplates.map((item) => item['id'].toString()),
         ...assetPlans.map((plan) => plan['formTemplateId']?.toString())
@@ -1333,6 +1333,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               spacing: 7,
               runSpacing: 6,
               children: [
+                OutlinedButton.icon(
+                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                      ? null : () => _editPlan(plan),
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: const Text('ویرایش برنامه'),
+                ),
                 OutlinedButton.icon(
                   onPressed: () => _showPlanItems(plan),
                   icon: const Icon(Icons.checklist_rounded, size: 17),

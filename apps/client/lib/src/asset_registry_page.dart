@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'asset_workbench_page.dart';
 import 'api_client.dart';
-import 'equipment_starter_catalog.dart';
 import 'equipment_structure_page.dart';
 
 class AssetRegistryPage extends StatefulWidget {
@@ -414,92 +413,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       _message('نوع تجهیز و الگوی مشخصات فنی آن ثبت شد.');
     } catch (error) {
       _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _installStarterCatalog() async {
-    final api = _api;
-    if (api == null) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('افزودن کتابخانه پایه تجهیزات'),
-          content: const Text(
-            'خانواده‌ها و انواع رایج تجهیزات صنعتی همراه با فیلدهای اختصاصی به بانک این سازمان افزوده می‌شوند. داده‌های موجود تغییر نمی‌کنند و موارد تکراری رد می‌شوند.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('انصراف'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('افزودن کتابخانه'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirm != true || !mounted) return;
-
-    var addedFamilies = 0;
-    var addedTypes = 0;
-    var skippedTypes = 0;
-    setState(() => _loading = true);
-    try {
-      final families = await api.listAssetFamilies();
-      for (final group in industrialEquipmentStarterCatalog) {
-        final familyCode = group['code'].toString();
-        Map<String, dynamic>? family;
-        for (final item in families) {
-          if (item['code'].toString().toUpperCase() == familyCode.toUpperCase()) {
-            family = item;
-            break;
-          }
-        }
-        if (family == null) {
-          family = await api.createAssetFamily({
-            'code': familyCode,
-            'name': group['name'],
-            'description': group['description'],
-          });
-          families.add(family);
-          addedFamilies++;
-        }
-
-        final familyId = family['id'].toString();
-        final existingTypes = await api.listAssetTypes(familyId);
-        for (final rawType in group['types'] as List) {
-          final type = Map<String, dynamic>.from(rawType as Map);
-          final typeCode = type['code'].toString();
-          if (existingTypes.any(
-            (item) => item['code'].toString().toUpperCase() == typeCode.toUpperCase(),
-          )) {
-            skippedTypes++;
-            continue;
-          }
-          await api.createAssetType(familyId, {
-            'code': typeCode,
-            'name': type['name'],
-            'description': type['description'],
-            'specificationSchema': {'fields': type['fields']},
-          });
-          addedTypes++;
-        }
-      }
-      await _load();
-      _message(
-        'کتابخانه آماده شد: $addedFamilies خانواده و $addedTypes نوع جدید؛ $skippedTypes نوع تکراری رد شد.',
-      );
-    } catch (error) {
-      _message(
-        'موارد ثبت‌شده حفظ شده‌اند. برای افزودن موارد باقی‌مانده دوباره اجرا کنید. ' +
-            _errorText(error),
-      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
