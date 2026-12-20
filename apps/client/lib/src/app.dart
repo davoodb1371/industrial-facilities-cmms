@@ -561,16 +561,31 @@ class _AppHomePageState extends State<AppHomePage> {
                               ),
                               _ModuleCard(
                                 icon: Icons.account_tree_rounded,
-                                title: 'درخت و BOM تجهیزات',
-                                subtitle: 'ساختار والد و زیرتجهیز، قطعات هر تجهیز',
+                                title: 'درخت تجهیزات',
+                                subtitle: 'رابطه تجهیز اصلی و زیرتجهیزها',
                                 accent: const Color(0xFF16877F),
                                 onTap: () => _open(
                                   context,
                                   EquipmentSetupPage(
                                     assets: _assets,
-                                    title: 'ساختار مهندسی تجهیزات',
-                                    description: 'یک تجهیز را انتخاب کنید؛ در پرونده همان تجهیز می‌توانید درخت والد/زیرتجهیز و BOM قطعات را مشاهده و تکمیل کنید. فهرست عمومی برنامه‌های نگهداری و بازرسی نمایش داده نمی‌شود.',
+                                    title: 'درخت تجهیزات',
+                                    description: 'یک تجهیز را انتخاب کنید تا ساختار والد و زیرتجهیزهای واقعی همان تجهیز را در پرونده مهندسی مشاهده و تکمیل کنید.',
                                     initialTabIndex: 1,
+                                  ),
+                                ),
+                              ),
+                              _ModuleCard(
+                                icon: Icons.inventory_2_outlined,
+                                title: 'BOM قطعات',
+                                subtitle: 'فهرست مهندسی قطعات هر تجهیز',
+                                accent: const Color(0xFF7864A8),
+                                onTap: () => _open(
+                                  context,
+                                  EquipmentSetupPage(
+                                    assets: _assets,
+                                    title: 'BOM قطعات تجهیز',
+                                    description: 'یک تجهیز را انتخاب کنید تا BOM همان تجهیز را ببینید، قطعات و زیرمجموعه‌ها را اضافه یا ویرایش کنید و در صورت وجود الگوی مرجع، آن را انتخابی وارد کنید.',
+                                    initialTabIndex: 2,
                                   ),
                                 ),
                               ),
