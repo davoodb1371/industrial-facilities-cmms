@@ -23,9 +23,19 @@ class ApiException implements Exception {
 
 class DemoApiSession {
   static const demoUserId = '99999999-9999-4999-8999-999999999999';
-  static const _demoUsername = 'demo-admin';
-  static const _demoPassword = 'Demo-Only-2026!';
   static const _demoTenantId = '7d3e2d10-72e9-4ad3-9bc5-4f4d0b1a0001';
+
+  // Release credentials are injected only into the explicit Windows preview.
+  // Normal release builds have no embedded demo username or password.
+  static String get _demoUsername => kDebugMode
+      ? 'demo-admin'
+      : const String.fromEnvironment('DABERIA_DEMO_USERNAME');
+  static String get _demoPassword => kDebugMode
+      ? 'Demo-Only-2026!'
+      : const String.fromEnvironment('DABERIA_DEMO_PASSWORD');
+
+  static String get demoUsername => _demoUsername;
+  static String get demoPassword => _demoPassword;
   static const _authModeKey = 'ifcmms.session.authMode';
   static const _localDemoAuthMode = 'local-demo';
   static const _manualAuthMode = 'manual';
