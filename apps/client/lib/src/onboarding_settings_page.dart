@@ -66,8 +66,12 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
       _error = null;
     });
     try {
+      final orderedRequired = _steps
+          .map((step) => step['id'].toString())
+          .where(_required.contains)
+          .toList(growable: false);
       final result = await DemoApiSession.client.saveOnboardingSettings(
-        _required.toList()..sort(),
+        orderedRequired,
       );
       if (!mounted) return;
       setState(() {
