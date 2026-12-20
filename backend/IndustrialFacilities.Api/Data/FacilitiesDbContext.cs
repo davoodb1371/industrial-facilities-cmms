@@ -15,6 +15,9 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<AssetType> AssetTypes => Set<AssetType>();
     public DbSet<FunctionalLocation> FunctionalLocations => Set<FunctionalLocation>();
     public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AssetBomItem> AssetBomItems => Set<AssetBomItem>();
+    public DbSet<TenantOnboardingPolicy> TenantOnboardingPolicies => Set<TenantOnboardingPolicy>();
+    public DbSet<UserOnboardingProgress> UserOnboardingProgress => Set<UserOnboardingProgress>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
@@ -156,6 +159,54 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .WithMany()
                 .HasForeignKey(x => new { x.ParentAssetId, x.TenantId, x.SiteId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+
+        modelBuilder.Entity<AssetBomItem>(entity =>
+        {
+            entity.ToTable("AssetBomItems");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ItemCode).HasMaxLength(60).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Manufacturer).HasMaxLength(160);
+            entity.Property(x => x.ManufacturerPartNumber).HasMaxLength(100);
+            entity.Property(x => x.Quantity).HasPrecision(18, 6);
+            entity.Property(x => x.Unit).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.ItemCode }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.SiteId, x.AssetId });
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TenantOnboardingPolicy>(entity =>
+        {
+            entity.ToTable("TenantOnboardingPolicies");
+            entity.HasKey(x => x.TenantId);
+            entity.Property(x => x.RequiredStepsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<UserOnboardingProgress>(entity =>
+        {
+            entity.ToTable("UserOnboardingProgress");
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique();
+            entity.Property(x => x.CompletedStepsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
