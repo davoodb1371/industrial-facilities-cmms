@@ -92,15 +92,16 @@ DABERIA باید برای مدیر نگهداری، برنامه‌ریز، سر
 - راه‌اندازی سازمان مرحله‌ای است و پیشنهاد برنامه مرجع به تجهیز انتخاب‌شده محدود شده است.
 - هسته Identity/OpenIddict، PKCE، refresh-token rotation، revoke و بازیابی مرکزی 401 در شاخه توسعه وجود دارد؛ MFA، دعوت و بازیابی رمز هنوز کامل نیستند.
 - صفحات داخلی ورود دستی URL/token و اعتبارنامه دمو ندارند؛ نشست از مسیر مرکزی بازیابی می‌شود.
-- Windows Demo Preview فقط با opt-in صریح `DABERIA_ALLOW_LOCAL_DEMO=true` و تعریف credentialهای مخصوص Preview ساخته می‌شود. build عادی Release و Android Release فاقد این پرچم‌ها هستند و مسیر دمو را فعال نمی‌کنند.
+- فقط نشست OIDC در buildهای عادی مجاز است؛ local-demo فقط در Windows Demo Preview با opt-in صریح `DABERIA_ALLOW_LOCAL_DEMO=true` و credentialهای compile-time همان Preview پذیرفته می‌شود. نشست دستی/توکن دستی حتی در Preview هم بازیابی نمی‌شود.
+- Gradle plugin و Maven Central دارای mirrorهای جایگزین هستند تا build اندروید به rate limit مخزن اصلی وابسته نباشد.
 - صف عملیات آفلاین و idempotency زیرساختی در کد وجود دارد؛ اما آفلاین‌بودن کامل گردش‌کار میدانی و حل تعارض نهایی هنوز دروازه مستقل دارد.
 
 ### اعتبارسنجی آخرین سورس برنامه
-- آخرین commit کد اپلیکیشن که Product CI کامل را گذرانده: `be9d88867d47b0f21ff372184bbfebe4e57464ad`.
-- Product CI run #50621117890: هر پنج job موفق؛ Flutter Analyze بدون issue، ۵۲ تست ویجت موفق، تست‌های API/PostgreSQL موفق، Windows Demo Preview build موفق، Android Debug APK موفق و Android Release variant نیز با موفقیت کامپایل شده است.
-- Documentation CI run #50621117942 نیز موفق شده است.
-- Artifactهای Windows Demo Preview و Android Debug از همین run تولید شده‌اند. ZIPها بررسی شده‌اند؛ APK به‌عنوان Android package تأیید شده است.
-- Windows Preview به PostgreSQL Portable 18.7 جداگانه نیاز دارد و نصب‌کننده امضاشده نیست.
+- آخرین commit اعتبارسنجی‌شده: `973b29719114c4fa6006dfb1b815f88f29cf9d2a`.
+- Product CI run #50623896187: هر پنج job موفق؛ Flutter Analyze بدون issue، **۵۶ تست Widget موفق**، تست‌های API/PostgreSQL موفق، Windows Demo Preview build موفق، Android Debug APK موفق و Android Release variant نیز با موفقیت کامپایل شده است.
+- Documentation CI run #50623896191 نیز موفق شده است.
+- Artifactهای Windows Demo Preview و Android Debug از همین run تولید شده‌اند؛ ZIPها بررسی شده‌اند و فایل APK به‌عنوان Android package تأیید شده است.
+- Windows Demo Preview به PostgreSQL Portable 18.7 جداگانه نیاز دارد و نصب‌کننده امضاشده نیست.
 - Android خروجی Debug برای تست داخلی است؛ Release variant فقط در CI کامپایل شده و امضای انتشار/فروشگاهی ندارد.
 - اجرای تعاملی روی دستگاه واقعی Windows/Android هنوز انجام نشده است؛ CI به‌معنای UAT یا تست فیزیکی نیست.
 
