@@ -448,6 +448,10 @@ class PreventiveMaintenanceApiClient {
         body: {'requiredSteps': requiredSteps},
       ));
 
+  Future<void> acknowledgeWorkflowGuide() async {
+    await _request('POST', '/api/v1/onboarding/acknowledge-workflow-guide');
+  }
+
   Future<List<Map<String, dynamic>>> listAssetBom(String assetId) =>
       _getList('/api/v1/assets/' + assetId + '/bom');
 
