@@ -1,3 +1,4 @@
+using IndustrialFacilities.Api.Security;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -34,9 +35,10 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
         var root = document.RootElement;
 
         Assert.Equal(
-            new[] { "site", "asset", "workOrder" },
+            new[] { "workflowGuide", "site", "asset", "workOrder" },
             root.GetProperty("requiredSteps").EnumerateArray().Select(x => x.GetString()).ToArray());
         var completion = root.GetProperty("completion");
+        Assert.False(completion.GetProperty("workflowGuide").GetBoolean());
         Assert.True(completion.GetProperty("site").GetBoolean());
         Assert.False(completion.GetProperty("asset").GetBoolean());
         Assert.False(completion.GetProperty("workOrder").GetBoolean());
