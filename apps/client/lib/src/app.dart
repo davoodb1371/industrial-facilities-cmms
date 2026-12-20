@@ -108,7 +108,6 @@ class _AppHomePageState extends State<AppHomePage> {
       _assets = [];
       _orders = [];
       _duePlans = [];
-      _plans = [];
       _onboarding = {};
       _onboardingLoaded = false;
       _lastUpdated = null;
