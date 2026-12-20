@@ -471,7 +471,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           DateTime.now().millisecondsSinceEpoch.toString().substring(7),
     );
     final title = TextEditingController();
-    final description = TextEditingController();
     final firstDue = TextEditingController(
       text: DateTime.now().add(const Duration(days: 30)).toIso8601String().substring(0, 10),
     );
@@ -497,15 +496,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     ),
                     TextField(
                       controller: title,
-                      decoration: const InputDecoration(labelText: 'عنوان فعالیت *'),
-                    ),
-                    TextField(
-                      controller: description,
-                      minLines: 2,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'مراحل کار، معیار پذیرش و ملاحظات ایمنی',
-                      ),
+                      decoration: const InputDecoration(labelText: 'عنوان برنامه *'),
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: frequency,
@@ -579,7 +570,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   Navigator.pop(dialogContext, {
                     'code': code.text.trim().toUpperCase(),
                     'title': title.text.trim(),
-                    'description': description.text.trim().isEmpty ? null : description.text.trim(),
                     'frequency': frequency,
                     'intervalValue': count,
                     'firstDueOn': dueDate.toIso8601String().substring(0, 10),
@@ -597,7 +587,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     );
     code.dispose();
     title.dispose();
-    description.dispose();
     firstDue.dispose();
     interval.dispose();
     lead.dispose();
