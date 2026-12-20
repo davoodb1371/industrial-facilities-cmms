@@ -143,7 +143,7 @@ class GuidedSetupPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFFD8E5E8)),
                     ),
-                    child: Row(
+                    child: const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Icon(Icons.lock_outline_rounded, color: Color(0xFF176D70)),
