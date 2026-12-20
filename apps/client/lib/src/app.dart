@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
 import 'access_management_page.dart';
@@ -78,7 +79,7 @@ class _AppHomePageState extends State<AppHomePage> {
 
   Future<void> _signInLocalDemo() async {
     final url = _issuerController.text.trim();
-    if (!DemoApiSession.canUseLocalDemoAt(url)) {
+    if (!kDebugMode || !Platform.isWindows || !DemoApiSession.canUseLocalDemoAt(url)) {
       setState(() => _authError = 'ورود دمو فقط به API محلی ویندوز در 127.0.0.1:5080 مجاز است.');
       return;
     }
@@ -183,7 +184,9 @@ class _AppHomePageState extends State<AppHomePage> {
                         : const Icon(Icons.lock_open_rounded),
                     label: const Text('ورود سازمانی امن'),
                   ),
-                  if (Platform.isWindows && DemoApiSession.canUseLocalDemoAt(_issuerController.text)) ...[
+                  if (kDebugMode &&
+                  Platform.isWindows &&
+                  DemoApiSession.canUseLocalDemoAt(_issuerController.text)) ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: _authBusy ? null : _signInLocalDemo,
