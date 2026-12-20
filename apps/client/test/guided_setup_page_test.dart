@@ -83,6 +83,8 @@ void main() {
           completion: const {'asset': false, 'workOrder': false},
           onOpenStep: opened.add,
           onRefresh: () => refreshCount++,
+          canManageSettings: false,
+          onOpenSettings: () {},
         ),
       ),
     );
@@ -100,5 +102,26 @@ void main() {
     await tester.tap(find.text('بررسی دوباره وضعیت راه‌اندازی'));
     await tester.pump();
     expect(refreshCount, 1);
+  });
+
+  testWidgets('tenant manager can open mandatory-step settings before dashboard unlock', (tester) async {
+    var settingsOpened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GuidedSetupPage(
+          requiredSteps: const ['asset'],
+          completion: const {'asset': false},
+          onOpenStep: (_) {},
+          onRefresh: () {},
+          canManageSettings: true,
+          onOpenSettings: () => settingsOpened++,
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('تنظیم مراحل اجباری توسط مدیر'));
+    await tester.tap(find.text('تنظیم مراحل اجباری توسط مدیر'));
+    await tester.pump();
+    expect(settingsOpened, 1);
   });
 }
