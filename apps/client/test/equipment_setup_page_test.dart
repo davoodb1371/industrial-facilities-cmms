@@ -5,7 +5,7 @@ import 'package:industrial_facilities_cmms/src/equipment_setup_page.dart';
 void main() {
   testWidgets('equipment setup shows real equipment choices, not global PM libraries', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: EquipmentSetupPage(
           assets: const [
             {
