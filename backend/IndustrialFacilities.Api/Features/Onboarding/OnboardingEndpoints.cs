@@ -176,14 +176,22 @@ public static class OnboardingEndpoints
             return Results.BadRequest(new { error = "فهرست مراحل اجباری الزامی است." });
 
         var allowed = SupportedSteps.Select(step => step.Id).ToHashSet(StringComparer.Ordinal);
-        var normalized = request.RequiredSteps
+        var requested = request.RequiredSteps
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var unknown = normalized.Where(value => !allowed.Contains(value)).ToArray();
+        var unknown = requested.Where(value => !allowed.Contains(value)).ToArray();
         if (unknown.Length > 0)
             return Results.BadRequest(new { error = "شناسه مرحله نامعتبر است: " + string.Join(", ", unknown) });
+
+        // Store selected steps in the product's dependency-friendly workflow order,
+        // never in the arbitrary order a client happened to submit.
+        var selected = requested.ToHashSet(StringComparer.Ordinal);
+        var normalized = SupportedSteps
+            .Where(step => selected.Contains(step.Id))
+            .Select(step => step.Id)
+            .ToArray();
 
         var settings = await db.TenantOnboardingSettings
             .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId, cancellationToken);
