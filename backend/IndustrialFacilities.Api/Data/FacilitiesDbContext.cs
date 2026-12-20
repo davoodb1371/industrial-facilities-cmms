@@ -17,6 +17,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<AssetBillOfMaterialItem> AssetBillOfMaterialItems => Set<AssetBillOfMaterialItem>();
     public DbSet<TenantOnboardingSettings> TenantOnboardingSettings => Set<TenantOnboardingSettings>();
+    public DbSet<TenantUserOnboardingProgress> TenantUserOnboardingProgress => Set<TenantUserOnboardingProgress>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
@@ -168,6 +169,18 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.ToTable("TenantOnboardingSettings");
             entity.HasKey(x => x.TenantId);
             entity.Property(x => x.RequiredStepsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<TenantUserOnboardingProgress>(entity =>
+        {
+            entity.ToTable("TenantUserOnboardingProgress");
+            entity.HasKey(x => new { x.TenantId, x.UserId });
+            entity.Property(x => x.CompletedStepsJson).HasColumnType("jsonb").IsRequired();
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId)
