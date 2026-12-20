@@ -649,7 +649,6 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget _dashboardHome(BuildContext context, BoxConstraints constraints) {
     final isWide = constraints.maxWidth >= 1000;
     final horizontal = isWide ? 34.0 : 16.0;
-    final cardColumns = isWide ? 2 : 1;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(horizontal, 22, horizontal, 30),
