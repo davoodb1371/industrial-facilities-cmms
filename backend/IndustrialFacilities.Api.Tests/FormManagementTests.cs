@@ -335,6 +335,21 @@ public sealed class FormManagementTests : IClassFixture<ApiFactory>, IAsyncLifet
                 values = new { }
             });
         Assert.Equal(HttpStatusCode.Created, compatibleAsset.StatusCode);
+
+        var unrelatedTemplate = await CreateTemplateAsync("PM-UNLINKED");
+        using var equipmentTemplatesResponse = await _client.GetAsync(
+            "/api/v1/forms/templates?assetId=" + compressorAssetId);
+        Assert.Equal(HttpStatusCode.OK, equipmentTemplatesResponse.StatusCode);
+        var equipmentTemplates = await equipmentTemplatesResponse.Content
+            .ReadFromJsonAsync<List<FormTemplateResponse>>(JsonOptions);
+        Assert.NotNull(equipmentTemplates);
+        var onlyLinkedTemplate = Assert.Single(equipmentTemplates);
+        Assert.Equal(template.Id, onlyLinkedTemplate.Id);
+        Assert.DoesNotContain(equipmentTemplates, item => item.Id == unrelatedTemplate.Id);
+
+        using var unknownAssetResponse = await _client.GetAsync(
+            "/api/v1/forms/templates?assetId=" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, unknownAssetResponse.StatusCode);
     }
 
     [Fact]
