@@ -146,12 +146,12 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
 
         using var save = await _client.PutAsJsonAsync(
             "/api/v1/onboarding/settings",
-            new { requiredSteps = new[] { "asset", "bom", "maintenancePlan" } });
+            new { requiredSteps = new[] { "workOrder", "asset", "site", "workflowGuide" } });
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);
 
         using var savedDocument = JsonDocument.Parse(await save.Content.ReadAsStringAsync());
         Assert.Equal(
-            new[] { "asset", "bom", "maintenancePlan" },
+            new[] { "workflowGuide", "site", "asset", "workOrder" },
             savedDocument.RootElement.GetProperty("requiredSteps")
                 .EnumerateArray().Select(x => x.GetString()).ToArray());
 
