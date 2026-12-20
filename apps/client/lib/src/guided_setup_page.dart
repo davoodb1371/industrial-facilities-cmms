@@ -7,12 +7,16 @@ class GuidedSetupPage extends StatelessWidget {
     required this.completion,
     required this.onOpenStep,
     required this.onRefresh,
+    required this.canManageSettings,
+    required this.onOpenSettings,
   });
 
   final List<String> requiredSteps;
   final Map<String, bool> completion;
   final ValueChanged<String> onOpenStep;
   final VoidCallback onRefresh;
+  final bool canManageSettings;
+  final VoidCallback onOpenSettings;
 
   static const _definitions = <String, (String, String, String)>{
     'site': (
@@ -250,6 +254,18 @@ class GuidedSetupPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (canManageSettings) ...[
+                  OutlinedButton.icon(
+                    onPressed: onOpenSettings,
+                    icon: const Icon(Icons.tune_rounded),
+                    label: const Text('تنظیم مراحل اجباری توسط مدیر'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF176D70),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 OutlinedButton.icon(
                   onPressed: onRefresh,
                   icon: const Icon(Icons.sync_rounded),
