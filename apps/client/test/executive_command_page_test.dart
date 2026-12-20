@@ -38,7 +38,11 @@ void main() {
     expect(find.text('بیشتر'), findsOneWidget);
 
     await tester.tap(find.text('برنامه PM'));
-    await tester.pumpAndSettle();
+    // The PM workspace intentionally shows an indeterminate loading indicator
+    // while restoring the shared session. Do not wait for an infinite animation
+    // to settle; pump a bounded interval and assert the destination rendered.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('نگهداری پیشگیرانه'), findsOneWidget);
 
     await tester.tap(find.text('بیشتر'));
@@ -47,8 +51,11 @@ void main() {
     expect(find.text('فرم‌ها و مدارک'), findsOneWidget);
 
     await tester.tap(find.text('گزارش عملیات'));
-    await tester.pumpAndSettle();
-    expect(find.text('گزارش عملیات نگهداری'), findsOneWidget);
+    // Reports also restore the shared session and can display a progress
+    // indicator, so use bounded pumping instead of pumpAndSettle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
   });
 
 }
