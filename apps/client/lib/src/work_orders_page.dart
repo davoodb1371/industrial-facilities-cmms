@@ -27,6 +27,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   String? _assetFilterId;
   bool _assignedToMe = false;
   bool _overdueOnly = false;
+  bool _filtersExpanded = false;
   bool _loading = false;
   int _offlinePendingCount = 0;
   int _offlineBlockedCount = 0;
@@ -1124,126 +1125,118 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 _offlineOutboxBanner(),
               if (_api != null)
                 Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'دستورکارها: ' + visibleOrders.length.toString(),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      Text('سایت‌ها: ' + _sites.length.toString()),
-                    ],
-                  ),
-                ),
-              if (_api != null)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
                         children: [
-                          const Icon(Icons.assignment_turned_in_outlined, color: Color(0xFF176B70)),
-                          const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('گردش کار کاغذی و سیستمی', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
-                                SizedBox(height: 4),
                                 Text(
-                                  'دستورکار را به نیروی دارای حساب فعال ارسال کن؛ او از «کارهای ارجاعی به من» برگه و چک‌لیست را چاپ می‌کند. پس از برگشت کاغذ، «ثبت فرم برگشتی» را بزن و مقادیر را به همان دستورکار وصل کن.',
-                                  style: TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF617780)),
+                                  visibleOrders.length.toString() + ' دستورکار',
+                                  style: const TextStyle(
+                                    color: Color(0xFF214653),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _sites.length.toString() + ' سایت سازمان',
+                                  style: const TextStyle(
+                                    color: Color(0xFF82949B),
+                                    fontSize: 10,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              if (_api != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DropdownButtonFormField<String?>(
-                        initialValue: _assetFilterId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'فیلتر بر اساس تجهیز',
-                          prefixIcon: Icon(Icons.precision_manufacturing_outlined),
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(value: null, child: Text('همه تجهیزات')),
-                          ..._assets.map((asset) => DropdownMenuItem<String?>(
-                            value: asset['id'].toString(),
-                            child: Text(
-                              asset['code'].toString() + ' — ' + asset['name'].toString(),
-                              overflow: TextOverflow.ellipsis,
+                          OutlinedButton.icon(
+                            onPressed: () => setState(
+                              () => _filtersExpanded = !_filtersExpanded,
                             ),
-                          )),
+                            icon: Icon(
+                              _filtersExpanded
+                                  ? Icons.filter_list_off_rounded
+                                  : Icons.filter_list_rounded,
+                              size: 17,
+                            ),
+                            label: Text(_filtersExpanded ? 'بستن فیلترها' : 'فیلترهای بیشتر'),
+                          ),
                         ],
-                        onChanged: _loading ? null : (value) {
-                          setState(() => _assetFilterId = value);
-                          _load();
-                        },
                       ),
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6, bottom: 8),
-                        child: Text(
-                          'حالت پیش‌فرض، دستورکارهای بازِ همه تجهیزات سازمان را نشان می‌دهد. برای محدودکردن فهرست، تجهیز را انتخاب کنید یا «فقط کارهای ارجاع‌شده به من» را بزنید؛ سوابق بسته در فیلتر «بسته‌شده» دیده می‌شوند.',
-                          style: TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF71858E)),
-                        ),
-                      ),
+                      const SizedBox(height: 8),
                       Wrap(
-                        spacing: 6,
+                        spacing: 7,
                         runSpacing: 6,
                         children: [
                           _statusChip('active', 'کارهای جاری'),
-                          _statusChip('open', 'صادرشده'),
-                          _statusChip('assigned', 'ارجاع‌شده'),
-                          _statusChip('inProgress', 'در حال اجرا'),
-                          _statusChip('onHold', 'متوقف'),
-                          _statusChip('closed', 'بسته‌شده'),
-                          _statusChip('all', 'همه'),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          FilterChip(
-                            selected: _overdueOnly,
-                            avatar: const Icon(Icons.warning_amber_rounded, size: 17),
-                            label: const Text('فقط کارهای عقب‌افتاده'),
-                            onSelected: _loading ? null : (value) => setState(() => _overdueOnly = value),
-                          ),
                           FilterChip(
                             selected: _assignedToMe,
-                            avatar: const Icon(Icons.person_pin_circle_outlined, size: 17),
-                            label: const Text('فقط کارهای ارجاع‌شده به من'),
+                            avatar: const Icon(Icons.person_pin_circle_outlined, size: 16),
+                            label: const Text('ارجاع‌شده به من'),
                             onSelected: _loading ? null : _toggleAssignedToMe,
+                            visualDensity: VisualDensity.compact,
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                            child: Text(
-                              visibleOrders.length.toString() + ' دستورکار',
-                              style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
-                            ),
+                          FilterChip(
+                            selected: _overdueOnly,
+                            avatar: const Icon(Icons.warning_amber_rounded, size: 16),
+                            label: const Text('عقب‌افتاده'),
+                            onSelected: _loading
+                                ? null
+                                : (value) => setState(() => _overdueOnly = value),
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),
+                      if (_filtersExpanded) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String?>(
+                          initialValue: _assetFilterId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'محدودکردن بر اساس تجهیز',
+                            prefixIcon: Icon(Icons.precision_manufacturing_outlined),
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('همه تجهیزات'),
+                            ),
+                            ..._assets.map((asset) => DropdownMenuItem<String?>(
+                                  value: asset['id'].toString(),
+                                  child: Text(
+                                    asset['code'].toString() + ' — ' + asset['name'].toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )),
+                          ],
+                          onChanged: _loading
+                              ? null
+                              : (value) {
+                                  setState(() => _assetFilterId = value);
+                                  _load();
+                                },
+                        ),
+                        const SizedBox(height: 9),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _statusChip('open', 'صادرشده'),
+                            _statusChip('assigned', 'ارجاع‌شده'),
+                            _statusChip('inProgress', 'در حال اجرا'),
+                            _statusChip('onHold', 'متوقف'),
+                            _statusChip('closed', 'بسته‌شده'),
+                            _statusChip('all', 'همه سوابق'),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1373,64 +1366,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                   ],
                                                 ),
                                                 const SizedBox(height: 12),
-                                                Wrap(
-                                                  spacing: 8,
-                                                  runSpacing: 6,
-                                                  children: [
-                                                    OutlinedButton.icon(
-                                                      onPressed: _loading ? null : () => _printOrder(order),
-                                                      icon: const Icon(Icons.print_outlined, size: 17),
-                                                      label: const Text('چاپ برگه کار و چک‌لیست'),
-                                                    ),
-                                                    if ((status == 'assigned' || status == 'inProgress') && _templateFor(order) != null)
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _fillLinkedForm(order),
-                                                        icon: const Icon(Icons.fact_check_outlined, size: 17),
-                                                        label: const Text('ثبت فرم برگشتی'),
-                                                      ),
-                                                    if ((status == 'assigned' || status == 'inProgress' || status == 'completed') && _templateFor(order) != null)
-                                                      TextButton.icon(
-                                                        onPressed: _loading ? null : () => _printReturnedForm(order),
-                                                        icon: const Icon(Icons.receipt_long_outlined, size: 17),
-                                                        label: const Text('چاپ گزارش اجرا'),
-                                                      ),
-                                                    if ((status == 'open' || status == 'assigned') && _assignees.isNotEmpty)
-                                                      OutlinedButton.icon(
-                                                        onPressed: _loading ? null : () => _assign(order),
-                                                        icon: const Icon(Icons.person_add_alt_1, size: 16),
-                                                        label: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارسال به نیروی اجرایی'),
-                                                      ),
-                                                    if (status == 'assigned')
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _start(order),
-                                                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                                                        label: const Text('شروع کار'),
-                                                      ),
-                                                    if (status == 'inProgress') ...[
-                                                      OutlinedButton.icon(
-                                                        onPressed: _loading ? null : () => _hold(order),
-                                                        icon: const Icon(Icons.pause_circle_outline_rounded, size: 17),
-                                                        label: const Text('توقف موقت'),
-                                                      ),
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _complete(order),
-                                                        icon: const Icon(Icons.task_alt_rounded, size: 17),
-                                                        label: const Text('ثبت اتمام'),
-                                                      ),
-                                                    ],
-                                                    if (status == 'onHold')
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _resume(order),
-                                                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                                                        label: const Text('ادامه کار'),
-                                                      ),
-                                                    TextButton.icon(
-                                                      onPressed: _loading ? null : () => _showHistory(order),
-                                                      icon: const Icon(Icons.history_rounded, size: 17),
-                                                      label: const Text('سوابق'),
-                                                    ),
-                                                  ],
-                                                ),
+                                                _orderActions(order, status),
                                               ],
                                             ),
                                           ),
@@ -1463,6 +1399,139 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         },
         visualDensity: VisualDensity.compact,
       );
+
+  Widget _orderActions(Map<String, dynamic> order, String status) {
+    final hasTemplate = _templateFor(order) != null;
+    final Widget primaryAction = switch (status) {
+      'open' when _assignees.isNotEmpty => OutlinedButton.icon(
+          onPressed: _loading ? null : () => _assign(order),
+          icon: const Icon(Icons.person_add_alt_1, size: 17),
+          label: const Text('ارجاع به مجری'),
+        ),
+      'open' => OutlinedButton.icon(
+          onPressed: _loading ? null : () => _printOrder(order),
+          icon: const Icon(Icons.print_outlined, size: 17),
+          label: const Text('چاپ برگه کار'),
+        ),
+      'assigned' => FilledButton.tonalIcon(
+          onPressed: _loading ? null : () => _start(order),
+          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          label: const Text('شروع اجرا'),
+        ),
+      'inProgress' => FilledButton.tonalIcon(
+          onPressed: _loading ? null : () => _complete(order),
+          icon: const Icon(Icons.task_alt_rounded, size: 17),
+          label: const Text('ثبت نتیجه و اتمام'),
+        ),
+      'onHold' => FilledButton.tonalIcon(
+          onPressed: _loading ? null : () => _resume(order),
+          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          label: const Text('ادامه اجرا'),
+        ),
+      _ => TextButton.icon(
+          onPressed: _loading ? null : () => _showHistory(order),
+          icon: const Icon(Icons.history_rounded, size: 17),
+          label: const Text('مشاهده سوابق'),
+        ),
+    };
+
+    final menuItems = <PopupMenuEntry<String>>[
+      const PopupMenuItem(
+        value: 'print',
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.print_outlined),
+          title: Text('چاپ برگه کار و چک‌لیست'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+      if ((status == 'open' || status == 'assigned') && _assignees.isNotEmpty)
+        PopupMenuItem(
+          value: 'assign',
+          child: ListTile(
+            dense: true,
+            leading: const Icon(Icons.person_add_alt_1),
+            title: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارجاع به نیروی اجرایی'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      if ((status == 'assigned' || status == 'inProgress') && hasTemplate)
+        const PopupMenuItem(
+          value: 'fill',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.fact_check_outlined),
+            title: Text('ثبت فرم برگشتی'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      if ((status == 'assigned' || status == 'inProgress' || status == 'completed') && hasTemplate)
+        const PopupMenuItem(
+          value: 'report',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.receipt_long_outlined),
+            title: Text('چاپ گزارش اجرا'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      if (status == 'inProgress')
+        const PopupMenuItem(
+          value: 'hold',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.pause_circle_outline_rounded),
+            title: Text('توقف موقت'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      const PopupMenuItem(
+        value: 'history',
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.history_rounded),
+          title: Text('سوابق دستورکار'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+    ];
+
+    return Wrap(
+      spacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        primaryAction,
+        PopupMenuButton<String>(
+          tooltip: 'سایر عملیات دستورکار',
+          enabled: !_loading,
+          icon: const Icon(Icons.more_vert_rounded),
+          itemBuilder: (_) => menuItems,
+          onSelected: (value) {
+            switch (value) {
+              case 'print':
+                _printOrder(order);
+                break;
+              case 'assign':
+                _assign(order);
+                break;
+              case 'fill':
+                _fillLinkedForm(order);
+                break;
+              case 'report':
+                _printReturnedForm(order);
+                break;
+              case 'hold':
+                _hold(order);
+                break;
+              case 'history':
+                _showHistory(order);
+                break;
+            }
+          },
+        ),
+      ],
+    );
+  }
 
   Widget _offlineOutboxBanner() {
     final parts = <String>[];
