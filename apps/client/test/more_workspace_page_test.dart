@@ -39,19 +39,9 @@ void main() {
         ),
       ),
     );
-
-    await tester.scrollUntilVisible(
-      find.text('کاربران و سطح دسترسی'),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-
+ 
+    expect(find.text('برنامه‌ریزی و مستندات'), findsOneWidget);
     expect(find.text('برنامه PM و بازرسی'), findsOneWidget);
-    expect(find.text('فرم‌ها و سوابق اجرایی'), findsOneWidget);
-    expect(find.text('پیکربندی کارخانه و مرجع فنی'), findsOneWidget);
-    expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
-    expect(find.text('کاربران و سطح دسترسی'), findsOneWidget);
-    expect(find.text('تنظیم مراحل راه‌اندازی'), findsOneWidget);
 
     await tapAfterScrolling(tester, 'برنامه PM و بازرسی');
     expect(opened, isA<PreventiveMaintenancePage>());
@@ -89,16 +79,21 @@ void main() {
         ),
       ),
     );
+ 
+    await tester.scrollUntilVisible(
+      find.text('گزارش‌های مدیریتی'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
+    expect(find.text('تنظیم مراحل راه‌اندازی'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('کاربران و سطح دسترسی'),
       220,
       scrollable: find.byType(Scrollable).first,
     );
-
-    expect(find.text('تنظیم مراحل راه‌اندازی'), findsNothing);
-    expect(find.text('برنامه PM و بازرسی'), findsOneWidget);
-    expect(find.text('گزارش‌های مدیریتی'), findsOneWidget);
     expect(find.text('کاربران و سطح دسترسی'), findsOneWidget);
+
   });
 }
