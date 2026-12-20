@@ -29,9 +29,17 @@ Future<void> showWorkOrderPrintPreview(
 }
 
 class AssetWorkbenchPage extends StatefulWidget {
-  const AssetWorkbenchPage({super.key, required this.asset});
+  const AssetWorkbenchPage({
+    super.key,
+    required this.asset,
+    this.initialTabIndex = 0,
+    this.referenceMode,
+  });
 
   final Map<String, dynamic> asset;
+  final int initialTabIndex;
+  /// Optional onboarding focus: inspection or overhaul; null means all relevant maintenance suggestions.
+  final String? referenceMode;
 
   @override
   State<AssetWorkbenchPage> createState() => _AssetWorkbenchPageState();
@@ -110,6 +118,27 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       if (template['id'].toString() == id.toString()) return template;
     }
     return null;
+  }
+
+  /// Forms are scoped to this equipment's PM plans, work orders or field submissions.
+  /// The tenant-wide template library is not presented as a general catalogue here.
+  List<Map<String, dynamic>> get _assetTemplates {
+    final linkedIds = <String>{};
+    for (final plan in _plans) {
+      final id = plan['formTemplateId']?.toString();
+      if (id != null && id.isNotEmpty) linkedIds.add(id);
+    }
+    for (final order in _orders) {
+      final id = order['formTemplateId']?.toString();
+      if (id != null && id.isNotEmpty) linkedIds.add(id);
+    }
+    for (final submission in _submissions) {
+      final id = submission['templateId']?.toString();
+      if (id != null && id.isNotEmpty) linkedIds.add(id);
+    }
+    return _templates
+        .where((template) => linkedIds.contains(template['id'].toString()))
+        .toList(growable: false);
   }
 
    String _frequencyLabel(Map<String, dynamic> plan) {
@@ -294,6 +323,282 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   DateTime? _dueDate(Map<String, dynamic>? plan) {
     if (plan == null) return null;
     return DateTime.tryParse(plan['nextDueOn']?.toString() ?? '');
+  }
+
+  bool _isOverhaulSuggestion(Map<String, dynamic> item) {
+    final code = item['cadenceCode']?.toString().toUpperCase() ?? '';
+    final formCode = item['formCode']?.toString().toUpperCase() ?? '';
+    final title = item['title']?.toString() ?? '';
+    return item['isOverhaulReview'] == true ||
+        code.contains('OVERHAUL') ||
+        formCode.contains('OVERHAUL') ||
+        title.contains('اورهال');
+  }
+
+  bool _isInspectionSuggestion(Map<String, dynamic> item) {
+    final formCode = item['formCode']?.toString().toUpperCase() ?? '';
+    final title = item['title']?.toString() ?? '';
+    final formTitle = item['formTitle']?.toString() ?? '';
+    return formCode.contains('INS') ||
+        title.contains('بازرسی') ||
+        title.contains('بازدید') ||
+        formTitle.contains('بازرسی');
+  }
+
+  Future<void> _offerReferenceMaintenance({String? mode}) async {
+    final api = _api;
+    if (api == null || DemoApiSession.offlineReadOnlyMode) return;
+    setState(() => _loading = true);
+    try {
+      final options = await api.getReferenceMaintenanceOptions(_assetId);
+      var activities = (options['activities'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      if (mode == 'overhaul') {
+        activities = activities.where(_isOverhaulSuggestion).toList();
+      } else if (mode == 'inspection') {
+        activities = activities.where(_isInspectionSuggestion).toList();
+      }
+      if (activities.isEmpty) {
+        _message(
+          mode == 'overhaul'
+              ? 'برای نوع این تجهیز پیشنهاد اورهال مرجع تعریف نشده است؛ برنامه اورهال اختصاصی را پس از بررسی مدارک سازنده تعریف کنید.'
+              : mode == 'inspection'
+                  ? 'برای نوع این تجهیز قالب بازرسی مرجع موجود نیست؛ می‌توانید قالب مختص سایت را ایجاد کنید.'
+                  : 'برای نوع این تجهیز بسته مرجع نگهداری و بازرسی موجود نیست؛ برنامه اختصاصی را با مدارک OEM تعریف کنید.',
+        );
+        return;
+      }
+
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text(
+              mode == 'overhaul'
+                  ? 'پیشنهاد اورهال برای همین تجهیز'
+                  : mode == 'inspection'
+                      ? 'پیشنهاد بازرسی برای همین تجهیز'
+                      : 'پیشنهادهای نگهداری و بازرسی همین تجهیز',
+            ),
+            content: Text(
+              'این پیشنهادها بر اساس نوع فنی «${widget.asset['name']}» ارائه شده‌اند، نه به‌عنوان برنامه‌های عمومی سازمان. می‌توانید همه پیشنهادهای این بخش را بارگذاری کنید، موارد مناسب را انتخاب و ویرایش کنید یا فعلاً از آن‌ها صرف‌نظر کنید. نصب پیشنهاد هیچ دستورکاری صادر نمی‌کند.',
+              style: const TextStyle(height: 1.8),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'later'),
+                child: const Text('فعلاً نه'),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(dialogContext, 'custom'),
+                child: const Text('انتخاب و ویرایش'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'full'),
+                child: Text(
+                  mode == null ? 'بارگذاری کامل بسته' : 'افزودن همه پیشنهادهای این بخش',
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || choice == 'later' || !mounted) return;
+
+      List<String>? selectedCodes;
+      final overrides = <Map<String, dynamic>>[];
+      if (choice == 'custom') {
+        final titleControllers = <String, TextEditingController>{
+          for (final item in activities)
+            item['cadenceCode'].toString():
+                TextEditingController(text: item['title'].toString()),
+        };
+        final intervalControllers = <String, TextEditingController>{
+          for (final item in activities)
+            item['cadenceCode'].toString(): TextEditingController(
+              text: (item['intervalValue'] ?? 1).toString(),
+            ),
+        };
+        final frequencyValues = <String, String>{
+          for (final item in activities)
+            item['cadenceCode'].toString():
+                item['frequency']?.toString() ?? 'months',
+        };
+        final selectedCodesSet = activities
+            .map((item) => item['cadenceCode'].toString())
+            .toSet();
+
+        final selected = await showDialog<Map<String, dynamic>>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Text('انتخاب و ویرایش برنامه‌های همین تجهیز'),
+                content: SizedBox(
+                  width: 650,
+                  height: 610,
+                  child: ListView(
+                    children: [
+                      const Text(
+                        'فقط فعالیت‌هایی را انتخاب کنید که با سازنده، مدل/سریال، شرایط کاری و الزامات سایت سازگارند. عنوان و تناوب انتخابی پیش از ثبت قابل ویرایش است.',
+                        style: TextStyle(fontSize: 11, height: 1.7),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final item in activities)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: selectedCodesSet.contains(item['cadenceCode'].toString()),
+                                  onChanged: (value) => setDialogState(() {
+                                    final code = item['cadenceCode'].toString();
+                                    if (value == true) {
+                                      selectedCodesSet.add(code);
+                                    } else {
+                                      selectedCodesSet.remove(code);
+                                    }
+                                  }),
+                                  title: Text(
+                                    item['title'].toString(),
+                                    style: const TextStyle(fontWeight: FontWeight.w900),
+                                  ),
+                                  subtitle: Text(
+                                    'قالب مرتبط: ${item['formTitle']}'
+                                    '${item['isOverhaulReview'] == true ? ' • بازنگری دامنه اورهال' : ''}',
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                ),
+                                TextField(
+                                  controller: titleControllers[item['cadenceCode'].toString()],
+                                  decoration: const InputDecoration(labelText: 'عنوان در برنامه سازمان'),
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: TextField(
+                                        controller: intervalControllers[item['cadenceCode'].toString()],
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(labelText: 'فاصله تکرار'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 3,
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: frequencyValues[item['cadenceCode'].toString()],
+                                        decoration: const InputDecoration(labelText: 'واحد تناوب'),
+                                        items: const [
+                                          DropdownMenuItem(value: 'days', child: Text('روز')),
+                                          DropdownMenuItem(value: 'weeks', child: Text('هفته')),
+                                          DropdownMenuItem(value: 'months', child: Text('ماه')),
+                                          DropdownMenuItem(value: 'years', child: Text('سال')),
+                                        ],
+                                        onChanged: (value) {
+                                          if (value != null) {
+                                            setDialogState(() {
+                                              frequencyValues[item['cadenceCode'].toString()] = value;
+                                            });
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('انصراف'),
+                  ),
+                  FilledButton(
+                    onPressed: selectedCodesSet.isEmpty
+                        ? null
+                        : () {
+                            final edits = <Map<String, dynamic>>[];
+                            for (final item in activities) {
+                              final code = item['cadenceCode'].toString();
+                              if (!selectedCodesSet.contains(code)) continue;
+                              final title = titleControllers[code]!.text.trim();
+                              final interval = int.tryParse(intervalControllers[code]!.text.trim());
+                              if (title.isEmpty || interval == null || interval < 1 || interval > 365) {
+                                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('عنوان و فاصله تکرار باید معتبر باشند؛ فاصله از ۱ تا ۳۶۵ است.'),
+                                  ),
+                                );
+                                return;
+                              }
+                              edits.add({
+                                'cadenceCode': code,
+                                'title': title,
+                                'frequency': frequencyValues[code],
+                                'intervalValue': interval,
+                              });
+                            }
+                            Navigator.pop(dialogContext, {
+                              'codes': selectedCodesSet.toList(),
+                              'overrides': edits,
+                            });
+                          },
+                    child: const Text('ثبت موارد انتخاب‌شده'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        for (final controller in titleControllers.values) {
+          controller.dispose();
+        }
+        for (final controller in intervalControllers.values) {
+          controller.dispose();
+        }
+        if (selected == null || !mounted) return;
+        selectedCodes = (selected['codes'] as List).cast<String>();
+        overrides.addAll(
+          (selected['overrides'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map)),
+        );
+      } else if (mode != null) {
+        selectedCodes = activities
+            .map((item) => item['cadenceCode'].toString())
+            .toList();
+      }
+
+      final result = await api.installStandardMaintenanceForAsset(
+        _assetId,
+        selectedCadenceCodes: selectedCodes,
+        overrides: overrides,
+      );
+      final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
+      final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _message(
+        'برای همین تجهیز ثبت شد: $plansCreated برنامه و $formsCreated قالب مرتبط؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است.',
+      );
+      await _load();
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _issuePlanWorkOrder(Map<String, dynamic> plan) async {
@@ -1102,18 +1407,38 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: Text(
-                    'برنامه‌های این تجهیز (' + _plans.length.toString() + ')',
-                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
-                  ),
+                Text(
+                  'برنامه‌های همین تجهیز (' + _plans.length.toString() + ')',
+                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
                 ),
-                OutlinedButton.icon(
-                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _createPlan,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('برنامه جدید'),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null
+                          : () => _offerReferenceMaintenance(
+                                mode: widget.referenceMode == 'overhaul' ? 'overhaul' : null,
+                              ),
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                      label: Text(
+                        widget.referenceMode == 'overhaul'
+                            ? 'پیشنهاد اورهال مرجع'
+                            : 'پیشنهاد برنامه مرجع',
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _createPlan,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('برنامه اختصاصی'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1306,16 +1631,28 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             children: [
               Expanded(
                 child: Text(
-                  'قالب‌های قابل اجرا (' + _templates.length.toString() + ')',
+                  'قالب‌های مرتبط با همین تجهیز (' + _assetTemplates.length.toString() + ')',
                   style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
                 ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                    ? null
+                    : () => _offerReferenceMaintenance(mode: 'inspection'),
+                icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                label: const Text('پیشنهاد بازرسی'),
               ),
             ],
           ),
           const SizedBox(height: 7),
-          if (_templates.isEmpty)
-            const Card(child: ListTile(title: Text('قالب فعالی برای اجرا وجود ندارد.'))),
-          for (final template in _templates)
+          if (_assetTemplates.isEmpty)
+            const Card(
+              child: ListTile(
+                title: Text('هنوز قالب بازرسی یا اجرای مرتبط با این تجهیز نصب نشده است.'),
+                subtitle: Text('پیشنهادها فقط بر اساس نوع همین تجهیز نمایش داده می‌شوند.'),
+              ),
+            ),
+          for (final template in _assetTemplates)
             Card(
               color: Colors.white,
               child: ListTile(
@@ -2145,6 +2482,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 Expanded(
                   child: DefaultTabController(
                     length: 6,
+                    initialIndex: widget.initialTabIndex.clamp(0, 5),
                     child: Column(
                       children: [
                         const TabBar(
