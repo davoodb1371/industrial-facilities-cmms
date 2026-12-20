@@ -1,0 +1,162 @@
+using System.Text.Json;
+using IndustrialFacilities.Api.Data;
+using IndustrialFacilities.Api.Domain.Entities;
+using IndustrialFacilities.Api.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace IndustrialFacilities.Api.Features.Onboarding;
+
+public static class OnboardingEndpoints
+{
+    private static readonly string[] DefaultSteps = ["site", "asset", "workOrder"];
+
+    private static readonly (string Id, string Title, string Description)[] SupportedSteps =
+    [
+        ("site", "تعریف سایت کارخانه", "ساخت حداقل یک سایت واقعی و تعیین منطقه زمانی آن."),
+        ("functionalLocation", "تعریف مکان عملکردی", "ساخت ناحیه، خط یا موقعیت عملکردی برای سامان‌دهی تجهیزات."),
+        ("asset", "ثبت شناسنامه اولین تجهیز", "ثبت تجهیز واقعی با نوع فنی و مشخصات پلاک."),
+        ("assetTree", "ساخت درخت تجهیزات", "اتصال حداقل یک زیرتجهیز واقعی به تجهیز والد."),
+        ("bom", "تکمیل BOM تجهیز", "ثبت حداقل یک قلم قطعه یا مجموعه در فهرست مواد همان تجهیز."),
+        ("maintenancePlan", "تعریف برنامه نگهداری تجهیز", "انتخاب یا ویرایش پیشنهاد مرجع و ثبت برنامه متعلق به تجهیز."),
+        ("inspectionForm", "ثبت قالب بازرسی", "ایجاد یا انتخاب یک قالب اجرایی بازرسی برای سایت."),
+        ("overhaulPlan", "تعریف برنامه اورهال", "ثبت برنامه یا بسته اورهال تأییدشده برای یک تجهیز واقعی."),
+        ("workOrder", "صدور اولین دستورکار", "صدور یک دستورکار واقعی برای تجهیز ثبت‌شده."),
+        ("teamAccess", "دعوت عضو و تعیین دسترسی", "دعوت حداقل یک عضو دیگر و تعیین نقش سازمانی.")
+    ];
+
+    public static IEndpointRouteBuilder MapOnboardingEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/v1/onboarding/setup", GetSetup)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("GetTenantOnboardingSetup");
+        endpoints.MapPut("/api/v1/onboarding/settings", SaveSettings)
+            .RequireAuthorization(AuthenticationPolicies.TenantAdminOnly)
+            .WithName("SaveTenantOnboardingSettings");
+        return endpoints;
+    }
+
+    private static async Task<IResult> GetSetup(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var settings = await db.TenantOnboardingSettings.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId, cancellationToken);
+        var requiredSteps = ReadRequiredSteps(settings?.RequiredStepsJson) ?? DefaultSteps;
+
+        var hasSite = await db.Sites.AnyAsync(x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken);
+        var hasFunctionalLocation = await db.FunctionalLocations.AnyAsync(
+            x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken);
+        var hasAsset = await db.Assets.AnyAsync(x => x.TenantId == actor.TenantId, cancellationToken);
+        var hasAssetTree = await db.Assets.AnyAsync(
+            x => x.TenantId == actor.TenantId && x.ParentAssetId != null, cancellationToken);
+        var hasBom = await db.AssetBillOfMaterialItems.AnyAsync(
+            x => x.TenantId == actor.TenantId, cancellationToken);
+        var hasMaintenancePlan = await db.PreventiveMaintenancePlans.AnyAsync(
+            x => x.TenantId == actor.TenantId, cancellationToken);
+        var hasInspectionForm = await db.ControlledFormTemplates.AnyAsync(
+            x => x.TenantId == actor.TenantId && x.IsActive &&
+                 (x.Category == "inspection" || x.Category == "statutory-inspection"), cancellationToken);
+        var hasOverhaulPlan = await (
+            from plan in db.PreventiveMaintenancePlans
+            join template in db.ControlledFormTemplates
+                on new { Id = plan.FormTemplateId, plan.TenantId }
+                equals new { Id = (Guid?)template.Id, template.TenantId }
+            where plan.TenantId == actor.TenantId &&
+                  (template.Category == "overhaul" ||
+                   EF.Functions.ILike(template.Code, "%OVERHAUL%"))
+            select plan.Id).AnyAsync(cancellationToken);
+        var hasWorkOrder = await db.WorkOrders.AnyAsync(
+            x => x.TenantId == actor.TenantId, cancellationToken);
+        var hasTeamAccess = await db.TenantMemberships.CountAsync(
+            x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken) > 1;
+
+        var completion = new Dictionary<string, bool>(StringComparer.Ordinal)
+        {
+            ["site"] = hasSite,
+            ["functionalLocation"] = hasFunctionalLocation,
+            ["asset"] = hasAsset,
+            ["assetTree"] = hasAssetTree,
+            ["bom"] = hasBom,
+            ["maintenancePlan"] = hasMaintenancePlan,
+            ["inspectionForm"] = hasInspectionForm,
+            ["overhaulPlan"] = hasOverhaulPlan,
+            ["workOrder"] = hasWorkOrder,
+            ["teamAccess"] = hasTeamAccess
+        };
+
+        return Results.Ok(new
+        {
+            requiredSteps,
+            completion,
+            supportedSteps = SupportedSteps.Select(step => new
+            {
+                id = step.Id,
+                title = step.Title,
+                description = step.Description
+            }),
+            version = settings?.Version ?? 0
+        });
+    }
+
+    private static async Task<IResult> SaveSettings(
+        SaveOnboardingSettingsRequest request,
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (request.RequiredSteps is null)
+            return Results.BadRequest(new { error = "فهرست مراحل اجباری الزامی است." });
+
+        var allowed = SupportedSteps.Select(step => step.Id).ToHashSet(StringComparer.Ordinal);
+        var normalized = request.RequiredSteps
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var unknown = normalized.Where(value => !allowed.Contains(value)).ToArray();
+        if (unknown.Length > 0)
+            return Results.BadRequest(new { error = "شناسه مرحله نامعتبر است: " + string.Join(", ", unknown) });
+
+        var settings = await db.TenantOnboardingSettings
+            .SingleOrDefaultAsync(x => x.TenantId == actor.TenantId, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        if (settings is null)
+        {
+            settings = new TenantOnboardingSettings
+            {
+                TenantId = actor.TenantId,
+                RequiredStepsJson = JsonSerializer.Serialize(normalized),
+                UpdatedAtUtc = now,
+                UpdatedByUserId = actor.UserId,
+                Version = 1
+            };
+            db.TenantOnboardingSettings.Add(settings);
+        }
+        else
+        {
+            settings.RequiredStepsJson = JsonSerializer.Serialize(normalized);
+            settings.UpdatedAtUtc = now;
+            settings.UpdatedByUserId = actor.UserId;
+            settings.Version++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetSetup(db, actor, cancellationToken);
+    }
+
+    private static string[]? ReadRequiredSteps(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
+
+public sealed record SaveOnboardingSettingsRequest(string[] RequiredSteps);
