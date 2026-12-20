@@ -768,8 +768,8 @@ class InspectionChecklistCatalog {
     String code,
     String label,
     String section,
-    String instruction,
-    String acceptanceCriteria,
+    String _instruction,
+    String _acceptanceCriteria,
     String severity,
   ) {
     final noteCode = code + 'Finding';
@@ -781,8 +781,6 @@ class InspectionChecklistCatalog {
         'options': inspectionStates,
         'required': true,
         'section': section,
-        'instruction': instruction,
-        'acceptanceCriteria': acceptanceCriteria,
         'severity': severity,
         'responseStyle': 'inspection-state',
         'noteField': noteCode,
@@ -805,9 +803,9 @@ class InspectionChecklistCatalog {
     String code,
     String label,
     String section,
-    String instruction,
+    String _instruction,
     String unit,
-    String acceptanceCriteria,
+    String _acceptanceCriteria,
   ) =>
       [
         {
@@ -816,9 +814,7 @@ class InspectionChecklistCatalog {
           'dataType': 'decimal',
           'required': false,
           'section': section,
-          'instruction': instruction,
           'unit': unit,
-          'acceptanceCriteria': acceptanceCriteria,
           'responseStyle': 'measurement',
         },
       ];
