@@ -10,6 +10,7 @@ import 'dashboard_visuals.dart';
 import 'forms_documents_page.dart';
 import 'guided_setup_page.dart';
 import 'onboarding_settings_page.dart';
+import 'workflow_guide_page.dart';
 import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
 import 'work_orders_page.dart';
@@ -261,6 +262,13 @@ class _AppHomePageState extends State<AppHomePage> {
 
   Widget _pageForSetupStep(String step) {
     switch (step) {
+      case 'workflowGuide':
+        return WorkflowGuidePage(
+          onComplete: () async {
+            await DemoApiSession.client.acknowledgeWorkflowGuide();
+            if (mounted) await _loadDashboard();
+          },
+        );
       case 'workOrder':
         return const WorkOrdersPage();
       case 'teamAccess':
