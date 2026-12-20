@@ -75,9 +75,15 @@ public sealed class PreventiveMaintenanceApiTests : IClassFixture<ApiFactory>, I
                 name = "کمپرسور دوم برای آزمون دامنه",
                 siteId = ApiFactory.SiteA,
                 assetTypeId,
-                manufacturer = compressor.GetProperty("manufacturer").GetString(),
-                model = compressor.GetProperty("model").GetString(),
-                specifications = compressor.GetProperty("specifications")
+                manufacturer = "Test OEM",
+                model = "Test screw compressor",
+                specifications = new
+                {
+                    capacityM3Min = 10.0m,
+                    workingPressureBar = 7.0m,
+                    motorPowerKw = 75.0m,
+                    oilType = "OEM-approved lubricant"
+                }
             });
         Assert.True(
             secondAssetResponse.StatusCode == HttpStatusCode.Created,
