@@ -286,6 +286,7 @@ public sealed record AssetBomItemResponse(
     Guid AssetId,
     Guid? ParentItemId,
     Guid? LinkedAssetId,
+    string? ReferenceSourceCode,
     string PartNumber,
     string Name,
     string? Description,
