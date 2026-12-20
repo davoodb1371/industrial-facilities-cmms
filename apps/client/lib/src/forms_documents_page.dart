@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'session_required_panel.dart';
 import 'inspection_checklist_catalog.dart';
 import 'inspection_form_logic.dart';
 
@@ -20,8 +21,6 @@ class FormsDocumentsPage extends StatefulWidget {
 }
 
 class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
-  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
-  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _templates = [];
   List<Map<String, dynamic>> _submissions = [];
@@ -48,35 +47,6 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
       _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    setState(() => _loading = true);
-    try {
-      final token = _tokenController.text.trim().isEmpty
-          ? await requestDevelopmentToken(
-              baseUrl: _baseUrlController.text,
-              username: 'demo-admin',
-              password: 'Demo-Only-2026!',
-            )
-          : _tokenController.text.trim();
-      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
-      _api = DemoApiSession.client;
-      _tokenController.text = token;
-      await _load();
-      _message('اتصال برقرار شد؛ قالب‌ها و سوابق دریافت شدند.');
-    } catch (error) {
-      _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
   }
 
   Future<void> _load() async {
@@ -1104,7 +1074,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                 Expanded(
                   child: _api == null
                       ? const Center(
-                          child: Text('برای مدیریت فرم‌ها به سرویس دمو متصل شوید.'),
+                          child: SizedBox.shrink(),
                         )
                       : RefreshIndicator(
                           onRefresh: _load,
@@ -1564,36 +1534,11 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         ),
       );
 
-  Widget _connectionPanel() => Card(
-        margin: const EdgeInsets.all(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('اتصال به سرور دمو'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _baseUrlController,
-                decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _tokenController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'توکن (برای ورود خودکار خالی بگذارید)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت قالب‌ها و سوابق'),
-              ),
-            ],
-          ),
-        ),
+  Widget _connectionPanel() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
       );
+
 }
 
 class _PrintableFormPage extends StatefulWidget {
