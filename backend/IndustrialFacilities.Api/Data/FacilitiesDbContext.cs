@@ -1,11 +1,13 @@
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Domain.Enums;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace IndustrialFacilities.Api.Data;
 
 public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> options)
-    : DbContext(options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Site> Sites => Set<Site>();
@@ -13,15 +15,22 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
     public DbSet<AssetType> AssetTypes => Set<AssetType>();
     public DbSet<FunctionalLocation> FunctionalLocations => Set<FunctionalLocation>();
     public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AssetBillOfMaterialItem> AssetBillOfMaterialItems => Set<AssetBillOfMaterialItem>();
+    public DbSet<TenantOnboardingSettings> TenantOnboardingSettings => Set<TenantOnboardingSettings>();
+    public DbSet<TenantUserOnboardingProgress> TenantUserOnboardingProgress => Set<TenantUserOnboardingProgress>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantMembershipRole> TenantMembershipRoles => Set<TenantMembershipRole>();
+    public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<PreventiveMaintenancePlan> PreventiveMaintenancePlans => Set<PreventiveMaintenancePlan>();
     public DbSet<PreventiveMaintenanceOccurrence> PreventiveMaintenanceOccurrences => Set<PreventiveMaintenanceOccurrence>();
     public DbSet<WorkOrderStatusHistory> WorkOrderStatusHistories => Set<WorkOrderStatusHistory>();
     public DbSet<ControlledFormTemplate> ControlledFormTemplates => Set<ControlledFormTemplate>();
     public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
+    public DbSet<AssetMeterReading> AssetMeterReadings => Set<AssetMeterReading>();
+    public DbSet<FailureEvent> FailureEvents => Set<FailureEvent>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -154,6 +163,69 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
         });
 
 
+
+        modelBuilder.Entity<TenantOnboardingSettings>(entity =>
+        {
+            entity.ToTable("TenantOnboardingSettings");
+            entity.HasKey(x => x.TenantId);
+            entity.Property(x => x.RequiredStepsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        modelBuilder.Entity<TenantUserOnboardingProgress>(entity =>
+        {
+            entity.ToTable("TenantUserOnboardingProgress");
+            entity.HasKey(x => new { x.TenantId, x.UserId });
+            entity.Property(x => x.CompletedStepsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetBillOfMaterialItem>(entity =>
+        {
+            entity.ToTable("AssetBillOfMaterialItems", table =>
+            {
+                table.HasCheckConstraint("CK_AssetBillOfMaterialItems_Quantity", "\"Quantity\" > 0");
+                table.HasCheckConstraint("CK_AssetBillOfMaterialItems_SortOrder", "\"SortOrder\" >= 0");
+            });
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new { x.Id, x.TenantId, x.AssetId });
+            entity.Property(x => x.ReferenceSourceCode).HasMaxLength(100);
+            entity.Property(x => x.PartNumber).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Quantity).HasPrecision(18, 6);
+            entity.Property(x => x.Unit).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Manufacturer).HasMaxLength(160);
+            entity.Property(x => x.Model).HasMaxLength(120);
+            entity.Property(x => x.Revision).HasMaxLength(80);
+            entity.Property(x => x.ReferenceDocument).HasMaxLength(200);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.ReferenceSourceCode })
+                .IsUnique()
+                .HasFilter("\"ReferenceSourceCode\" IS NOT NULL");
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.SortOrder });
+            entity.HasIndex(x => new { x.TenantId, x.PartNumber });
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(x => new { x.LinkedAssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AssetBillOfMaterialItem>().WithMany()
+                .HasForeignKey(x => new { x.ParentItemId, x.TenantId, x.AssetId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.AssetId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<TenantMembership>(entity =>
         {
             entity.ToTable("TenantMemberships");
@@ -185,6 +257,26 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .WithMany()
                 .HasForeignKey(x => x.MembershipId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TenantInvitation>(entity =>
+        {
+            entity.ToTable("TenantInvitations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Email).HasMaxLength(254).IsRequired();
+            entity.Property(x => x.NormalizedEmail).HasMaxLength(254).IsRequired();
+            entity.Property(x => x.DisplayName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.RoleCodesJson).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.NormalizedEmail })
+                .IsUnique()
+                .HasFilter("\"AcceptedAtUtc\" IS NULL AND \"RevokedAtUtc\" IS NULL");
+            entity.HasIndex(x => new { x.TenantId, x.ExpiresAtUtc, x.AcceptedAtUtc });
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<WorkOrder>(entity =>
@@ -247,6 +339,23 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
                 .HasPrincipalKey(x => new { x.Id, x.TenantId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<IdempotencyRecord>(entity =>
+        {
+            entity.ToTable("IdempotencyRecords");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Key).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength().IsRequired();
+            entity.Property(x => x.ResponseContentType).HasMaxLength(256);
+            entity.Property(x => x.ResponseLocation).HasMaxLength(2048);
+            entity.Property(x => x.ResponseBody).HasColumnType("bytea");
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.Key }).IsUnique();
+            entity.HasIndex(x => x.ExpiresAtUtc);
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(x => x.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<AuditEvent>(entity =>
         {
             entity.ToTable("AuditEvents");
@@ -353,6 +462,44 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.HasOne<WorkOrder>().WithMany()
                 .HasForeignKey(x => new { x.WorkOrderId, x.TenantId })
                 .HasPrincipalKey(x => new { x.Id, x.TenantId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssetMeterReading>(entity =>
+        {
+            entity.ToTable("AssetMeterReadings");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.MeterCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.UnitCode).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Value).HasPrecision(24, 6);
+            entity.Property(x => x.SourceCode).HasMaxLength(40);
+            entity.Property(x => x.CounterResetReason).HasMaxLength(500);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.MeterCode, x.ReadingAtUtc });
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FailureEvent>(entity =>
+        {
+            entity.ToTable("FailureEvents");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FailureModeCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.CauseCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ConsequenceCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ActionTaken).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.DowntimeCategory).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.OperatingHoursAtFailure).HasPrecision(18, 3);
+            entity.Property(x => x.Version).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.AssetId, x.StartedAtUtc });
+            entity.HasIndex(x => new { x.TenantId, x.WorkOrderId });
+            entity.HasOne<Asset>()
+                .WithMany()
+                .HasForeignKey(x => new { x.AssetId, x.TenantId, x.SiteId })
+                .HasPrincipalKey(x => new { x.Id, x.TenantId, x.SiteId })
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

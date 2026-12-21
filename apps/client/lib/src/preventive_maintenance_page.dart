@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'session_required_panel.dart';
 
 class PreventiveMaintenancePage extends StatefulWidget {
   const PreventiveMaintenancePage({super.key});
@@ -11,12 +12,6 @@ class PreventiveMaintenancePage extends StatefulWidget {
 }
 
 class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
-  final _baseUrlController = TextEditingController(
-    text: 'http://127.0.0.1:5080',
-  );
-  final _tokenController = TextEditingController();
-  final _usernameController = TextEditingController(text: 'demo-admin');
-  final _passwordController = TextEditingController(text: 'Demo-Only-2026!');
 
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _plans = [];
@@ -33,44 +28,13 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
   }
 
   Future<void> _restoreSession() async {
-    await DemoApiSession.restoreSession();
-    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
-    _baseUrlController.text = DemoApiSession.baseUrl;
-    _tokenController.text = DemoApiSession.bearerToken;
-    await _initializeConnection(
-      DemoApiSession.bearerToken,
-      localDemo: DemoApiSession.localDemoMode,
-    );
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    _usernameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connectWithDemoLogin() async {
-    final baseUrl = _baseUrlController.text.trim();
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
-    if (baseUrl.isEmpty || username.isEmpty || password.isEmpty) {
-      _showMessage('آدرس API، نام کاربری و رمز عبور را وارد کنید.');
-      return;
-    }
-
-    setState(() => _loading = true);
+    if (mounted) setState(() => _loading = true);
     try {
-      final token = await requestDevelopmentToken(
-        baseUrl: baseUrl,
-        username: username,
-        password: password,
-      );
-      await _initializeConnection(token, localDemo: true);
-      _tokenController.text = token;
-      _showMessage('ورود موفق بود؛ اطلاعات نمونه دریافت شد.');
+      await DemoApiSession.restoreSession();
+      if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+      final client = DemoApiSession.client;
+      await _loadData(client);
+      if (mounted) setState(() => _api = client);
     } catch (error) {
       _showMessage(_friendlyError(error));
     } finally {
@@ -78,56 +42,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     }
   }
 
-  Future<void> _connect() async {
-    final baseUrl = _baseUrlController.text.trim();
-    final token = _tokenController.text.trim();
-    if (baseUrl.isEmpty || token.isEmpty) {
-      _showMessage('آدرس API و توکن دسترسی را وارد کنید.');
-      return;
-    }
-
-    setState(() => _loading = true);
-    try {
-      await _initializeConnection(token);
-      _showMessage('اتصال برقرار شد؛ اطلاعات دریافت شد.');
-    } catch (error) {
-      _showMessage(_friendlyError(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _initializeConnection(
-    String token, {
-    bool localDemo = false,
-  }) async {
-    final baseUrl = _baseUrlController.text.trim();
-    final client = PreventiveMaintenanceApiClient(
-      baseUrl: baseUrl,
-      bearerToken: token,
-    );
-    // Validate the candidate token and API permissions before persisting the
-    // session. A rejected token must never become the next startup session.
-    final plans = await client.listPlans();
-    final duePlans = await client.listDuePlans();
-    final assets = await client.listAssets();
-    final templates = await client.listFormTemplates(includeInactive: true);
-    await DemoApiSession.configure(
-      url: baseUrl,
-      token: token,
-      localDemo: localDemo,
-    );
-    if (!mounted) return;
-    setState(() {
-      _api = client;
-      _plans = plans;
-      _duePlans = duePlans;
-      _assets = assets;
-      _templates = templates;
-    });
-  }
-
-  Future<void> _reload() async {
+    Future<void> _reload() async {
     final client = _api;
     if (client == null) return;
     setState(() => _loading = true);
@@ -496,7 +411,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     if (error is ApiException && error.statusCode == 401) {
       return error.message.contains('نام کاربری')
           ? error.message
-          : 'سرویس احراز هویت را نپذیرفت (401). نشست ممکن است پس از راه‌اندازی مجدد سرویس یا پایان اعتبار توکن باطل شده باشد؛ دوباره ورود دمو را انجام دهید یا از مدیر سامانه توکن تازه بگیرید.';
+          : 'سرویس احراز هویت را نپذیرفت (401). نشست سازمانی ممکن است منقضی یا باطل شده باشد؛ از صفحه اصلی برنامه دوباره وارد حساب سازمانی شوید.';
     }
     if (error is ApiException && error.statusCode == 403) {
       return 'کاربر برای این عملیات در مستأجر جاری مجوز ندارد (403).';
@@ -544,97 +459,11 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
     );
   }
 
-  Widget _buildConnectionForm() {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.settings_ethernet, size: 42),
-                  const SizedBox(height: 12),
-                  Text(
-                    'اتصال به سرویس CMMS',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _baseUrlController,
-                    keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: 'آدرس سرویس API',
-                      hintText: 'http://127.0.0.1:5080',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _usernameController,
-                    decoration: const InputDecoration(
-                      labelText: 'نام کاربری مدیر نمونه',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    maxLines: 1,
-                    decoration: const InputDecoration(
-                      labelText: 'رمز عبور مدیر نمونه',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _loading ? null : _connectWithDemoLogin,
-                    icon: const Icon(Icons.login),
-                    label: const Text('ورود دمو و دریافت اطلاعات'),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'ورود دمو فقط در بسته محلی ویندوز فعال است و برای استفاده عملیاتی یا شبکه کارخانه نیست.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  ExpansionTile(
-                    title: const Text('اتصال با توکن دستی (سرور عملیاتی)'),
-                    children: [
-                      TextField(
-                        controller: _tokenController,
-                        obscureText: true,
-                        maxLines: 1,
-                        decoration: const InputDecoration(
-                          labelText: 'توکن دسترسی (Bearer)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _loading ? null : _connect,
-                        icon: const Icon(Icons.link),
-                        label: const Text('اتصال با توکن'),
-                      ),
-                    ],
-                  ),
-                  if (_loading) ...[
-                    const SizedBox(height: 16),
-                    const LinearProgressIndicator(),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildConnectionForm() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
+        title: 'نشست سازمانی برای برنامه نگهداری در دسترس نیست',
+      );
 
   Widget _buildWorkspace() {
     final dueIds = _duePlans.map((plan) => plan['id'].toString()).toSet();
@@ -1042,7 +871,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _codeController;
   late final TextEditingController _titleController;
-  late final TextEditingController _descriptionController;
   late final TextEditingController _intervalController;
   late final TextEditingController _dueDateController;
   late final TextEditingController _leadTimeController;
@@ -1064,9 +892,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     );
     _titleController = TextEditingController(
       text: plan?['title']?.toString() ?? '',
-    );
-    _descriptionController = TextEditingController(
-      text: plan?['description']?.toString() ?? '',
     );
     _intervalController = TextEditingController(
       text: plan?['intervalValue']?.toString() ?? '1',
@@ -1093,7 +918,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
   void dispose() {
     _codeController.dispose();
     _titleController.dispose();
-    _descriptionController.dispose();
     _intervalController.dispose();
     _dueDateController.dispose();
     _leadTimeController.dispose();
@@ -1118,9 +942,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
     final data = <String, dynamic>{
       'code': _codeController.text.trim(),
       'title': _titleController.text.trim(),
-      'description': _descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim(),
       'frequency': _frequency,
       'intervalValue': int.parse(_intervalController.text),
       'leadTimeDays': int.parse(_leadTimeController.text),
@@ -1193,11 +1014,6 @@ class _PlanEditorDialogState extends State<_PlanEditorDialog> {
                         ? 'ابتدا یک تجهیز فعال انتخاب کنید.'
                         : null,
                   ),
-                TextFormField(
-                  controller: _descriptionController,
-                  decoration: const InputDecoration(labelText: 'شرح'),
-                  maxLines: 2,
-                ),
                 DropdownButtonFormField<String?>(
                   initialValue: _formTemplateId,
                   decoration: const InputDecoration(

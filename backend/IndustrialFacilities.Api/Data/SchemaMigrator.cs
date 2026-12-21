@@ -40,7 +40,31 @@ public sealed class SchemaMigrator(FacilitiesDbContext db)
             "IndustrialFacilities.Api.Data.Sql.010_SafeWorkOrderIssueAndRoleManagement.sql"),
         new(
             "011_TenantMemberContactDetails",
-            "IndustrialFacilities.Api.Data.Sql.011_TenantMemberContactDetails.sql")
+            "IndustrialFacilities.Api.Data.Sql.011_TenantMemberContactDetails.sql"),
+        new(
+            "012_IdempotencyRecords",
+            "IndustrialFacilities.Api.Data.Sql.012_IdempotencyRecords.sql"),
+        new(
+            "013_AspNetIdentity",
+            "IndustrialFacilities.Api.Data.Sql.013_AspNetIdentity.sql"),
+        new(
+            "014_OpenIddict",
+            "IndustrialFacilities.Api.Data.Sql.014_OpenIddict.sql"),
+        new(
+            "015_AssetMeterReadings",
+            "IndustrialFacilities.Api.Data.Sql.015_AssetMeterReadings.sql"),
+        new(
+            "016_FailureEvents",
+            "IndustrialFacilities.Api.Data.Sql.016_FailureEvents.sql"),
+        new(
+            "017_TenantInvitations",
+            "IndustrialFacilities.Api.Data.Sql.017_TenantInvitations.sql"),
+        new(
+            "018_OnboardingAndAssetBom",
+            "IndustrialFacilities.Api.Data.Sql.018_OnboardingAndAssetBom.sql"),
+        new(
+            "019_TenantUserOnboardingProgress",
+            "IndustrialFacilities.Api.Data.Sql.019_TenantUserOnboardingProgress.sql")
     ];
 
     public async Task ApplyAsync(CancellationToken cancellationToken = default)

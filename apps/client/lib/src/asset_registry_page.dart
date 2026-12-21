@@ -2,17 +2,27 @@ import 'package:material_ui/material_ui.dart';
 import 'asset_workbench_page.dart';
 import 'api_client.dart';
 import 'equipment_starter_catalog.dart';
+import 'session_required_panel.dart';
 
 class AssetRegistryPage extends StatefulWidget {
-  const AssetRegistryPage({super.key});
+  const AssetRegistryPage({
+    super.key,
+    this.initialAction,
+    this.initialParentAssetId,
+  });
+
+  /// Optional onboarding action to open after the registry is loaded.
+  final String? initialAction;
+
+  /// When present, the registration form creates a child of this asset and
+  /// keeps its site/parent fixed to prevent accidental hierarchy mistakes.
+  final String? initialParentAssetId;
 
   @override
   State<AssetRegistryPage> createState() => _AssetRegistryPageState();
 }
 
 class _AssetRegistryPageState extends State<AssetRegistryPage> {
-  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
-  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
   final _searchController = TextEditingController();
 
   PreventiveMaintenanceApiClient? _api;
@@ -23,6 +33,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>>? _referenceEquipmentCandidates;
   bool _loading = false;
   String _search = '';
+  bool _initialActionHandled = false;
 
   @override
   void initState() {
@@ -38,39 +49,41 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     setState(() {
       _api = DemoApiSession.client;
-      _baseUrlController.text = DemoApiSession.baseUrl;
-      _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
+    await _runInitialAction();
   }
 
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    setState(() => _loading = true);
-    try {
-      final token = _tokenController.text.trim().isEmpty
-          ? await requestDevelopmentToken(
-              baseUrl: _baseUrlController.text,
-              username: 'demo-admin',
-              password: 'Demo-Only-2026!',
-            )
-          : _tokenController.text.trim();
-      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
-      _api = DemoApiSession.client;
-      _tokenController.text = token;
-      await _load();
-      _message('اتصال به بانک تجهیزات برقرار شد.');
-    } catch (error) {
-      _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
+  Future<void> _runInitialAction() async {
+    if (_initialActionHandled || !mounted) return;
+    _initialActionHandled = true;
+    switch (widget.initialAction) {
+      case 'site':
+        if (_sites.isEmpty) {
+          await _createSite();
+        } else {
+          _message('سایت فعال سازمان موجود است. برای ثبت سایت دیگر از بخش بانک تجهیزات اقدام کنید.');
+        }
+        break;
+      case 'assistant':
+        await _createAssetWithAssistant();
+        break;
+      case 'functionalLocation':
+        if (_sites.isEmpty) {
+          _message('برای تعریف مکان عملکردی، ابتدا باید سایت سازمان در سرور ثبت شده باشد.');
+        } else {
+          await _createFunctionalLocation();
+        }
+        break;
+      case 'childAsset':
+        if (widget.initialParentAssetId == null ||
+            !_assets.any((item) =>
+                item['id'].toString() == widget.initialParentAssetId)) {
+          _message('تجهیز والد پیدا نشد. درخت را بازخوانی کنید و دوباره تلاش کنید.');
+        } else {
+          await _createAsset(initialParentAssetId: widget.initialParentAssetId);
+        }
+        break;
     }
   }
 
@@ -502,6 +515,100 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     }
   }
 
+  Future<void> _createSite() async {
+    final api = _api;
+    if (api == null) return;
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final description = TextEditingController();
+    final timeZone = TextEditingController(text: 'Asia/Tehran');
+
+    final data = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعریف سایت کارخانه'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: code,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'کد سایت *',
+                      hintText: 'PLANT-01',
+                    ),
+                  ),
+                  TextField(
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'نام سایت *'),
+                  ),
+                  TextField(
+                    controller: description,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'شرح / محل سایت'),
+                  ),
+                  TextField(
+                    controller: timeZone,
+                    decoration: const InputDecoration(
+                      labelText: 'منطقه زمانی (IANA)',
+                      hintText: 'Asia/Tehran یا Europe/Berlin',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (code.text.trim().isEmpty ||
+                    name.text.trim().isEmpty ||
+                    timeZone.text.trim().isEmpty) {
+                  return;
+                }
+                Navigator.pop(dialogContext, {
+                  'code': code.text.trim().toUpperCase(),
+                  'name': name.text.trim(),
+                  'description': description.text.trim().isEmpty
+                      ? null
+                      : description.text.trim(),
+                  'timeZoneId': timeZone.text.trim(),
+                });
+              },
+              child: const Text('ثبت سایت'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    code.dispose();
+    name.dispose();
+    description.dispose();
+    timeZone.dispose();
+    if (data == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.createSite(data);
+      await _load();
+      _message('سایت کارخانه ثبت شد. اکنون می‌توانید مکان عملکردی و تجهیزات را تعریف کنید.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _createFunctionalLocation() async {
     final api = _api;
     if (api == null || _sites.isEmpty) return;
@@ -737,21 +844,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       '|' +
       item['code'].toString().toUpperCase();
 
-  String _referenceFrequencyLabel(Object? value) {
-    switch (value?.toString().toLowerCase()) {
-      case 'days':
-        return 'روز';
-      case 'weeks':
-        return 'هفته';
-      case 'months':
-        return 'ماه';
-      case 'years':
-        return 'سال';
-      default:
-        return value?.toString() ?? '';
-    }
-  }
-
   List<String> _referenceEquipmentKeywords(Map<String, dynamic> item) {
     final key = _referenceEquipmentIdentity(item);
     const aliases = <String, List<String>>{
@@ -947,23 +1039,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           }
 
           String cadenceSummary(Map<String, dynamic> type) {
-            final cadences =
-                (type['suggestedMaintenance'] as List? ?? const [])
-                    .map((item) => Map<String, dynamic>.from(item as Map))
-                    .toList();
-            if (cadences.isEmpty) return 'بسته PM مرجع برای این نوع در کتابخانه تعریف نشده است.';
-            return cadences.take(5).map((cadence) {
-              final interval = (cadence['intervalValue'] as num?)?.toInt() ?? 1;
-              final frequency = _referenceFrequencyLabel(cadence['frequency']);
-              final intervalText = interval == 1
-                  ? 'هر ' + frequency
-                  : 'هر ' + interval.toString() + ' ' + frequency;
-              final title = cadence['title'].toString();
-              final reviewNote = cadence['isOverhaulReview'] == true
-                  ? ' — بازنگری مهندسی دامنه، نه الزام اورهال در این فاصله'
-                  : '';
-              return title + ' (' + intervalText + ')' + reviewNote;
-            }).join(' • ');
+            final planCount =
+                (type['suggestedMaintenanceCount'] as num?)?.toInt() ?? 0;
+            final formCount =
+                (type['suggestedFormCount'] as num?)?.toInt() ?? 0;
+            return 'برای این نوع، پیشنهاد مرجع شامل $planCount فعالیت و $formCount قالب مرتبط است. جزئیات فقط پس از ثبت تجهیز و با انتخاب شما نمایش داده می‌شود.';
           }
 
           return Directionality(
@@ -1039,12 +1119,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                 const SizedBox(height: 5),
                                 Text(
                                   type['hasStandardMaintenance'] == true
-                                      ? 'بسته مرجع: ' +
-                                          ((type['suggestedForms'] as List?)?.length ?? 0).toString() +
-                                          ' قالب اجرایی • ' +
-                                          ((type['suggestedMaintenance'] as List?)?.length ?? 0).toString() +
-                                          ' برنامه پیشنهادی'
-                                      : 'بسته PM مرجع: هنوز تعریف نشده',
+                                      ? cadenceSummary(type)
+                                      : 'برای این نوع هنوز بسته مرجع نگهداری و بازرسی ثبت نشده است؛ می‌توانید بعد از ایجاد تجهیز برنامه اختصاصی بسازید.',
                                   style: TextStyle(
                                     color: type['hasStandardMaintenance'] == true
                                         ? const Color(0xFF287B69)
@@ -1053,13 +1129,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                if (type['hasStandardMaintenance'] == true) ...[
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    cadenceSummary(type),
-                                    style: const TextStyle(fontSize: 10, height: 1.5),
-                                  ),
-                                ],
                                 if ((type['recommendedSystemComponents'] as List? ?? const []).isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   const Text(
@@ -1172,15 +1241,297 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       initialFamilyId: selection['familyId'],
       initialTypeId: selection['typeId'],
       suggestedName: selected['name'].toString(),
-      installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
     );
+  }
+
+  Future<void> _offerReferenceMaintenance(
+    PreventiveMaintenanceApiClient api,
+    String assetId, {
+    required String assetName,
+    required String assetTypeName,
+  }) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('پیشنهاد مرجع برای همین تجهیز'),
+          content: Text(
+            'برای «$assetName» ($assetTypeName) بسته مرجع وجود دارد. می‌توانید همه پیشنهادها را به برنامه‌های خود اضافه کنید، فقط موارد موردنیاز را انتخاب و ویرایش کنید، یا فعلاً هیچ‌کدام را وارد نکنید. هیچ دستورکاری خودکار صادر نمی‌شود.',
+            style: const TextStyle(height: 1.8),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'later'),
+              child: const Text('فعلاً نه'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, 'custom'),
+              child: const Text('انتخاب و ویرایش'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'full'),
+              child: const Text('بارگذاری کامل بسته'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || choice == 'later' || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      Map<String, dynamic> result;
+      if (choice == 'full') {
+        result = await api.installStandardMaintenanceForAsset(assetId);
+      } else {
+        final options = await api.getReferenceMaintenanceOptions(assetId);
+        final activities = (options['activities'] as List? ?? const [])
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        if (activities.isEmpty) {
+          _message('برای این نوع تجهیز پیشنهاد مرجعی برای بارگذاری وجود ندارد.');
+          return;
+        }
+
+        final titleControllers = <String, TextEditingController>{
+          for (final item in activities)
+            item['cadenceCode'].toString():
+                TextEditingController(text: item['title'].toString()),
+        };
+        final intervalControllers = <String, TextEditingController>{
+          for (final item in activities)
+            item['cadenceCode'].toString(): TextEditingController(
+              text: (item['intervalValue'] ?? 1).toString(),
+            ),
+        };
+        final frequencyValues = <String, String>{
+          for (final item in activities)
+            item['cadenceCode'].toString():
+                item['frequency']?.toString() ?? 'months',
+        };
+        final selectedCodes = activities
+            .map((item) => item['cadenceCode'].toString())
+            .toSet();
+
+        final selected = await showDialog<Map<String, dynamic>>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Text('انتخاب و ویرایش پیشنهادهای این تجهیز'),
+                content: SizedBox(
+                  width: 650,
+                  height: 610,
+                  child: ListView(
+                    children: [
+                      const Text(
+                        'فقط مواردی را انتخاب کنید که با مدل، شماره سریال و شرایط واقعی کارکرد تجهیز سازگارند. عنوان و تناوب انتخابی قبل از ایجاد برنامه قابل ویرایش است.',
+                        style: TextStyle(fontSize: 11, height: 1.7),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final item in activities)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: selectedCodes.contains(
+                                    item['cadenceCode'].toString(),
+                                  ),
+                                  onChanged: (value) => setDialogState(() {
+                                    final code = item['cadenceCode'].toString();
+                                    if (value == true) {
+                                      selectedCodes.add(code);
+                                    } else {
+                                      selectedCodes.remove(code);
+                                    }
+                                  }),
+                                  title: Text(
+                                    item['title'].toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'قالب مرتبط: ${item['formTitle']}',
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                ),
+                                if (item['isOverhaulReview'] == true)
+                                  const Text(
+                                    'بازنگری مهندسی دامنه اورهال است؛ به معنی سررسید قطعی اورهال نیست.',
+                                    style: TextStyle(
+                                      color: Color(0xFF94652A),
+                                      fontSize: 10,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: titleControllers[
+                                      item['cadenceCode'].toString()],
+                                  decoration: const InputDecoration(
+                                    labelText: 'عنوان در برنامه سازمان',
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: TextField(
+                                        controller: intervalControllers[
+                                            item['cadenceCode'].toString()],
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(
+                                          labelText: 'فاصله تکرار',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 3,
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: frequencyValues[
+                                            item['cadenceCode'].toString()],
+                                        decoration: const InputDecoration(
+                                          labelText: 'واحد تناوب',
+                                        ),
+                                        items: const [
+                                          DropdownMenuItem(
+                                            value: 'days',
+                                            child: Text('روز'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'weeks',
+                                            child: Text('هفته'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'months',
+                                            child: Text('ماه'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'years',
+                                            child: Text('سال'),
+                                          ),
+                                        ],
+                                        onChanged: (value) {
+                                          if (value != null) {
+                                            setDialogState(() {
+                                              frequencyValues[
+                                                  item['cadenceCode']
+                                                      .toString()] = value;
+                                            });
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('انصراف'),
+                  ),
+                  FilledButton(
+                    onPressed: selectedCodes.isEmpty
+                        ? null
+                        : () {
+                            final overrides = <Map<String, dynamic>>[];
+                            for (final item in activities) {
+                              final code = item['cadenceCode'].toString();
+                              if (!selectedCodes.contains(code)) continue;
+                              final title =
+                                  titleControllers[code]!.text.trim();
+                              final interval =
+                                  int.tryParse(intervalControllers[code]!.text.trim());
+                              if (title.isEmpty ||
+                                  interval == null ||
+                                  interval < 1 ||
+                                  interval > 365) {
+                                ScaffoldMessenger.of(dialogContext)
+                                    .showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'عنوان و فاصله تکرار باید معتبر باشند؛ فاصله از ۱ تا ۳۶۵ است.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              overrides.add({
+                                'cadenceCode': code,
+                                'title': title,
+                                'frequency': frequencyValues[code],
+                                'intervalValue': interval,
+                              });
+                            }
+                            Navigator.pop(dialogContext, {
+                              'selectedCadenceCodes': selectedCodes.toList(),
+                              'overrides': overrides,
+                            });
+                          },
+                    child: const Text('ثبت موارد انتخاب‌شده'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        for (final controller in titleControllers.values) {
+          controller.dispose();
+        }
+        for (final controller in intervalControllers.values) {
+          controller.dispose();
+        }
+        if (selected == null || !mounted) return;
+        result = await api.installStandardMaintenanceForAsset(
+          assetId,
+          selectedCadenceCodes:
+              (selected['selectedCadenceCodes'] as List).cast<String>(),
+          overrides: (selected['overrides'] as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList(),
+        );
+      }
+
+      final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
+      final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _message(
+        'پیشنهادهای انتخابی وارد برنامه تجهیز شدند: $plansCreated فعالیت و $formsCreated قالب؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است.',
+      );
+      await _load();
+    } catch (error) {
+      _message(
+        'شناسنامه تجهیز ثبت شده، اما افزودن پیشنهادهای مرجع انجام نشد. ' +
+            _errorText(error),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _createAsset({
     String? initialFamilyId,
     String? initialTypeId,
     String? suggestedName,
-    bool installStandardMaintenanceAfterCreate = false,
+    String? initialParentAssetId,
   }) async {
     final api = _api;
     if (api == null) {
@@ -1205,6 +1556,20 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
             ? null
             : types.first['id'].toString();
 
+    Map<String, dynamic>? initialParent;
+    if (initialParentAssetId != null) {
+      for (final item in _assets) {
+        if (item['id'].toString() == initialParentAssetId) {
+          initialParent = item;
+          break;
+        }
+      }
+      if (initialParent == null || initialParent['status'] == 'retired') {
+        _message('تجهیز والد معتبر نیست یا بازنشسته شده است. درخت را بازخوانی کنید.');
+        return;
+      }
+    }
+
     final code = TextEditingController();
     final tag = TextEditingController();
     final name = TextEditingController(text: suggestedName ?? '');
@@ -1215,12 +1580,16 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final specificationControllers = <String, TextEditingController>{};
     final booleanValues = <String, bool>{};
     final enumValues = <String, String?>{};
-    var siteId = _sites.first['id'].toString();
+    var siteId = initialParent?['siteId']?.toString() ?? _sites.first['id'].toString();
+    if (!_sites.any((site) => site['id'].toString() == siteId)) {
+      _message('سایت تجهیز والد پیدا نشد. ابتدا اطلاعات سایت را بازخوانی کنید.');
+      return;
+    }
     var locations = _locations
         .where((location) => location['siteId'].toString() == siteId)
         .toList();
-    String? functionalLocationId;
-    String? parentAssetId;
+    String? functionalLocationId = initialParent?['functionalLocationId']?.toString();
+    String? parentAssetId = initialParentAssetId;
     var criticality = 'medium';
     var status = 'inService';
     var loadingTypes = false;
@@ -1297,6 +1666,25 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                 height: 600,
                 child: ListView(
                   children: [
+                    if (initialParent != null) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF2F3),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFD8E5E8)),
+                        ),
+                        child: Text(
+                          'در حال افزودن زیرتجهیز برای «${initialParent['code']} — ${initialParent['name']}» هستید. سایت و والد به‌صورت خودکار انتخاب شده‌اند؛ فقط مشخصات تجهیز جدید را وارد کنید.',
+                          style: const TextStyle(
+                            color: Color(0xFF315966),
+                            fontSize: 11,
+                            height: 1.7,
+                          ),
+                        ),
+                      ),
+                    ],
                     TextField(
                       controller: code,
                       textCapitalization: TextCapitalization.characters,
@@ -1312,26 +1700,31 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: siteId,
-                      decoration: const InputDecoration(labelText: 'سایت *'),
+                      decoration: InputDecoration(
+                        labelText: initialParent == null ? 'سایت *' : 'سایت تجهیز والد',
+                        helperText: initialParent == null ? null : 'برای حفظ ساختار درخت ثابت است.',
+                      ),
                       items: _sites
                           .map((item) => DropdownMenuItem<String>(
                                 value: item['id'].toString(),
                                 child: Text(item['name'].toString()),
                               ))
                           .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            siteId = value;
-                            locations = _locations
-                                .where((location) =>
-                                    location['siteId'].toString() == siteId)
-                                .toList();
-                            functionalLocationId = null;
-                            parentAssetId = null;
-                          });
-                        }
-                      },
+                      onChanged: initialParent == null
+                          ? (value) {
+                              if (value != null) {
+                                setDialogState(() {
+                                  siteId = value;
+                                  locations = _locations
+                                      .where((location) =>
+                                          location['siteId'].toString() == siteId)
+                                      .toList();
+                                  functionalLocationId = null;
+                                  parentAssetId = null;
+                                });
+                              }
+                            }
+                          : null,
                     ),
                     DropdownButtonFormField<String?>(
                       initialValue: functionalLocationId,
@@ -1356,8 +1749,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     ),
                     DropdownButtonFormField<String?>(
                       initialValue: parentAssetId,
-                      decoration: const InputDecoration(
-                        labelText: 'تجهیز والد (برای ساخت درخت تجهیز)',
+                      decoration: InputDecoration(
+                        labelText: initialParent == null
+                            ? 'تجهیز والد (برای ساخت درخت تجهیز)'
+                            : 'تجهیز والد (از مرحله درخت تعیین شده)',
+                        helperText: initialParent == null
+                            ? 'برای تجهیز اصلی، گزینه بدون والد را انتخاب کنید.'
+                            : 'این زیرتجهیز به تجهیز انتخاب‌شده متصل می‌شود.',
                       ),
                       items: [
                         const DropdownMenuItem<String?>(
@@ -1376,8 +1774,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                   ),
                                 )),
                       ],
-                      onChanged: (value) =>
-                          setDialogState(() => parentAssetId = value),
+                      onChanged: initialParent == null
+                          ? (value) =>
+                              setDialogState(() => parentAssetId = value)
+                          : null,
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: familyId,
@@ -1607,74 +2007,65 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     try {
       final createdAsset = await api.createAsset(body);
       await _load();
+
+      // The tree task is complete once the child is persisted. Return directly
+      // to the selected parent's tree; the workbench reloads and shows it.
+      if (initialParentAssetId != null && widget.initialAction == 'childAsset') {
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
+
       _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
-      if (suggestedName != null && !installStandardMaintenanceAfterCreate) {
+
+      var assetId = (createdAsset['id'] ?? '').toString();
+      if (assetId.isEmpty) {
+        final refreshedAssets = await api.listAssetRegistry();
+        for (final item in refreshedAssets) {
+          if (item['code'].toString() == body['code'].toString()) {
+            assetId = item['id'].toString();
+            break;
+          }
+        }
+      }
+
+      if (assetId.isEmpty) {
+        _message('تجهیز ثبت شد، اما شناسه آن برای بررسی پیشنهادهای اختصاصی دریافت نشد.');
+        return;
+      }
+
+      // Check the reference package for this exact asset after every creation
+      // path (assistant or manual). Unknown/custom equipment returns no items;
+      // no tenant-wide PM or inspection catalogue is ever displayed.
+      var hasReferenceMaintenance = false;
+      try {
+        // Always inspect the final selected type. The user may change the
+        // suggested type in the registration form before saving the asset.
+        final options = await api.getReferenceMaintenanceOptions(assetId);
+        hasReferenceMaintenance =
+            (options['activities'] as List? ?? const []).isNotEmpty;
+      } catch (error) {
         _message(
-          'نوع فنی ثبت شد، اما بسته PM مرجع برای این نوع موجود نیست. برنامه اختصاصی را با دفترچه OEM و تأیید مسئول فنی تعریف کنید.',
+          'شناسنامه تجهیز ثبت شد، اما بررسی پیشنهادهای مرجع انجام نشد: ' +
+              _errorText(error),
         );
       }
 
-      if (installStandardMaintenanceAfterCreate && mounted) {
-        var assetId = (createdAsset['id'] ?? '').toString();
-        if (assetId.isEmpty) {
-          final refreshedAssets = await api.listAssetRegistry();
-          for (final item in refreshedAssets) {
-            if (item['code'].toString() == body['code'].toString()) {
-              assetId = item['id'].toString();
-              break;
-            }
-          }
+      var actualTypeName = suggestedName ?? 'نوع تجهیز ثبت‌شده';
+      final actualTypeId = body['assetTypeId']?.toString();
+      for (final item in types) {
+        if (item['id'].toString() == actualTypeId) {
+          actualTypeName = item['name'].toString();
+          break;
         }
+      }
 
-        if (assetId.isEmpty) {
-          _message('تجهیز ثبت شد، اما شناسه آن برای نصب بسته مرجع دریافت نشد.');
-          return;
-        }
-
-        final installPackage = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => Directionality(
-            textDirection: TextDirection.rtl,
-            child: AlertDialog(
-              title: const Text('بسته نگهداری مرجع را اضافه کنم؟'),
-              content: Text(
-                'برای «${body['name']}» می‌توان برنامه‌های PM و فرم‌های اجرایی مرتبط با نوع ${suggestedName ?? 'تجهیز'} را از کتابخانه مرجع نصب کرد. این کار هیچ دستورکاری صادر نمی‌کند؛ تناوب‌ها و حدود پذیرش باید پیش از اجرا با دفترچه OEM و شرایط کارخانه تأیید شوند.',
-                style: const TextStyle(height: 1.7),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('فعلاً نه'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('نصب برنامه‌ها و فرم‌های مرجع'),
-                ),
-              ],
-            ),
-          ),
+      if (hasReferenceMaintenance && mounted) {
+        await _offerReferenceMaintenance(
+          api,
+          assetId,
+          assetName: body['name'].toString(),
+          assetTypeName: actualTypeName,
         );
-
-        if (installPackage == true && mounted) {
-          setState(() => _loading = true);
-          try {
-            final result = await api.installStandardMaintenanceForAsset(assetId);
-            final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
-            final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
-            final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
-            _message(
-              'بسته مرجع نصب شد: $plansCreated برنامه PM و $formsCreated قالب اجرایی؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است. تناوب و دستورالعمل را مسئول فنی تأیید کند.',
-            );
-            await _load();
-          } catch (error) {
-            _message(
-              'شناسنامه تجهیز ثبت شده، اما نصب بسته مرجع انجام نشد. از صفحه تجهیز دوباره تلاش کنید. ' +
-                  _errorText(error),
-            );
-          } finally {
-            if (mounted) setState(() => _loading = false);
-          }
-        }
       }
     } catch (error) {
       _message(_errorText(error));
@@ -2030,7 +2421,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                             ),
                           )
                     : const Center(
-                        child: Text('برای مشاهده و ثبت تجهیزات، به API متصل شوید.'),
+                        child: SizedBox.shrink(),
                       ),
               ),
             ],
@@ -2050,37 +2441,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
         ),
       );
 
-  Widget _connectionPanel() => Card(
-        margin: const EdgeInsets.all(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('اتصال به سرویس مدیریت نگهداری'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _baseUrlController,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _tokenController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'توکن (برای ورود دمو خالی بگذارید)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت تجهیزات'),
-              ),
-            ],
-          ),
-        ),
+  Widget _connectionPanel() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
       );
+
 }
 
 class _SchemaFieldDraft {

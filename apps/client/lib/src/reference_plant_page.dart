@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'session_required_panel.dart';
 
 class ReferencePlantPage extends StatefulWidget {
   const ReferencePlantPage({super.key});
@@ -10,11 +11,6 @@ class ReferencePlantPage extends StatefulWidget {
 }
 
 class _ReferencePlantPageState extends State<ReferencePlantPage> {
-  final _baseUrl = TextEditingController(text: DemoApiSession.baseUrl);
-  final _username = TextEditingController(text: 'demo-admin');
-  final _password = TextEditingController(text: 'Demo-Only-2026!');
-  final _token = TextEditingController();
-
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _sites = [];
   String? _siteId;
@@ -48,40 +44,13 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
   }
 
-  @override
-  void dispose() {
-    _baseUrl.dispose();
-    _username.dispose();
-    _password.dispose();
-    _token.dispose();
-    super.dispose();
-  }
-
   Future<void> _restore() async {
-    await DemoApiSession.restoreSession();
-    if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
-    _baseUrl.text = DemoApiSession.baseUrl;
-    _token.text = DemoApiSession.bearerToken;
-    _api = DemoApiSession.client;
-    await _loadSites();
-  }
-
-  Future<void> _connect() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (mounted) setState(() => _loading = true);
     try {
-      final token = _token.text.trim().isNotEmpty
-          ? _token.text.trim()
-          : await requestDevelopmentToken(
-              baseUrl: _baseUrl.text.trim(),
-              username: _username.text.trim(),
-              password: _password.text,
-            );
-      await DemoApiSession.configure(url: _baseUrl.text.trim(), token: token);
-      _token.text = token;
-      _api = DemoApiSession.client;
+      await DemoApiSession.restoreSession();
+      if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
+      final api = DemoApiSession.client;
+      setState(() => _api = api);
       await _loadSites();
     } catch (error) {
       if (mounted) setState(() => _error = _friendlyError(error));
@@ -164,7 +133,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
 
   String _friendlyError(Object error) {
     if (error is ApiException && error.statusCode == 401) {
-      return 'نشست ورود معتبر نیست؛ دوباره متصل شو.';
+      return 'نشست سازمانی معتبر نیست؛ از صفحه اصلی برنامه دوباره وارد حساب سازمانی شوید.';
     }
     if (error is ApiException && error.statusCode == 403) {
       return 'برای نصب کارخانه مرجع، نقش مدیر مستأجر یا مدیر دارایی لازم است.';
@@ -278,28 +247,10 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
         ),
       );
 
-  Widget _connectionCard() => Card(
-        color: Colors.white,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('اتصال به سرویس', style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              TextField(controller: _baseUrl, decoration: const InputDecoration(labelText: 'آدرس API')),
-              TextField(controller: _username, decoration: const InputDecoration(labelText: 'نام کاربری')),
-              TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'رمز عبور')),
-              TextField(controller: _token, obscureText: true, decoration: const InputDecoration(labelText: 'توکن (اختیاری)')),
-              if (_error != null) _messageCard(_error!, isError: true),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _connect,
-                child: Text(_loading ? 'در حال اتصال...' : 'اتصال و دریافت سایت‌ها'),
-              ),
-            ],
-          ),
-        ),
+  Widget _connectionCard() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restore,
+        title: 'نشست سازمانی برای نصب بسته مرجع در دسترس نیست',
       );
 
   Widget _siteCard() => Card(

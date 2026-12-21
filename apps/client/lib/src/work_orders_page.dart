@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'asset_workbench_page.dart';
+import 'forms_documents_page.dart';
+import 'session_required_panel.dart';
 
 class WorkOrdersPage extends StatefulWidget {
   const WorkOrdersPage({super.key, this.typeFilter});
@@ -13,19 +15,21 @@ class WorkOrdersPage extends StatefulWidget {
 }
 
 class _WorkOrdersPageState extends State<WorkOrdersPage> {
-  final _baseUrlController = TextEditingController(text: DemoApiSession.baseUrl);
-  final _tokenController = TextEditingController(text: DemoApiSession.bearerToken);
   PreventiveMaintenanceApiClient? _api;
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _templates = [];
+  List<Map<String, dynamic>> _assetTypes = [];
   List<Map<String, dynamic>> _assignees = [];
   String _statusFilter = 'active';
   String? _assetFilterId;
   bool _assignedToMe = false;
   bool _overdueOnly = false;
+  bool _filtersExpanded = false;
   bool _loading = false;
+  int _offlinePendingCount = 0;
+  int _offlineBlockedCount = 0;
 
   @override
   void initState() {
@@ -38,39 +42,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (!mounted || DemoApiSession.bearerToken.isEmpty) return;
     setState(() {
       _api = DemoApiSession.client;
-      _baseUrlController.text = DemoApiSession.baseUrl;
-      _tokenController.text = DemoApiSession.bearerToken;
     });
     await _load();
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    setState(() => _loading = true);
-    try {
-      final token = _tokenController.text.trim().isEmpty
-          ? await requestDevelopmentToken(
-              baseUrl: _baseUrlController.text,
-              username: 'demo-admin',
-              password: 'Demo-Only-2026!',
-            )
-          : _tokenController.text.trim();
-      await DemoApiSession.configure(url: _baseUrlController.text, token: token);
-      _api = DemoApiSession.client;
-      _tokenController.text = token;
-      await _load();
-      _message('اتصال برقرار شد؛ دستورکارها دریافت شدند.');
-    } catch (error) {
-      _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
   }
 
   Future<void> _load() async {
@@ -79,6 +52,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
+      var syncSummary = const OfflineSyncSummary();
+      try {
+        syncSummary = await api.syncPendingOfflineOperations();
+      } catch (_) {
+        // Keep cached work orders visible when the secure outbox cannot be read.
+      }
       final results = await Future.wait([
         api.listWorkOrders(
           assetId: _assetFilterId,
@@ -89,6 +68,20 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         api.listAssetRegistry(),
         api.listFormTemplates(includeInactive: true),
       ]);
+      var assetTypes = <Map<String, dynamic>>[];
+      try {
+        final families = await api.listAssetFamilies();
+        final typeLists = await Future.wait(
+          families.map((family) => api.listAssetTypes(family['id'].toString())),
+        );
+        for (var index = 0; index < typeLists.length; index++) {
+          assetTypes.addAll(typeLists[index].map(
+            (assetType) => {...assetType, 'familyCode': families[index]['code']},
+          ));
+        }
+      } catch (_) {
+        // Equipment-scoped forms remain protected by server validation when type lookup fails.
+      }
       List<Map<String, dynamic>> assignees = [];
       try {
         assignees = await api.listWorkOrderAssignees();
@@ -101,13 +94,67 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         _sites = results[1];
         _assets = results[2];
         _templates = results[3];
+        _assetTypes = assetTypes;
         _assignees = assignees;
+        _offlinePendingCount = syncSummary.pendingCount;
+        _offlineBlockedCount = syncSummary.blockedCount;
       });
     } catch (error) {
       _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String? _assetTypeCodeForAsset(String? assetId) {
+    if (assetId == null) return null;
+    Map<String, dynamic>? asset;
+    for (final item in _assets) {
+      if (item['id'].toString() == assetId) {
+        asset = item;
+        break;
+      }
+    }
+    if (asset == null) return null;
+    for (final type in _assetTypes) {
+      if (type['id'].toString() == asset['assetTypeId']?.toString()) {
+        return type['code']?.toString().trim().toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _templatesForAsset(String? assetId) {
+    final typeCode = _assetTypeCodeForAsset(assetId);
+    return _templates.where((template) {
+      if (template['isActive'] == false) return false;
+      final schema = template['schema'] as Map? ?? const {};
+      final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
+          .map((value) => value.toString().trim().toUpperCase())
+          .where((value) => value.isNotEmpty)
+          .toSet();
+      if (codes.isEmpty) return true;
+      return typeCode != null && codes.contains(typeCode);
+    }).toList(growable: false);
+  }
+
+  Map<String, dynamic>? _recommendedTemplateForAsset(String? assetId) {
+    final candidates = _templatesForAsset(assetId);
+    final typeCode = _assetTypeCodeForAsset(assetId);
+    if (typeCode != null) {
+      for (final template in candidates) {
+        final schema = template['schema'] as Map? ?? const {};
+        final codes = (schema['applicableAssetTypeCodes'] as List? ?? const [])
+            .map((value) => value.toString().trim().toUpperCase());
+        if (codes.contains(typeCode)) return template;
+      }
+    }
+    for (final template in candidates) {
+      final schema = template['schema'] as Map? ?? const {};
+      final codes = schema['applicableAssetTypeCodes'] as List? ?? const [];
+      if (codes.isEmpty) return template;
+    }
+    return candidates.isEmpty ? null : candidates.first;
   }
 
   Future<void> _createOrder() async {
@@ -124,6 +171,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     String? assetId;
     var type = widget.typeFilter ?? 'corrective';
     var priority = 'medium';
+    String? formTemplateId = _recommendedTemplateForAsset(null)?['id']?.toString();
 
     final body = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -131,7 +179,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('ثبت درخواست / دستورکار'),
           content: SizedBox(
-            width: 520,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 520.0)
+                .toDouble(),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -160,6 +210,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                       if (value != null) setDialogState(() {
                         siteId = value;
                         assetId = null;
+                        formTemplateId =
+                            _recommendedTemplateForAsset(null)?['id']?.toString();
                       });
                     },
                   ),
@@ -183,8 +235,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 ),
                               )),
                     ],
-                    onChanged: (value) =>
-                        setDialogState(() => assetId = value),
+                    onChanged: (value) => setDialogState(() {
+                      assetId = value;
+                      formTemplateId =
+                          _recommendedTemplateForAsset(value)?['id']?.toString();
+                    }),
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: type,
@@ -202,9 +257,99 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           value: 'overhaul', child: Text('تعمیرات اساسی / اورهال')),
                     ],
                     onChanged: (value) {
-                      if (value != null) setDialogState(() => type = value);
+                      if (value != null) setDialogState(() {
+                        type = value;
+                        if (type == 'inspection' && formTemplateId == null) {
+                          formTemplateId =
+                              _recommendedTemplateForAsset(assetId)?['id']?.toString();
+                        }
+                      });
                     },
                   ),
+                  if (_templatesForAsset(assetId).isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F6F6),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCE9E9)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.fact_check_rounded,
+                                  size: 18, color: Color(0xFF16777A)),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'چک‌لیست اجرایی متناسب با تجهیز',
+                                  style: TextStyle(
+                                    color: Color(0xFF17434D),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String?>(
+                            initialValue: formTemplateId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'قالب فرم / بازرسی',
+                              helperText:
+                                  'قالب‌های مخصوص نوع تجهیز و قالب عمومی قابل انتخاب‌اند.',
+                            ),
+                            items: [
+                              if (type != 'inspection')
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('بدون فرم متصل'),
+                                ),
+                              ..._templatesForAsset(assetId).map(
+                                (template) => DropdownMenuItem<String?>(
+                                  value: template['id'].toString(),
+                                  child: Text(
+                                    (template['title'] ?? '').toString() +
+                                        ' • ' +
+                                        (template['code'] ?? '').toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) => setDialogState(
+                              () => formTemplateId = value,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (type == 'inspection') ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF5F0),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFF0D7C8)),
+                      ),
+                      child: const Text(
+                        'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
+                        style: TextStyle(
+                          color: Color(0xFF965A34),
+                          fontSize: 10,
+                          height: 1.65,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: priority,
                     decoration: const InputDecoration(labelText: 'اولویت'),
@@ -232,11 +377,23 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
             FilledButton(
               onPressed: () {
                 if (title.text.trim().isEmpty) return;
+                final compatibleTemplateSelected = _templatesForAsset(assetId)
+                    .any((template) => template['id'].toString() == formTemplateId);
+                if (type == 'inspection' &&
+                    (formTemplateId == null || !compatibleTemplateSelected)) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('برای دستورکار بازرسی، چک‌لیست سازگار با تجهیز را انتخاب کنید.'),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(dialogContext, {
                   'workOrderNumber':
                       'WO-' + DateTime.now().microsecondsSinceEpoch.toString(),
                   'siteId': siteId,
                   'assetId': assetId,
+                  'formTemplateId': formTemplateId,
                   'title': title.text.trim(),
                   'description': description.text.trim().isEmpty
                       ? null
@@ -261,7 +418,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     try {
       await api.createWorkOrder(body);
       await _load();
-      _message('دستورکار با موفقیت ثبت شد.');
+      _message('دستورکار با فرم اجرایی متصل ثبت شد.');
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -286,7 +443,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('ارجاع دستورکار به نیروی اجرایی'),
           content: SizedBox(
-            width: 460,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 460.0)
+                .toDouble(),
             child: DropdownButtonFormField<String>(
               initialValue: selectedUserId,
               isExpanded: true,
@@ -457,8 +616,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         builder: (dialogContext) => AlertDialog(
           title: Text('سوابق دستورکار ' + (order['workOrderNumber'] ?? '').toString()),
           content: SizedBox(
-            width: 520,
-            height: 420,
+            width: (MediaQuery.sizeOf(dialogContext).width - 80)
+                .clamp(240.0, 520.0)
+                .toDouble(),
+            height: (MediaQuery.sizeOf(dialogContext).height * .58)
+                .clamp(240.0, 420.0)
+                .toDouble(),
             child: history.isEmpty
                 ? const Center(child: Text('سابقه‌ای برای این دستورکار ثبت نشده است.'))
                 : ListView.separated(
@@ -647,20 +810,24 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       _message('برای این دستورکار فرم اجرایی فعال متصل نشده است.');
       return;
     }
-    final values = await showDialog<Map<String, dynamic>>(
+    final submission = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _WorkOrderExecutionFormDialog(template: template),
+      builder: (_) => FormSubmissionDialog(
+        template: template,
+        sites: _sites,
+        assets: _assets,
+        assetTypes: _assetTypes,
+        workOrders: _orders,
+        initialSiteId: order['siteId']?.toString(),
+        initialAssetId: order['assetId']?.toString(),
+        initialWorkOrderId: order['id']?.toString(),
+        lockContext: true,
+      ),
     );
-    if (values == null || !mounted) return;
+    if (submission == null || !mounted) return;
     await _runAction(
-      () => api.createFormSubmission({
-        'templateId': template['id'],
-        'siteId': order['siteId'],
-        'assetId': order['assetId'],
-        'workOrderId': order['id'],
-        'values': values,
-      }),
-      'فرم برگشتی تکنسین به همین دستورکار متصل و در سوابق ثبت شد.',
+      () => api.createFormSubmission(submission),
+      'گزارش بازرسی به همان دستورکار و تجهیز متصل و در سوابق ثبت شد.',
     );
   }
 
@@ -700,9 +867,17 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   ) async {
     setState(() => _loading = true);
     try {
-      await action();
+      final result = await action();
       await _load();
-      _message(successMessage);
+      if (result['queuedOffline'] == true) {
+        _message(_offlineBlockedCount > 0
+            ? 'عملیات روی دستگاه ذخیره شد؛ یک تعارض نیازمند بررسی وجود دارد.'
+            : _offlinePendingCount > 0
+                ? 'عملیات روی دستگاه ذخیره شد؛ هنوز به سرور ارسال نشده است.'
+                : 'عملیات ذخیره محلی و سپس همگام‌سازی شد.');
+      } else {
+        _message(successMessage);
+      }
     } catch (error) {
       _message(_errorText(error));
     } finally {
@@ -914,135 +1089,134 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               if (_api == null) _connectionPanel(),
               if (_loading) const LinearProgressIndicator(),
               if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
+              if (_offlinePendingCount > 0 || _offlineBlockedCount > 0)
+                _offlineOutboxBanner(),
               if (_api != null)
                 Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'دستورکارها: ' + visibleOrders.length.toString(),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      Text('سایت‌ها: ' + _sites.length.toString()),
-                    ],
-                  ),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+                  child: _workOrdersHero(visibleCount: visibleOrders.length),
                 ),
               if (_api != null)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          const Icon(Icons.assignment_turned_in_outlined, color: Color(0xFF176B70)),
-                          const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('گردش کار کاغذی و سیستمی', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
-                                SizedBox(height: 4),
                                 Text(
-                                  'دستورکار را به نیروی دارای حساب فعال ارسال کن؛ او از «کارهای ارجاعی به من» برگه و چک‌لیست را چاپ می‌کند. پس از برگشت کاغذ، «ثبت فرم برگشتی» را بزن و مقادیر را به همان دستورکار وصل کن.',
-                                  style: TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF617780)),
+                                  visibleOrders.length.toString() + ' دستورکار',
+                                  style: const TextStyle(
+                                    color: Color(0xFF214653),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _sites.length.toString() + ' سایت سازمان',
+                                  style: const TextStyle(
+                                    color: Color(0xFF82949B),
+                                    fontSize: 10,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              if (_api != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DropdownButtonFormField<String?>(
-                        initialValue: _assetFilterId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'فیلتر بر اساس تجهیز',
-                          prefixIcon: Icon(Icons.precision_manufacturing_outlined),
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(value: null, child: Text('همه تجهیزات')),
-                          ..._assets.map((asset) => DropdownMenuItem<String?>(
-                            value: asset['id'].toString(),
-                            child: Text(
-                              asset['code'].toString() + ' — ' + asset['name'].toString(),
-                              overflow: TextOverflow.ellipsis,
+                          OutlinedButton.icon(
+                            onPressed: () => setState(
+                              () => _filtersExpanded = !_filtersExpanded,
                             ),
-                          )),
+                            icon: Icon(
+                              _filtersExpanded
+                                  ? Icons.filter_list_off_rounded
+                                  : Icons.filter_list_rounded,
+                              size: 17,
+                            ),
+                            label: Text(_filtersExpanded ? 'بستن فیلترها' : 'فیلترهای بیشتر'),
+                          ),
                         ],
-                        onChanged: _loading ? null : (value) {
-                          setState(() => _assetFilterId = value);
-                          _load();
-                        },
                       ),
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6, bottom: 8),
-                        child: Text(
-                          'حالت پیش‌فرض، دستورکارهای بازِ همه تجهیزات سازمان را نشان می‌دهد. برای محدودکردن فهرست، تجهیز را انتخاب کنید یا «فقط کارهای ارجاع‌شده به من» را بزنید؛ سوابق بسته در فیلتر «بسته‌شده» دیده می‌شوند.',
-                          style: TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF71858E)),
-                        ),
-                      ),
+                      const SizedBox(height: 8),
                       Wrap(
-                        spacing: 6,
+                        spacing: 7,
                         runSpacing: 6,
                         children: [
                           _statusChip('active', 'کارهای جاری'),
-                          _statusChip('open', 'صادرشده'),
-                          _statusChip('assigned', 'ارجاع‌شده'),
-                          _statusChip('inProgress', 'در حال اجرا'),
-                          _statusChip('onHold', 'متوقف'),
-                          _statusChip('closed', 'بسته‌شده'),
-                          _statusChip('all', 'همه'),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          FilterChip(
-                            selected: _overdueOnly,
-                            avatar: const Icon(Icons.warning_amber_rounded, size: 17),
-                            label: const Text('فقط کارهای عقب‌افتاده'),
-                            onSelected: _loading ? null : (value) => setState(() => _overdueOnly = value),
-                          ),
                           FilterChip(
                             selected: _assignedToMe,
-                            avatar: const Icon(Icons.person_pin_circle_outlined, size: 17),
-                            label: const Text('فقط کارهای ارجاع‌شده به من'),
+                            avatar: const Icon(Icons.person_pin_circle_outlined, size: 16),
+                            label: const Text('ارجاع‌شده به من'),
                             onSelected: _loading ? null : _toggleAssignedToMe,
+                            visualDensity: VisualDensity.compact,
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                            child: Text(
-                              visibleOrders.length.toString() + ' دستورکار',
-                              style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
-                            ),
+                          FilterChip(
+                            selected: _overdueOnly,
+                            avatar: const Icon(Icons.warning_amber_rounded, size: 16),
+                            label: const Text('عقب‌افتاده'),
+                            onSelected: _loading
+                                ? null
+                                : (value) => setState(() => _overdueOnly = value),
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),
+                      if (_filtersExpanded) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String?>(
+                          initialValue: _assetFilterId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'محدودکردن بر اساس تجهیز',
+                            prefixIcon: Icon(Icons.precision_manufacturing_outlined),
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('همه تجهیزات'),
+                            ),
+                            ..._assets.map((asset) => DropdownMenuItem<String?>(
+                                  value: asset['id'].toString(),
+                                  child: Text(
+                                    asset['code'].toString() + ' — ' + asset['name'].toString(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )),
+                          ],
+                          onChanged: _loading
+                              ? null
+                              : (value) {
+                                  setState(() => _assetFilterId = value);
+                                  _load();
+                                },
+                        ),
+                        const SizedBox(height: 9),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _statusChip('open', 'صادرشده'),
+                            _statusChip('assigned', 'ارجاع‌شده'),
+                            _statusChip('inProgress', 'در حال اجرا'),
+                            _statusChip('onHold', 'متوقف'),
+                            _statusChip('closed', 'بسته‌شده'),
+                            _statusChip('all', 'همه سوابق'),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
               Expanded(
                 child: _api == null
                     ? const Center(
-                        child: Text('برای مدیریت درخواست‌ها به سرویس متصل شوید.'),
+                        child: SizedBox.shrink(),
                       )
                     : visibleOrders.isEmpty
                         ? Center(
@@ -1165,64 +1339,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                   ],
                                                 ),
                                                 const SizedBox(height: 12),
-                                                Wrap(
-                                                  spacing: 8,
-                                                  runSpacing: 6,
-                                                  children: [
-                                                    OutlinedButton.icon(
-                                                      onPressed: _loading ? null : () => _printOrder(order),
-                                                      icon: const Icon(Icons.print_outlined, size: 17),
-                                                      label: const Text('چاپ برگه کار و چک‌لیست'),
-                                                    ),
-                                                    if ((status == 'assigned' || status == 'inProgress') && _templateFor(order) != null)
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _fillLinkedForm(order),
-                                                        icon: const Icon(Icons.fact_check_outlined, size: 17),
-                                                        label: const Text('ثبت فرم برگشتی'),
-                                                      ),
-                                                    if ((status == 'assigned' || status == 'inProgress' || status == 'completed') && _templateFor(order) != null)
-                                                      TextButton.icon(
-                                                        onPressed: _loading ? null : () => _printReturnedForm(order),
-                                                        icon: const Icon(Icons.receipt_long_outlined, size: 17),
-                                                        label: const Text('چاپ گزارش اجرا'),
-                                                      ),
-                                                    if ((status == 'open' || status == 'assigned') && _assignees.isNotEmpty)
-                                                      OutlinedButton.icon(
-                                                        onPressed: _loading ? null : () => _assign(order),
-                                                        icon: const Icon(Icons.person_add_alt_1, size: 16),
-                                                        label: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارسال به نیروی اجرایی'),
-                                                      ),
-                                                    if (status == 'assigned')
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _start(order),
-                                                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                                                        label: const Text('شروع کار'),
-                                                      ),
-                                                    if (status == 'inProgress') ...[
-                                                      OutlinedButton.icon(
-                                                        onPressed: _loading ? null : () => _hold(order),
-                                                        icon: const Icon(Icons.pause_circle_outline_rounded, size: 17),
-                                                        label: const Text('توقف موقت'),
-                                                      ),
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _complete(order),
-                                                        icon: const Icon(Icons.task_alt_rounded, size: 17),
-                                                        label: const Text('ثبت اتمام'),
-                                                      ),
-                                                    ],
-                                                    if (status == 'onHold')
-                                                      FilledButton.tonalIcon(
-                                                        onPressed: _loading ? null : () => _resume(order),
-                                                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                                                        label: const Text('ادامه کار'),
-                                                      ),
-                                                    TextButton.icon(
-                                                      onPressed: _loading ? null : () => _showHistory(order),
-                                                      icon: const Icon(Icons.history_rounded, size: 17),
-                                                      label: const Text('سوابق'),
-                                                    ),
-                                                  ],
-                                                ),
+                                                _orderActions(order, status),
                                               ],
                                             ),
                                           ),
@@ -1242,6 +1359,115 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     );
   }
 
+  Widget _workOrdersHero({required int visibleCount}) {
+    final running = _orders.where((item) =>
+        item['status'] == 'inProgress' || item['status'] == 'onHold').length;
+    final assigned = _orders.where((item) => item['status'] == 'assigned').length;
+    final overdue = _orders.where(_isOverdue).length;
+
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF173946), Color(0xFF0F7778)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Color(0x20132D3A), blurRadius: 19, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withValues(alpha: .15)),
+                ),
+                child: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFFFFC46B), size: 23),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'میز کنترل دستورکارها',
+                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'از صدور و ارجاع تا اجرا، چاپ و ثبت نتیجه',
+                      style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 10, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      visibleCount.toString(),
+                      style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
+                    ),
+                    const Text('در فیلتر', style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 9)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              Expanded(child: _workOrderHeroMetric('در حال اجرا', running, const Color(0xFF91D8C1))),
+              const SizedBox(width: 8),
+              Expanded(child: _workOrderHeroMetric('ارجاع‌شده', assigned, const Color(0xFFFFD18A))),
+              const SizedBox(width: 8),
+              Expanded(child: _workOrderHeroMetric('عقب‌افتاده', overdue, const Color(0xFFFFA59C))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _workOrderHeroMetric(String label, int value, Color accent) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+        ),
+        child: Row(
+          children: [
+            Container(width: 6, height: 6, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFD4E4E4), fontSize: 9, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+          ],
+        ),
+      );
+
   Widget _statusChip(String value, String label) => ChoiceChip(
         label: Text(label, style: const TextStyle(fontSize: 10)),
         selected: _statusFilter == value,
@@ -1256,6 +1482,173 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         visualDensity: VisualDensity.compact,
       );
 
+  Widget _orderActions(Map<String, dynamic> order, String status) {
+    final hasTemplate = _templateFor(order) != null;
+    final Widget primaryAction = switch (status) {
+      'open' when _assignees.isNotEmpty => OutlinedButton.icon(
+          onPressed: _loading ? null : () => _assign(order),
+          icon: const Icon(Icons.person_add_alt_1, size: 17),
+          label: const Text('ارجاع به مجری'),
+        ),
+      'open' => OutlinedButton.icon(
+          onPressed: _loading ? null : () => _printOrder(order),
+          icon: const Icon(Icons.print_outlined, size: 17),
+          label: const Text('چاپ برگه کار'),
+        ),
+      'assigned' => FilledButton.tonalIcon(
+          onPressed: _loading ? null : () => _start(order),
+          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          label: const Text('شروع اجرا'),
+        ),
+      'inProgress' => FilledButton.tonalIcon(
+          onPressed: _loading ? null : () => _complete(order),
+          icon: const Icon(Icons.task_alt_rounded, size: 17),
+          label: const Text('ثبت نتیجه و اتمام'),
+        ),
+      'onHold' => FilledButton.tonalIcon(
+          onPressed: _loading ? null : () => _resume(order),
+          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          label: const Text('ادامه اجرا'),
+        ),
+      _ => TextButton.icon(
+          onPressed: _loading ? null : () => _showHistory(order),
+          icon: const Icon(Icons.history_rounded, size: 17),
+          label: const Text('مشاهده سوابق'),
+        ),
+    };
+
+    final menuItems = <PopupMenuEntry<String>>[
+      const PopupMenuItem(
+        value: 'print',
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.print_outlined),
+          title: Text('چاپ برگه کار و چک‌لیست'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+      if ((status == 'open' || status == 'assigned') && _assignees.isNotEmpty)
+        PopupMenuItem(
+          value: 'assign',
+          child: ListTile(
+            dense: true,
+            leading: const Icon(Icons.person_add_alt_1),
+            title: Text(status == 'assigned' ? 'تغییر مسئول' : 'ارجاع به نیروی اجرایی'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      if ((status == 'assigned' || status == 'inProgress') && hasTemplate)
+        const PopupMenuItem(
+          value: 'fill',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.fact_check_outlined),
+            title: Text('ثبت فرم برگشتی'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      if ((status == 'assigned' || status == 'inProgress' || status == 'completed') && hasTemplate)
+        const PopupMenuItem(
+          value: 'report',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.receipt_long_outlined),
+            title: Text('چاپ گزارش اجرا'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      if (status == 'inProgress')
+        const PopupMenuItem(
+          value: 'hold',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.pause_circle_outline_rounded),
+            title: Text('توقف موقت'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      const PopupMenuItem(
+        value: 'history',
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.history_rounded),
+          title: Text('سوابق دستورکار'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+    ];
+
+    return Wrap(
+      spacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        primaryAction,
+        PopupMenuButton<String>(
+          tooltip: 'سایر عملیات دستورکار',
+          enabled: !_loading,
+          icon: const Icon(Icons.more_vert_rounded),
+          itemBuilder: (_) => menuItems,
+          onSelected: (value) {
+            switch (value) {
+              case 'print':
+                _printOrder(order);
+                break;
+              case 'assign':
+                _assign(order);
+                break;
+              case 'fill':
+                _fillLinkedForm(order);
+                break;
+              case 'report':
+                _printReturnedForm(order);
+                break;
+              case 'hold':
+                _hold(order);
+                break;
+              case 'history':
+                _showHistory(order);
+                break;
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _offlineOutboxBanner() {
+    final parts = <String>[];
+    if (_offlinePendingCount > 0) {
+      parts.add('عملیات در انتظار ارسال: $_offlinePendingCount');
+    }
+    if (_offlineBlockedCount > 0) {
+      parts.add('عملیات متعارض/ناموفق: $_offlineBlockedCount');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: Card(
+        color: const Color(0xFFFFF4DE),
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.sync_problem, color: Color(0xFF9B6417)),
+          title: Text(
+            parts.join(' • '),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+          subtitle: const Text(
+            'تا زمان همگام‌سازی، وضعیت نهایی عملیات روی سرور تأیید نشده است.',
+            style: TextStyle(fontSize: 11),
+          ),
+          trailing: IconButton(
+            tooltip: 'تلاش دوباره برای همگام‌سازی',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.sync),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _offlineCacheBanner() => const Card(
         color: Color(0xFFFFF3CD),
         child: ListTile(
@@ -1266,207 +1659,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         ),
       );
 
-  Widget _connectionPanel() => Card(
-        margin: const EdgeInsets.all(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('اتصال به سرور دمو'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _baseUrlController,
-                decoration: const InputDecoration(labelText: 'آدرس سرویس API'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _tokenController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'توکن (برای ورود خودکار خالی بگذارید)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _connect,
-                child: const Text('ورود دمو و دریافت دستورکارها'),
-              ),
-            ],
-          ),
-        ),
+  Widget _connectionPanel() => SessionRequiredPanel(
+        loading: _loading,
+        onRetry: _restoreSession,
       );
+
 }
-class _WorkOrderExecutionFormDialog extends StatefulWidget {
-  const _WorkOrderExecutionFormDialog({required this.template});
-
-  final Map<String, dynamic> template;
-
-  @override
-  State<_WorkOrderExecutionFormDialog> createState() => _WorkOrderExecutionFormDialogState();
-}
-
-class _WorkOrderExecutionFormDialogState extends State<_WorkOrderExecutionFormDialog> {
-  final Map<String, TextEditingController> _controllers = {};
-  final Map<String, String?> _selections = {};
-  final Map<String, bool> _booleans = {};
-  final Set<String> _touchedBooleans = {};
-
-  List<Map<String, dynamic>> get _fields =>
-      ((widget.template['schema'] as Map?)?['fields'] as List? ?? const [])
-          .map((field) => Map<String, dynamic>.from(field as Map))
-          .toList();
-
-  @override
-  void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  void _save() {
-    final values = <String, dynamic>{};
-    for (final field in _fields) {
-      final code = field['code'].toString();
-      final label = field['label'].toString();
-      final type = field['dataType'].toString();
-      final required = field['required'] == true;
-      if (type == 'boolean') {
-        if (required || _touchedBooleans.contains(code)) {
-          values[code] = _booleans[code] ?? false;
-        }
-        continue;
-      }
-      if (type == 'enum') {
-        final value = _selections[code];
-        if (required && (value == null || value.isEmpty)) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فیلد «' + label + '» را انتخاب کنید.')));
-          return;
-        }
-        if (value != null && value.isNotEmpty) values[code] = value;
-        continue;
-      }
-      final raw = _controllers.putIfAbsent(code, TextEditingController.new).text.trim();
-      if (raw.isEmpty) {
-        if (required) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فیلد الزامی «' + label + '» تکمیل نشده است.')));
-          return;
-        }
-        continue;
-      }
-      if (type == 'integer') {
-        final parsed = int.tryParse(raw);
-        if (parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مقدار «' + label + '» باید عدد صحیح باشد.')));
-          return;
-        }
-        values[code] = parsed;
-      } else if (type == 'decimal') {
-        final parsed = double.tryParse(raw.replaceAll(',', '.'));
-        if (parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مقدار «' + label + '» باید عددی باشد.')));
-          return;
-        }
-        values[code] = parsed;
-      } else if (type == 'date') {
-        final parsed = DateTime.tryParse(raw);
-        if (parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تاریخ «' + label + '» باید YYYY-MM-DD باشد.')));
-          return;
-        }
-        values[code] = parsed.toIso8601String().substring(0, 10);
-      } else {
-        values[code] = raw;
-      }
-    }
-    Navigator.of(context).pop(values);
-  }
-
-  Widget _field(Map<String, dynamic> field) {
-    final code = field['code'].toString();
-    final label = field['label'].toString() + (field['required'] == true ? ' *' : '');
-    final type = field['dataType'].toString();
-    if (type == 'boolean') {
-      return SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        value: _booleans[code] ?? false,
-        onChanged: (value) => setState(() {
-          _booleans[code] = value;
-          _touchedBooleans.add(code);
-        }),
-      );
-    }
-    if (type == 'enum') {
-      final options = (field['options'] as List? ?? const []).map((x) => x.toString()).toList();
-      final selected = _selections[code];
-      return DropdownButtonFormField<String?>(
-        initialValue: selected,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          if (field['required'] != true)
-            const DropdownMenuItem<String?>(value: null, child: Text('انتخاب نشده')),
-          ...options.map((value) => DropdownMenuItem<String?>(value: value, child: Text(value))),
-        ],
-        onChanged: (value) => setState(() => _selections[code] = value),
-      );
-    }
-    final controller = _controllers.putIfAbsent(code, TextEditingController.new);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: TextField(
-        controller: controller,
-        keyboardType: type == 'integer'
-            ? TextInputType.number
-            : type == 'decimal'
-                ? const TextInputType.numberWithOptions(decimal: true)
-                : TextInputType.text,
-        minLines: type == 'text' ? 2 : 1,
-        maxLines: type == 'text' ? 4 : 1,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: type == 'date' ? 'YYYY-MM-DD' : null,
-          border: const OutlineInputBorder(),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text('ثبت فرم برگشتی — ' + widget.template['title'].toString()),
-          content: SizedBox(
-            width: 620,
-            height: 560,
-            child: ListView(
-              children: [
-                Text(
-                  widget.template['code'].toString() + '  •  نسخه ' + widget.template['version'].toString(),
-                  style: const TextStyle(color: Color(0xFF71858E), fontSize: 11),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'اطلاعات را از برگه تکمیل‌شده تکنسین وارد کنید. مقادیر اندازه‌گیری‌شده باید همراه واحد، محل/شرایط اندازه‌گیری و مرجع پذیرش ثبت شوند.',
-                  style: TextStyle(fontSize: 11, height: 1.6),
-                ),
-                const Divider(height: 22),
-                for (final field in _fields) _field(field),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
-            FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('ثبت فرم و اتصال به دستورکار'),
-            ),
-          ],
-        ),
-      );
-}
-

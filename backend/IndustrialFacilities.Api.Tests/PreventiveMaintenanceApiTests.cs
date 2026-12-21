@@ -46,6 +46,78 @@ public sealed class PreventiveMaintenanceApiTests : IClassFixture<ApiFactory>, I
     }
 
     [Fact]
+    public async Task Maintenance_plans_can_be_listed_for_one_asset_without_exposing_other_assets()
+    {
+        using var installReference = await _client.PostAsJsonAsync(
+            "/api/v1/reference-plant/install",
+            new
+            {
+                siteId = ApiFactory.SiteA,
+                familyCodes = new[] { "AIR" },
+                includeMaintenancePlans = false,
+                includeForms = false
+            });
+        Assert.Equal(HttpStatusCode.OK, installReference.StatusCode);
+
+        using var assetsResponse = await _client.GetAsync("/api/v1/assets?siteId=" + ApiFactory.SiteA);
+        Assert.Equal(HttpStatusCode.OK, assetsResponse.StatusCode);
+        using var assetsDocument = JsonDocument.Parse(await assetsResponse.Content.ReadAsStringAsync());
+        var compressor = assetsDocument.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("code").GetString() == "AC-001");
+        var compressorId = compressor.GetProperty("id").GetGuid();
+        var assetTypeId = compressor.GetProperty("assetTypeId").GetGuid();
+
+        using var secondAssetResponse = await _client.PostAsJsonAsync(
+            "/api/v1/assets",
+            new
+            {
+                code = "AC-SCOPED-TEST",
+                name = "کمپرسور دوم برای آزمون دامنه",
+                siteId = ApiFactory.SiteA,
+                assetTypeId,
+                manufacturer = "Test OEM",
+                model = "Test screw compressor",
+                specifications = new
+                {
+                    capacityM3Min = 10.0m,
+                    workingPressureBar = 7.0m,
+                    motorPowerKw = 75.0m,
+                    oilType = "OEM-approved lubricant"
+                }
+            });
+        Assert.True(
+            secondAssetResponse.StatusCode == HttpStatusCode.Created,
+            await secondAssetResponse.Content.ReadAsStringAsync());
+        using var secondAssetDocument = JsonDocument.Parse(await secondAssetResponse.Content.ReadAsStringAsync());
+        var secondAssetId = secondAssetDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var installMaintenance = await _client.PostAsJsonAsync(
+            "/api/v1/reference-plant/assets/" + compressorId + "/install-maintenance",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, installMaintenance.StatusCode);
+
+        using var scopedResponse = await _client.GetAsync(
+            "/api/v1/preventive-maintenance/plans?assetId=" + compressorId);
+        Assert.Equal(HttpStatusCode.OK, scopedResponse.StatusCode);
+        using var scopedDocument = JsonDocument.Parse(await scopedResponse.Content.ReadAsStringAsync());
+        var scopedPlans = scopedDocument.RootElement.EnumerateArray().ToArray();
+        Assert.NotEmpty(scopedPlans);
+        Assert.All(
+            scopedPlans,
+            item => Assert.Equal(compressorId, item.GetProperty("assetId").GetGuid()));
+
+        using var secondAssetPlans = await _client.GetAsync(
+            "/api/v1/preventive-maintenance/plans?assetId=" + secondAssetId);
+        Assert.Equal(HttpStatusCode.OK, secondAssetPlans.StatusCode);
+        using var secondAssetDocumentPlans = JsonDocument.Parse(await secondAssetPlans.Content.ReadAsStringAsync());
+        Assert.Empty(secondAssetDocumentPlans.RootElement.EnumerateArray());
+
+        using var unknownAssetPlans = await _client.GetAsync(
+            "/api/v1/preventive-maintenance/plans?assetId=" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, unknownAssetPlans.StatusCode);
+    }
+
+    [Fact]
     public async Task Unauthenticated_user_cannot_read_preventive_maintenance_assets()
     {
         using var client = _factory.CreateClient();

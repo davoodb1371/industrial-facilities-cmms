@@ -176,7 +176,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
     setState(() => _sending = true);
     try {
       final api = DemoApiSession.client;
-      final results = await Future.wait([
+      final results = await Future.wait<List<Map<String, dynamic>>>(<Future<List<Map<String, dynamic>>>>[
         api.listSites(),
         api.listAssetRegistry(),
       ]);
@@ -450,7 +450,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
     try {
       DemoApiSession.beginReadCycle();
       final api = DemoApiSession.client;
-      final results = await Future.wait([
+      final results = await Future.wait<List<Map<String, dynamic>>>(<Future<List<Map<String, dynamic>>>>[
         api.listAssetRegistry(),
         api.listWorkOrders(),
         api.listDuePlans(),

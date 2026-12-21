@@ -252,12 +252,10 @@ public sealed class ReferencePlantTests : IClassFixture<ApiFactory>, IAsyncLifet
         var oilField = compressor.GetProperty("fields").EnumerateArray()
             .Single(field => field.GetProperty("code").GetString() == "oilType");
         Assert.False(oilField.GetProperty("required").GetBoolean());
-        Assert.Contains(
-            compressor.GetProperty("suggestedMaintenance").EnumerateArray(),
-            cadence => cadence.GetProperty("code").GetString() == "M");
-        Assert.Contains(
-            compressor.GetProperty("suggestedForms").EnumerateArray(),
-            form => form.GetProperty("code").GetString() == "FM-EQ-SCREW-COMPRESSOR");
+        Assert.True(compressor.GetProperty("suggestedMaintenanceCount").GetInt32() > 0);
+        Assert.True(compressor.GetProperty("suggestedFormCount").GetInt32() > 0);
+        Assert.False(compressor.TryGetProperty("suggestedMaintenance", out _));
+        Assert.False(compressor.TryGetProperty("suggestedForms", out _));
         var relatedComponents = compressor.GetProperty("recommendedSystemComponents");
         Assert.Contains(
             relatedComponents.EnumerateArray(),

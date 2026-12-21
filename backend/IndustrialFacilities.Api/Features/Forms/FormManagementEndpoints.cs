@@ -34,11 +34,35 @@ public static partial class FormManagementEndpoints
         FacilitiesDbContext db,
         RequestActor actor,
         bool? includeInactive,
+        Guid? assetId,
         CancellationToken cancellationToken)
     {
         var query = db.ControlledFormTemplates.AsNoTracking()
             .Where(x => x.TenantId == actor.TenantId);
         if (includeInactive != true) query = query.Where(x => x.IsActive);
+        if (assetId.HasValue)
+        {
+            var assetExists = await db.Assets.AnyAsync(
+                x => x.Id == assetId.Value && x.TenantId == actor.TenantId,
+                cancellationToken);
+            if (!assetExists) return Results.NotFound(new { error = "تجهیز در سازمان جاری پیدا نشد." });
+
+            // Only return forms already connected to this equipment's PM plans,
+            // work orders or submitted field records. Unrelated tenant forms stay hidden.
+            query = query.Where(template =>
+                db.PreventiveMaintenancePlans.Any(plan =>
+                    plan.TenantId == actor.TenantId &&
+                    plan.AssetId == assetId.Value &&
+                    plan.FormTemplateId == template.Id) ||
+                db.WorkOrders.Any(order =>
+                    order.TenantId == actor.TenantId &&
+                    order.AssetId == assetId.Value &&
+                    order.FormTemplateId == template.Id) ||
+                db.FormSubmissions.Any(submission =>
+                    submission.TenantId == actor.TenantId &&
+                    submission.AssetId == assetId.Value &&
+                    submission.TemplateId == template.Id));
+        }
 
         var templates = await query
             .OrderBy(x => x.Code)
@@ -184,20 +208,53 @@ public static partial class FormManagementEndpoints
                 cancellationToken);
         if (template is null) return Results.NotFound();
 
+        using var schemaDocument = JsonDocument.Parse(template.SchemaJson);
+        var applicableAssetTypeCodes = schemaDocument.RootElement.TryGetProperty(
+            "applicableAssetTypeCodes",
+            out var applicableTypes)
+            ? applicableTypes.EnumerateArray()
+                .Select(item => item.GetString()!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         var siteExists = await db.Sites.AsNoTracking().AnyAsync(
             x => x.Id == request.SiteId && x.TenantId == actor.TenantId && x.IsActive,
             cancellationToken);
         if (!siteExists) return Invalid("siteId", "The site does not exist or is inactive in this tenant.");
 
+        string? selectedAssetTypeCode = null;
         if (request.AssetId.HasValue)
         {
-            var assetExists = await db.Assets.AsNoTracking().AnyAsync(
-                x => x.Id == request.AssetId.Value &&
-                     x.TenantId == actor.TenantId &&
-                     x.SiteId == request.SiteId &&
-                     x.Status != AssetStatus.Retired,
-                cancellationToken);
-            if (!assetExists) return Invalid("assetId", "The asset must belong to the selected site and tenant.");
+            var selectedAsset = await db.Assets.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == request.AssetId.Value &&
+                         x.TenantId == actor.TenantId &&
+                         x.SiteId == request.SiteId &&
+                         x.Status != AssetStatus.Retired,
+                    cancellationToken);
+            if (selectedAsset is null)
+                return Invalid("assetId", "The asset must belong to the selected site and tenant.");
+
+            selectedAssetTypeCode = await db.AssetTypes.AsNoTracking()
+                .Where(x => x.Id == selectedAsset.AssetTypeId && x.TenantId == actor.TenantId)
+                .Select(x => x.Code)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (selectedAssetTypeCode is null)
+                return Invalid("assetId", "The selected asset does not have a valid equipment type.");
+        }
+
+        if (applicableAssetTypeCodes.Count > 0)
+        {
+            if (selectedAssetTypeCode is null)
+                return Invalid("assetId", "This inspection checklist requires an equipment asset of the configured type.");
+
+            if (!applicableAssetTypeCodes.Contains(selectedAssetTypeCode))
+            {
+                return Invalid(
+                    "assetId",
+                    $"This checklist applies only to: {string.Join(", ", applicableAssetTypeCodes)}. " +
+                    $"The selected equipment type is '{selectedAssetTypeCode}'.");
+            }
         }
 
         WorkOrder? linkedWorkOrder = null;
@@ -213,6 +270,14 @@ public static partial class FormManagementEndpoints
             if (linkedWorkOrder.AssignedToUserId != actor.UserId &&
                 !await CanManageWorkOrdersAsync(db, actor, cancellationToken))
                 return Results.NotFound();
+
+            if (linkedWorkOrder.AssetId.HasValue &&
+                linkedWorkOrder.AssetId != request.AssetId)
+            {
+                return Invalid(
+                    "assetId",
+                    "The selected equipment must match the equipment linked to the work order.");
+            }
         }
         else if (!await CanManageWorkOrdersAsync(db, actor, cancellationToken))
         {
@@ -225,7 +290,6 @@ public static partial class FormManagementEndpoints
         if (!template.IsActive && linkedWorkOrder?.FormTemplateId != template.Id)
             return Invalid("templateId", "قالب غیرفعال فقط برای تکمیل دستورکاری مجاز است که همین نسخه فرم از ابتدا به آن متصل شده باشد.");
 
-        using var schemaDocument = JsonDocument.Parse(template.SchemaJson);
         if (!SpecificationSchemaValidator.TryValidateValues(
                 schemaDocument.RootElement,
                 request.Values,
