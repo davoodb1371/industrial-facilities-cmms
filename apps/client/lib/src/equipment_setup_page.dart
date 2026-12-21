@@ -168,6 +168,19 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                               final asset = _assets[index];
                               final code = asset['code']?.toString() ?? '';
                               final name = asset['name']?.toString() ?? '';
+                              final assetId = asset['id']?.toString();
+                              final childCount = _assets
+                                  .where((item) =>
+                                      item['parentAssetId']?.toString() == assetId)
+                                  .length;
+                              final parentId = asset['parentAssetId']?.toString();
+                              Map<String, dynamic>? parent;
+                              for (final candidate in _assets) {
+                                if (candidate['id'].toString() == parentId) {
+                                  parent = candidate;
+                                  break;
+                                }
+                              }
                               return Card(
                                 color: Colors.white,
                                 child: ListTile(
@@ -192,6 +205,10 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                                         'مدل: ${asset['model']}',
                                       if ((asset['serialNumber'] ?? '').toString().isNotEmpty)
                                         'سریال: ${asset['serialNumber']}',
+                                      if (parent != null)
+                                        'والد: ${parent['code']} — ${parent['name']}',
+                                      if (widget.initialTabIndex == 1)
+                                        'زیرتجهیز مستقیم: $childCount',
                                     ].join(' • '),
                                   ),
                                   trailing: const Icon(Icons.chevron_left_rounded),
