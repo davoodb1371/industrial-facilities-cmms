@@ -5,10 +5,18 @@ import 'equipment_starter_catalog.dart';
 import 'session_required_panel.dart';
 
 class AssetRegistryPage extends StatefulWidget {
-  const AssetRegistryPage({super.key, this.initialAction});
+  const AssetRegistryPage({
+    super.key,
+    this.initialAction,
+    this.initialParentAssetId,
+  });
 
-  /// Optional onboarding action to open after the asset registry is loaded.
+  /// Optional onboarding action to open after the registry is loaded.
   final String? initialAction;
+
+  /// When present, the registration form creates a child of this asset and
+  /// keeps its site/parent fixed to prevent accidental hierarchy mistakes.
+  final String? initialParentAssetId;
 
   @override
   State<AssetRegistryPage> createState() => _AssetRegistryPageState();
@@ -65,6 +73,15 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           _message('برای تعریف مکان عملکردی، ابتدا باید سایت سازمان در سرور ثبت شده باشد.');
         } else {
           await _createFunctionalLocation();
+        }
+        break;
+      case 'childAsset':
+        if (widget.initialParentAssetId == null ||
+            !_assets.any((item) =>
+                item['id'].toString() == widget.initialParentAssetId)) {
+          _message('تجهیز والد پیدا نشد. درخت را بازخوانی کنید و دوباره تلاش کنید.');
+        } else {
+          await _createAsset(initialParentAssetId: widget.initialParentAssetId);
         }
         break;
     }
@@ -621,7 +638,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   children: [
                     DropdownButtonFormField<String>(
                       initialValue: siteId,
-                      decoration: const InputDecoration(labelText: 'سایت *'),
+                      decoration: InputDecoration(
+                        labelText: initialParent == null ? 'سایت *' : 'سایت تجهیز والد',
+                        helperText: initialParent == null ? null : 'برای حفظ ساختار درخت ثابت است.',
+                      ),
                       items: _sites
                           .map((item) => DropdownMenuItem<String>(
                                 value: item['id'].toString(),
@@ -1514,6 +1534,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     String? initialFamilyId,
     String? initialTypeId,
     String? suggestedName,
+    String? initialParentAssetId,
   }) async {
     final api = _api;
     if (api == null) {
@@ -1538,6 +1559,20 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
             ? null
             : types.first['id'].toString();
 
+    Map<String, dynamic>? initialParent;
+    if (initialParentAssetId != null) {
+      for (final item in _assets) {
+        if (item['id'].toString() == initialParentAssetId) {
+          initialParent = item;
+          break;
+        }
+      }
+      if (initialParent == null || initialParent['status'] == 'retired') {
+        _message('تجهیز والد معتبر نیست یا بازنشسته شده است. درخت را بازخوانی کنید.');
+        return;
+      }
+    }
+
     final code = TextEditingController();
     final tag = TextEditingController();
     final name = TextEditingController(text: suggestedName ?? '');
@@ -1548,12 +1583,16 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final specificationControllers = <String, TextEditingController>{};
     final booleanValues = <String, bool>{};
     final enumValues = <String, String?>{};
-    var siteId = _sites.first['id'].toString();
+    var siteId = initialParent?['siteId']?.toString() ?? _sites.first['id'].toString();
+    if (!_sites.any((site) => site['id'].toString() == siteId)) {
+      _message('سایت تجهیز والد پیدا نشد. ابتدا اطلاعات سایت را بازخوانی کنید.');
+      return;
+    }
     var locations = _locations
         .where((location) => location['siteId'].toString() == siteId)
         .toList();
-    String? functionalLocationId;
-    String? parentAssetId;
+    String? functionalLocationId = initialParent?['functionalLocationId']?.toString();
+    String? parentAssetId = initialParentAssetId;
     var criticality = 'medium';
     var status = 'inService';
     var loadingTypes = false;
@@ -1630,6 +1669,25 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                 height: 600,
                 child: ListView(
                   children: [
+                    if (initialParent != null) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF2F3),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFD8E5E8)),
+                        ),
+                        child: Text(
+                          'در حال افزودن زیرتجهیز برای «${initialParent['code']} — ${initialParent['name']}» هستید. سایت و والد به‌صورت خودکار انتخاب شده‌اند؛ فقط مشخصات تجهیز جدید را وارد کنید.',
+                          style: const TextStyle(
+                            color: Color(0xFF315966),
+                            fontSize: 11,
+                            height: 1.7,
+                          ),
+                        ),
+                      ),
+                    ],
                     TextField(
                       controller: code,
                       textCapitalization: TextCapitalization.characters,
@@ -1652,19 +1710,21 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                 child: Text(item['name'].toString()),
                               ))
                           .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            siteId = value;
-                            locations = _locations
-                                .where((location) =>
-                                    location['siteId'].toString() == siteId)
-                                .toList();
-                            functionalLocationId = null;
-                            parentAssetId = null;
-                          });
-                        }
-                      },
+                      onChanged: initialParent == null
+                          ? (value) {
+                              if (value != null) {
+                                setDialogState(() {
+                                  siteId = value;
+                                  locations = _locations
+                                      .where((location) =>
+                                          location['siteId'].toString() == siteId)
+                                      .toList();
+                                  functionalLocationId = null;
+                                  parentAssetId = null;
+                                });
+                              }
+                            }
+                          : null,
                     ),
                     DropdownButtonFormField<String?>(
                       initialValue: functionalLocationId,
@@ -1689,8 +1749,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     ),
                     DropdownButtonFormField<String?>(
                       initialValue: parentAssetId,
-                      decoration: const InputDecoration(
-                        labelText: 'تجهیز والد (برای ساخت درخت تجهیز)',
+                      decoration: InputDecoration(
+                        labelText: initialParent == null
+                            ? 'تجهیز والد (برای ساخت درخت تجهیز)'
+                            : 'تجهیز والد (از مرحله درخت تعیین شده)',
+                        helperText: initialParent == null
+                            ? 'برای تجهیز اصلی، گزینه بدون والد را انتخاب کنید.'
+                            : 'این زیرتجهیز به تجهیز انتخاب‌شده متصل می‌شود.',
                       ),
                       items: [
                         const DropdownMenuItem<String?>(
@@ -1709,8 +1774,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                   ),
                                 )),
                       ],
-                      onChanged: (value) =>
-                          setDialogState(() => parentAssetId = value),
+                      onChanged: initialParent == null
+                          ? (value) =>
+                              setDialogState(() => parentAssetId = value)
+                          : null,
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: familyId,
@@ -1940,6 +2007,14 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     try {
       final createdAsset = await api.createAsset(body);
       await _load();
+
+      // The tree task is complete once the child is persisted. Return directly
+      // to the selected parent's tree; the workbench reloads and shows it.
+      if (initialParentAssetId != null && widget.initialAction == 'childAsset') {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+
       _message('شناسنامه تجهیز با مشخصات فنی ثبت شد.');
 
       var assetId = (createdAsset['id'] ?? '').toString();
