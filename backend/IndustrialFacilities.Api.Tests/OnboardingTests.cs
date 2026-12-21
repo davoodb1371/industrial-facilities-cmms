@@ -48,6 +48,71 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Asset_tree_step_requires_a_real_child_linked_to_a_parent_in_the_same_site()
+    {
+        using var familyResponse = await _client.PostAsJsonAsync(
+            "/api/v1/asset-families",
+            new { code = "TREE", name = "Tree test family" });
+        Assert.Equal(HttpStatusCode.Created, familyResponse.StatusCode);
+        using var familyDocument = JsonDocument.Parse(await familyResponse.Content.ReadAsStringAsync());
+        var familyId = familyDocument.RootElement.GetProperty("id").GetGuid();
+
+        using var typeResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/asset-families/{familyId}/types",
+            new
+            {
+                code = "TREE-EQUIPMENT",
+                name = "Tree test equipment",
+                specificationSchema = new { fields = Array.Empty<object>() }
+            });
+        Assert.Equal(HttpStatusCode.Created, typeResponse.StatusCode);
+        using var typeDocument = JsonDocument.Parse(await typeResponse.Content.ReadAsStringAsync());
+        var assetTypeId = typeDocument.RootElement.GetProperty("id").GetGuid();
+
+        async Task<Guid> CreateAsset(string code, string name, Guid? parentAssetId)
+        {
+            using var response = await _client.PostAsJsonAsync(
+                "/api/v1/assets",
+                new
+                {
+                    code,
+                    name,
+                    siteId = ApiFactory.SiteA,
+                    assetTypeId,
+                    parentAssetId,
+                    status = "inService",
+                    criticality = "medium",
+                    specifications = new { }
+                });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return document.RootElement.GetProperty("id").GetGuid();
+        }
+
+        var parentId = await CreateAsset(
+            "TREE-PARENT-001",
+            "Tree parent equipment",
+            parentAssetId: null);
+
+        using var beforeChild = await _client.GetAsync("/api/v1/onboarding/setup");
+        using var beforeChildDocument = JsonDocument.Parse(await beforeChild.Content.ReadAsStringAsync());
+        Assert.False(
+            beforeChildDocument.RootElement.GetProperty("completion")
+                .GetProperty("assetTree").GetBoolean());
+
+        await CreateAsset(
+            "TREE-CHILD-001",
+            "Tree child equipment",
+            parentId);
+
+        using var afterChild = await _client.GetAsync("/api/v1/onboarding/setup");
+        using var afterChildDocument = JsonDocument.Parse(await afterChild.Content.ReadAsStringAsync());
+        Assert.True(
+            afterChildDocument.RootElement.GetProperty("completion")
+                .GetProperty("assetTree").GetBoolean());
+    }
+
+    [Fact]
     public async Task Inspection_step_requires_a_form_linked_to_a_real_equipment_record()
     {
         using var familyResponse = await _client.PostAsJsonAsync(
