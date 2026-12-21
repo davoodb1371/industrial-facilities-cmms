@@ -2402,8 +2402,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   }
 
   Future<void> _addChildAsset() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => AssetRegistryPage(
           initialAction: 'childAsset',
           initialParentAssetId: _assetId,
@@ -2412,7 +2412,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     );
     if (!mounted) return;
     await _load();
-    if (mounted) {
+    if (mounted && created == true) {
       _message('درخت تجهیز به‌روزرسانی شد؛ زیرتجهیز جدید به والد انتخاب‌شده متصل شد.');
     }
   }
