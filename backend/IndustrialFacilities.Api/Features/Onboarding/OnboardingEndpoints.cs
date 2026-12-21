@@ -68,8 +68,17 @@ public static class OnboardingEndpoints
         var hasFunctionalLocation = await db.FunctionalLocations.AnyAsync(
             x => x.TenantId == actor.TenantId && x.IsActive, cancellationToken);
         var hasAsset = await db.Assets.AnyAsync(x => x.TenantId == actor.TenantId, cancellationToken);
+        // A tree step is complete only when a real child points to a real
+        // parent in the same tenant and site. A stray/stale parent id must not
+        // unlock the next onboarding step.
         var hasAssetTree = await db.Assets.AnyAsync(
-            x => x.TenantId == actor.TenantId && x.ParentAssetId != null, cancellationToken);
+            child => child.TenantId == actor.TenantId &&
+                     child.ParentAssetId != null &&
+                     db.Assets.Any(parent =>
+                         parent.Id == child.ParentAssetId &&
+                         parent.TenantId == actor.TenantId &&
+                         parent.SiteId == child.SiteId),
+            cancellationToken);
         var hasBom = await db.AssetBillOfMaterialItems.AnyAsync(
             x => x.TenantId == actor.TenantId, cancellationToken);
         var hasMaintenancePlan = await db.PreventiveMaintenancePlans.AnyAsync(
