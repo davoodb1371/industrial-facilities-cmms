@@ -2011,7 +2011,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       // The tree task is complete once the child is persisted. Return directly
       // to the selected parent's tree; the workbench reloads and shows it.
       if (initialParentAssetId != null && widget.initialAction == 'childAsset') {
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) Navigator.of(context).pop(true);
         return;
       }
 
