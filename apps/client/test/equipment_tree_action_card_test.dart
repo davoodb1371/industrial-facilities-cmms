@@ -32,7 +32,7 @@ void main() {
 
   testWidgets('equipment tree shows the current direct-child count', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: Scaffold(
           body: EquipmentTreeActionCard(
             parentCode: 'CMP-001',
