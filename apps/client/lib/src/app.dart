@@ -175,67 +175,142 @@ class _AppHomePageState extends State<AppHomePage> {
 
   Widget _authenticationGate(BuildContext context) => Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(22),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 470),
             child: Container(
-              padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(25),
                 border: Border.all(color: const Color(0xFFDCE6EA)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x12132D3A), blurRadius: 28, offset: Offset(0, 12)),
+                ],
               ),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.factory_rounded, size: 44, color: Color(0xFF16877F)),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'ورود به DABERIA',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 22),
-                  TextField(
-                    controller: _issuerController,
-                    keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: 'نشانی سرور سازمان',
-                      hintText: 'https://cmms.example.com',
-                      border: OutlineInputBorder(),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(25, 28, 25, 26),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF173946), Color(0xFF0F7778)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
                     ),
-                    onChanged: (_) => setState(() => _authError = null),
-                  ),
-                  if (_authError != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _authError!,
-                      style: const TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 66,
+                          height: 66,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                          ),
+                          child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 34),
+                        ),
+                        const SizedBox(height: 13),
+                        const Text(
+                          'DABERIA',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.8,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        const Text(
+                          'سامانه مهندسی دارایی و نگهداری',
+                          style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 11),
+                        ),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 18),
-                  ElevatedButton.icon(
-                    onPressed: _authBusy ? null : _signIn,
-                    icon: _authBusy
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.lock_open_rounded),
-                    label: const Text('ورود سازمانی امن'),
                   ),
-                  if (DemoApiSession.localDemoAllowedForBuild &&
-                  DemoApiSession.canUseLocalDemoAt(_issuerController.text)) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _authBusy ? null : _signInLocalDemo,
-                      icon: const Icon(Icons.developer_mode_rounded),
-                      label: const Text('ورود دمو محلی (توسعه)'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 23, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'ورود سازمانی امن',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            color: Color(0xFF183B48),
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        const Text(
+                          'برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.',
+                          style: TextStyle(color: Color(0xFF718790), fontSize: 11, height: 1.7),
+                        ),
+                        const SizedBox(height: 20),
+                        TextField(
+                          controller: _issuerController,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            labelText: 'نشانی سرور سازمان',
+                            hintText: 'https://cmms.example.com',
+                            prefixIcon: Icon(Icons.dns_outlined),
+                          ),
+                          onChanged: (_) => setState(() => _authError = null),
+                        ),
+                        if (_authError != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF0EE),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFF2D3CF)),
+                            ),
+                            child: Text(
+                              _authError!,
+                              style: const TextStyle(color: Color(0xFFAD4942), fontSize: 11, height: 1.5),
+                              textAlign: TextAlign.right,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          height: 49,
+                          child: ElevatedButton.icon(
+                            onPressed: _authBusy ? null : _signIn,
+                            icon: _authBusy
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.lock_open_rounded),
+                            label: const Text('ورود به محیط سازمانی'),
+                          ),
+                        ),
+                        if (DemoApiSession.localDemoAllowedForBuild &&
+                            DemoApiSession.canUseLocalDemoAt(_issuerController.text)) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: _authBusy ? null : _signInLocalDemo,
+                            icon: const Icon(Icons.developer_mode_rounded),
+                            label: const Text('ورود دمو محلی (توسعه)'),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.verified_user_outlined, color: Color(0xFF71919A), size: 15),
+                            SizedBox(width: 6),
+                            Text(
+                              'ارتباط با هویت‌سنج سازمان و نشست امن',
+                              style: TextStyle(color: Color(0xFF81959D), fontSize: 9),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
