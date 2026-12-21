@@ -65,16 +65,21 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
   }
 
   Future<void> _openAsset(Map<String, dynamic> asset) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final treeStepCompleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => AssetWorkbenchPage(
           asset: asset,
           initialTabIndex: widget.initialTabIndex,
           referenceMode: widget.referenceMode,
+          returnToSetupOnTreeCreated: widget.initialTabIndex == 1,
         ),
       ),
     );
-    if (mounted) await _reload();
+    if (!mounted) return;
+    await _reload();
+    if (mounted && treeStepCompleted == true && widget.initialTabIndex == 1) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override
