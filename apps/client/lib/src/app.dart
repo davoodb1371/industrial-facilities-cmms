@@ -214,12 +214,11 @@ class _AppHomePageState extends State<AppHomePage> {
                         ),
                         const SizedBox(height: 13),
                         const Text(
-                          'DABERIA',
+                          'ورود به DABERIA',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 1.8,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -236,7 +235,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          'ورود سازمانی امن',
+                          'اتصال به سامانه سازمان',
                           textAlign: TextAlign.right,
                           style: TextStyle(
                             color: Color(0xFF183B48),
@@ -284,7 +283,7 @@ class _AppHomePageState extends State<AppHomePage> {
                             icon: _authBusy
                                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                                 : const Icon(Icons.lock_open_rounded),
-                            label: const Text('ورود به محیط سازمانی'),
+                            label: const Text('ورود سازمانی امن'),
                           ),
                         ),
                         if (DemoApiSession.localDemoAllowedForBuild &&
