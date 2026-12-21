@@ -892,13 +892,17 @@ class _AppHomePageState extends State<AppHomePage> {
                           child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 19),
                         ),
                         const SizedBox(width: 10),
-                        const Text(
-                          'DABERIA  /  OPERATIONS CONTROL',
-                          style: TextStyle(
-                            color: Color(0xFFB7D7D5),
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.05,
+                        const Flexible(
+                          child: Text(
+                            'DABERIA  /  OPERATIONS CONTROL',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color(0xFFB7D7D5),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.05,
+                            ),
                           ),
                         ),
                       ],
