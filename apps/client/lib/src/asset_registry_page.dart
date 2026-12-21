@@ -638,10 +638,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   children: [
                     DropdownButtonFormField<String>(
                       initialValue: siteId,
-                      decoration: InputDecoration(
-                        labelText: initialParent == null ? 'سایت *' : 'سایت تجهیز والد',
-                        helperText: initialParent == null ? null : 'برای حفظ ساختار درخت ثابت است.',
-                      ),
+                      decoration: const InputDecoration(labelText: 'سایت *'),
                       items: _sites
                           .map((item) => DropdownMenuItem<String>(
                                 value: item['id'].toString(),
@@ -1703,7 +1700,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: siteId,
-                      decoration: const InputDecoration(labelText: 'سایت *'),
+                      decoration: InputDecoration(
+                        labelText: initialParent == null ? 'سایت *' : 'سایت تجهیز والد',
+                        helperText: initialParent == null ? null : 'برای حفظ ساختار درخت ثابت است.',
+                      ),
                       items: _sites
                           .map((item) => DropdownMenuItem<String>(
                                 value: item['id'].toString(),
