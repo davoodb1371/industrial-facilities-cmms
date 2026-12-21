@@ -968,8 +968,8 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 
   Future<void> _openSetupStep(BuildContext context, Widget page) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => page),
+    await Navigator.of(context).push<dynamic>(
+      MaterialPageRoute<dynamic>(builder: (_) => page),
     );
     if (mounted) await _loadDashboard();
   }
