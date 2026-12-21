@@ -82,6 +82,79 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
     }
   }
 
+  IconData get _setupIcon => switch (widget.initialTabIndex) {
+        1 => Icons.account_tree_rounded,
+        2 => Icons.inventory_2_rounded,
+        3 => Icons.assignment_rounded,
+        4 => Icons.fact_check_rounded,
+        _ => Icons.settings_suggest_rounded,
+      };
+
+  Widget _setupHero() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF173946), Color(0xFF0F7778)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [
+            BoxShadow(color: Color(0x1C173946), blurRadius: 18, offset: Offset(0, 7)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 49,
+              height: 49,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.white.withValues(alpha: .17)),
+              ),
+              child: Icon(_setupIcon, color: const Color(0xFFFFC46B), size: 25),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title,
+                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    widget.description,
+                    style: const TextStyle(color: Color(0xFFD0E2E2), fontSize: 10, height: 1.7),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 9),
+            Container(
+              constraints: const BoxConstraints(minWidth: 46),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    _assets.length.toString(),
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                  ),
+                  const Text('تجهیز', style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 9)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -102,24 +175,8 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF2F3),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFD8E5E8)),
-                    ),
-                    child: Text(
-                      widget.description,
-                      style: const TextStyle(
-                        color: Color(0xFF47636D),
-                        fontSize: 12,
-                        height: 1.8,
-                      ),
-                    ),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                  child: _setupHero(),
                 ),
                 if (_loading) const LinearProgressIndicator(),
                 Expanded(
