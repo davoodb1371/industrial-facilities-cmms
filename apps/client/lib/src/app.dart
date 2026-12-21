@@ -335,7 +335,7 @@ class _AppHomePageState extends State<AppHomePage> {
         return EquipmentSetupPage(
           assets: _assets,
           title: 'درخت تجهیزات',
-          description: 'تجهیز اصلی را انتخاب کنید تا ساختار والد/زیرتجهیزات آن را ببینید و تکمیل کنید.',
+          description: 'یک تجهیز اصلی مثل کمپرسور را انتخاب کنید؛ در پرونده آن وارد تب «درخت تجهیز» شوید و دکمه «افزودن زیرتجهیز به این تجهیز» را بزنید. سایت و والد خودکار انتخاب می‌شوند.',
           initialTabIndex: 1,
         );
       case 'bom':
