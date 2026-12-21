@@ -722,109 +722,20 @@ class _AppHomePageState extends State<AppHomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'مرکز عملیات',
-                          style: TextStyle(
-                            color: Color(0xFF173E4A),
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'برای هر کار، مسیر مشخص و کوتاه در اختیار شماست.',
-                          style: TextStyle(
-                            color: Color(0xFF728790),
-                            fontSize: 12,
-                            height: 1.6,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _connected
-                          ? const Color(0xFFE7F4EE)
-                          : const Color(0xFFEAF0F2),
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _connected
-                              ? Icons.cloud_done_rounded
-                              : Icons.cloud_outlined,
-                          color: _connected
-                              ? const Color(0xFF23865F)
-                              : const Color(0xFF718790),
-                          size: 15,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _connected
-                              ? 'متصل'
-                              : (DemoApiSession.offlineReadOnlyMode
-                                  ? 'آفلاین'
-                                  : 'وضعیت نامشخص'),
-                          style: const TextStyle(
-                            color: Color(0xFF46616B),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              _dashboardHero(isWide: isWide),
+              const SizedBox(height: 20),
+              const DashboardSectionTitle(
+                title: 'نمای کلی عملیات',
+                subtitle: 'وضعیت فعلی دارایی‌ها و کارهای باز سازمان در یک نگاه.',
               ),
-              const SizedBox(height: 7),
-              Text(
-                _updatedLabel,
-                style: const TextStyle(
-                  color: Color(0xFF8A9AA1),
-                  fontSize: 10,
-                ),
+              _dashboardMetrics(),
+              const SizedBox(height: 25),
+              const DashboardSectionTitle(
+                title: 'میانبرهای عملیاتی',
+                subtitle: 'مسیرهای پرتکرار را مستقیم و بدون جست‌وجو باز کنید.',
               ),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 9,
-                runSpacing: 9,
-                children: [
-                  _summaryPill(
-                    icon: Icons.precision_manufacturing_rounded,
-                    value: _assets.length.toString(),
-                    label: 'تجهیز ثبت‌شده',
-                    accent: const Color(0xFF197C83),
-                  ),
-                  _summaryPill(
-                    icon: Icons.assignment_late_rounded,
-                    value: _openOrders.toString(),
-                    label: 'دستورکار باز',
-                    accent: const Color(0xFFD18B32),
-                  ),
-                  if (_emergencyOrders > 0)
-                    _summaryPill(
-                      icon: Icons.warning_amber_rounded,
-                      value: _emergencyOrders.toString(),
-                      label: 'اضطراری / اورهال باز',
-                      accent: const Color(0xFFB95C52),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 26),
+              _quickActions(isWide: isWide),
+              const SizedBox(height: 28),
               const DashboardSectionTitle(
                 title: '۱. عملیات روزانه',
                 subtitle: 'برای پیگیری، ارجاع، چاپ و ثبت نتیجه کار وارد صف دستورکارها شوید.',
@@ -839,42 +750,440 @@ class _AppHomePageState extends State<AppHomePage> {
     );
   }
 
-  Widget _summaryPill({
-    required IconData icon,
-    required String value,
-    required String label,
-    required Color accent,
-  }) =>
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE4ECEF)),
+  Widget _dashboardHero({required bool isWide}) {
+    final statusLabel = _connected
+        ? 'متصل به سرور سازمان'
+        : (DemoApiSession.offlineReadOnlyMode ? 'حالت آفلاین' : 'اتصال بررسی شود');
+
+    return Container(
+      padding: EdgeInsets.all(isWide ? 27 : 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF102E3B), Color(0xFF0D5961), Color(0xFF117C76)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 17, color: accent),
-            const SizedBox(width: 7),
-            Text(
-              value,
-              style: TextStyle(
-                color: accent,
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x24102E3B),
+            blurRadius: 28,
+            offset: Offset(0, 13),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: -48,
+            top: -72,
+            child: Container(
+              width: 210,
+              height: 210,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: .07), width: 1.2),
               ),
             ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Color(0xFF647D87),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
+          ),
+          Positioned(
+            left: 18,
+            bottom: -96,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: .035),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .12),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: Colors.white.withValues(alpha: .16)),
+                          ),
+                          child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 19),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'DABERIA  /  OPERATIONS CONTROL',
+                          style: TextStyle(
+                            color: Color(0xFFB7D7D5),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.05,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 19),
+                    Text(
+                      'مرکز فرماندهی نگهداری',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: isWide ? 29 : 22,
+                        fontWeight: FontWeight.w900,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
+                      style: TextStyle(
+                        color: Color(0xFFD0E2E2),
+                        fontSize: 12,
+                        height: 1.8,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 17),
+                    Wrap(
+                      spacing: 9,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .12),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: Colors.white.withValues(alpha: .15)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _connected ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                                color: _connected ? const Color(0xFF8BE0B5) : const Color(0xFFFFD18A),
+                                size: 14,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                statusLabel,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          _updatedLabel,
+                          style: const TextStyle(color: Color(0xFFB7D0D1), fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: isWide ? 20 : 8),
+              _heroEquipmentGraphic(compact: !isWide),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroEquipmentGraphic({required bool compact}) {
+    final size = compact ? 76.0 : 142.0;
+    return SizedBox(
+      width: compact ? 78 : 164,
+      height: compact ? 86 : 158,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: .075),
+              border: Border.all(color: Colors.white.withValues(alpha: .17), width: 1.2),
+            ),
+            child: Icon(
+              Icons.precision_manufacturing_rounded,
+              color: const Color(0xFFFFC46B),
+              size: compact ? 38 : 70,
+            ),
+          ),
+          if (!compact) ...[
+            Positioned(
+              top: 0,
+              right: 2,
+              child: _heroOrbitIcon(Icons.monitor_heart_rounded),
+            ),
+            Positioned(
+              bottom: 1,
+              left: 0,
+              child: _heroOrbitIcon(Icons.settings_suggest_rounded),
+            ),
+            Positioned(
+              top: 47,
+              right: -1,
+              child: Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(color: Color(0xFF8BE0B5), shape: BoxShape.circle),
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heroOrbitIcon(IconData icon) => Container(
+        width: 37,
+        height: 37,
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C6970),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: .22)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x33102E3B), blurRadius: 12, offset: Offset(0, 4)),
+          ],
+        ),
+        child: Icon(icon, color: Colors.white, size: 18),
+      );
+
+  Widget _dashboardMetrics() => LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth >= 900
+              ? (constraints.maxWidth - 24) / 3
+              : constraints.maxWidth >= 540
+                  ? (constraints.maxWidth - 12) / 2
+                  : constraints.maxWidth;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _dashboardMetricCard(
+                width: width,
+                title: 'تجهیزات ثبت‌شده',
+                value: _assets.length.toString(),
+                caption: 'دارایی‌های شناسایی‌شده سازمان',
+                icon: Icons.precision_manufacturing_rounded,
+                accent: const Color(0xFF16847F),
+              ),
+              _dashboardMetricCard(
+                width: width,
+                title: 'دستورکارهای باز',
+                value: _openOrders.toString(),
+                caption: 'در انتظار اجرا یا پیگیری',
+                icon: Icons.assignment_rounded,
+                accent: const Color(0xFFD18B32),
+              ),
+              _dashboardMetricCard(
+                width: width,
+                title: 'کارهای فوری',
+                value: _emergencyOrders.toString(),
+                caption: 'اضطراری و اورهالِ باز',
+                icon: Icons.priority_high_rounded,
+                accent: const Color(0xFFB95C52),
+              ),
+            ],
+          );
+        },
+      );
+
+  Widget _dashboardMetricCard({
+    required double width,
+    required String title,
+    required String value,
+    required String caption,
+    required IconData icon,
+    required Color accent,
+  }) =>
+      Container(
+        width: width,
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: accent.withValues(alpha: .16)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x08132D3A), blurRadius: 17, offset: Offset(0, 7)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(icon, color: accent, size: 25),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      color: Color(0xFF163946),
+                      fontSize: 27,
+                      fontWeight: FontWeight.w900,
+                      height: 1.05,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF385864),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF8A9AA1), fontSize: 9),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _quickActions({required bool isWide}) => LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth >= 900
+              ? (constraints.maxWidth - 24) / 3
+              : constraints.maxWidth >= 540
+                  ? (constraints.maxWidth - 12) / 2
+                  : constraints.maxWidth;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _quickActionTile(
+                width: width,
+                title: 'صدور و پیگیری دستورکار',
+                subtitle: 'صف اجرا، ارجاع و چاپ برگه کار',
+                icon: Icons.assignment_add,
+                accent: const Color(0xFFD18B32),
+                onTap: () => _open(context, const WorkOrdersPage()),
+              ),
+              _quickActionTile(
+                width: width,
+                title: 'ثبت تجهیز جدید',
+                subtitle: 'افزودن دارایی به شناسنامه سازمان',
+                icon: Icons.add_box_rounded,
+                accent: const Color(0xFF16847F),
+                onTap: () => _open(context, const AssetRegistryPage()),
+              ),
+              _quickActionTile(
+                width: width,
+                title: 'پرونده فنی تجهیزات',
+                subtitle: 'درخت، قطعات و برنامه‌های نگهداری',
+                icon: Icons.account_tree_rounded,
+                accent: const Color(0xFF477EAD),
+                onTap: () => _open(
+                  context,
+                  EquipmentSetupPage(
+                    assets: _assets,
+                    title: 'پرونده فنی تجهیزات',
+                    description: 'یک تجهیز را انتخاب کنید تا شناسنامه و اطلاعات فنی همان تجهیز را مدیریت کنید.',
+                    initialTabIndex: 0,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+  Widget _quickActionTile({
+    required double width,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color accent,
+    required VoidCallback onTap,
+  }) =>
+      Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            width: width,
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE5ECEF)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: accent, size: 22),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF244753),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF82949C),
+                          fontSize: 9,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Icon(Icons.arrow_back_ios_new_rounded, color: accent, size: 13),
+              ],
+            ),
+          ),
         ),
       );
 
