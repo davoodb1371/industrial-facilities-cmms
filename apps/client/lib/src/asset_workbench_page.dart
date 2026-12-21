@@ -36,12 +36,14 @@ class AssetWorkbenchPage extends StatefulWidget {
     required this.asset,
     this.initialTabIndex = 0,
     this.referenceMode,
+    this.returnToSetupOnTreeCreated = false,
   });
 
   final Map<String, dynamic> asset;
   final int initialTabIndex;
   /// Optional onboarding focus: inspection or overhaul; null means all relevant maintenance suggestions.
   final String? referenceMode;
+  final bool returnToSetupOnTreeCreated;
 
   @override
   State<AssetWorkbenchPage> createState() => _AssetWorkbenchPageState();
@@ -2413,7 +2415,11 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     if (!mounted) return;
     await _load();
     if (mounted && created == true) {
-      _message('درخت تجهیز به‌روزرسانی شد؛ زیرتجهیز جدید به والد انتخاب‌شده متصل شد.');
+      if (widget.returnToSetupOnTreeCreated) {
+        Navigator.of(context).pop(true);
+      } else {
+        _message('درخت تجهیز به‌روزرسانی شد؛ زیرتجهیز جدید به والد انتخاب‌شده متصل شد.');
+      }
     }
   }
 
