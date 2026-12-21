@@ -734,7 +734,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 title: 'میانبرهای عملیاتی',
                 subtitle: 'مسیرهای پرتکرار را مستقیم و بدون جست‌وجو باز کنید.',
               ),
-              _quickActions(isWide: isWide),
+              _quickActions(),
               const SizedBox(height: 28),
               const DashboardSectionTitle(
                 title: '۱. عملیات روزانه',
@@ -1070,7 +1070,7 @@ class _AppHomePageState extends State<AppHomePage> {
         ),
       );
 
-  Widget _quickActions({required bool isWide}) => LayoutBuilder(
+  Widget _quickActions() => LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth >= 900
               ? (constraints.maxWidth - 24) / 3
@@ -1085,7 +1085,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 width: width,
                 title: 'صدور و پیگیری دستورکار',
                 subtitle: 'صف اجرا، ارجاع و چاپ برگه کار',
-                icon: Icons.assignment_add,
+                icon: Icons.post_add_rounded,
                 accent: const Color(0xFFD18B32),
                 onTap: () => _open(context, const WorkOrdersPage()),
               ),
