@@ -8,6 +8,8 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
+import 'asset_registry_page.dart';
+import 'equipment_tree_action_card.dart';
 
 Future<void> showWorkOrderPrintPreview(
   BuildContext context, {
@@ -2399,6 +2401,22 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     );
   }
 
+  Future<void> _addChildAsset() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetRegistryPage(
+          initialAction: 'childAsset',
+          initialParentAssetId: _assetId,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+    if (mounted) {
+      _message('درخت تجهیز به‌روزرسانی شد؛ زیرتجهیز جدید به والد انتخاب‌شده متصل شد.');
+    }
+  }
+
   Widget _treeTab() {
     var root = widget.asset;
     final byId = {for (final asset in _assetRegistry) asset['id'].toString(): asset};
@@ -2410,19 +2428,51 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       root = parent;
       parentId = root['parentAssetId']?.toString();
     }
+    final directChildren = _assetRegistry
+        .where((item) => item['parentAssetId']?.toString() == _assetId)
+        .toList(growable: false);
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
+        EquipmentTreeActionCard(
+          parentCode: widget.asset['code']?.toString() ?? '',
+          parentName: widget.asset['name']?.toString() ?? '',
+          directChildrenCount: directChildren.length,
+          onAddChild: _loading || DemoApiSession.offlineReadOnlyMode
+              ? null
+              : _addChildAsset,
+        ),
+        const SizedBox(height: 10),
         const Card(
           color: Color(0xFFEAF2F3),
           child: Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-              'ساختار والد و زیرتجهیز از شناسنامه‌های واقعی سایت خوانده می‌شود. برای افزودن زیرتجهیز، هنگام ثبت شناسنامه تجهیز والد را انتخاب کنید.',
-              style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF47636D)),
+              'درخت تجهیز، ارتباط فیزیکی والد و زیرتجهیز است؛ مثلاً کمپرسور ← الکتروموتور و فیلتر. برای تعریف ناحیه و خط تولید از «مکان عملکردی» و برای قطعات یدکی از «BOM قطعات» استفاده کنید. برای تکمیل این مرحله، حداقل یک زیرتجهیز واقعی ثبت کنید.',
+              style: TextStyle(fontSize: 11, height: 1.8, color: Color(0xFF47636D)),
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        if (directChildren.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, color: Color(0xFFB27A29)),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'برای این تجهیز هنوز زیرتجهیزی ثبت نشده است. از دکمه بالا استفاده کنید؛ سایت و والد از قبل انتخاب می‌شوند.',
+                      style: TextStyle(fontSize: 11, height: 1.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         _assetNode(root, 0, <String>{}),
       ],
     );
