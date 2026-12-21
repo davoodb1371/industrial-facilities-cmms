@@ -17,6 +17,12 @@ class EquipmentTreeActionCard extends StatelessWidget {
   final int directChildrenCount;
   final VoidCallback? onAddChild;
 
+  String get _directChildrenLabel => directChildrenCount
+      .toString()
+      .split('')
+      .map((digit) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(digit)])
+      .join();
+
   @override
   Widget build(BuildContext context) => Card(
         color: Colors.white,
@@ -70,7 +76,7 @@ class EquipmentTreeActionCard extends StatelessWidget {
               Text(
                 directChildrenCount == 0
                     ? 'هنوز زیرتجهیزی برای این تجهیز ثبت نشده است.'
-                    : '$directChildrenCount زیرتجهیز مستقیم برای این تجهیز ثبت شده است.',
+                    : '$_directChildrenLabel زیرتجهیز مستقیم برای این تجهیز ثبت شده است.',
                 style: const TextStyle(
                   color: Color(0xFF47636D),
                   fontSize: 11,
