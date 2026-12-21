@@ -1093,7 +1093,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 _offlineOutboxBanner(),
               if (_api != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+                  child: _workOrdersHero(visibleCount: visibleOrders.length),
+                ),
+              if (_api != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1353,6 +1358,115 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       ),
     );
   }
+
+  Widget _workOrdersHero({required int visibleCount}) {
+    final running = _orders.where((item) =>
+        item['status'] == 'inProgress' || item['status'] == 'onHold').length;
+    final assigned = _orders.where((item) => item['status'] == 'assigned').length;
+    final overdue = _orders.where(_isOverdue).length;
+
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF173946), Color(0xFF0F7778)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Color(0x20132D3A), blurRadius: 19, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withValues(alpha: .15)),
+                ),
+                child: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFFFFC46B), size: 23),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'میز کنترل دستورکارها',
+                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'از صدور و ارجاع تا اجرا، چاپ و ثبت نتیجه',
+                      style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 10, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      visibleCount.toString(),
+                      style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
+                    ),
+                    const Text('در فیلتر', style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 9)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              Expanded(child: _workOrderHeroMetric('در حال اجرا', running, const Color(0xFF91D8C1))),
+              const SizedBox(width: 8),
+              Expanded(child: _workOrderHeroMetric('ارجاع‌شده', assigned, const Color(0xFFFFD18A))),
+              const SizedBox(width: 8),
+              Expanded(child: _workOrderHeroMetric('عقب‌افتاده', overdue, const Color(0xFFFFA59C))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _workOrderHeroMetric(String label, int value, Color accent) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+        ),
+        child: Row(
+          children: [
+            Container(width: 6, height: 6, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFD4E4E4), fontSize: 9, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(value.toString(), style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+          ],
+        ),
+      );
 
   Widget _statusChip(String value, String label) => ChoiceChip(
         label: Text(label, style: const TextStyle(fontSize: 10)),
