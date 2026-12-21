@@ -59,7 +59,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
-        navigationBarTheme: NavigationBarThemeData(
+        navigationBarTheme: const NavigationBarThemeData(
           height: 72,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
