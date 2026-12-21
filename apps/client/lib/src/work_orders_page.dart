@@ -1463,7 +1463,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               ),
             ),
             const SizedBox(width: 4),
-            Text(value.toString(), style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+            Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
           ],
         ),
       );
