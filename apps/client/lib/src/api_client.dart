@@ -81,7 +81,7 @@ class DemoApiSession {
   static String cacheUserId = '';
   static String cacheTenantId = '';
   static bool _legacyLocalDemoCandidate = false;
-  static final SessionRefreshGate _oidcRefreshGate = SessionRefreshGate();
+  static final SessionRefreshGate _sessionRefreshGate = SessionRefreshGate();
   static Future<void> Function()? onSessionExpired;
   static Future<void>? _sessionExpiryNotification;
 
@@ -275,6 +275,25 @@ class DemoApiSession {
   static bool get canRefreshLocalDemo => localDemoMode || _legacyLocalDemoCandidate;
   static bool canUseLocalDemoAt(String value) => _isBundledWindowsApi(value);
 
+  /// Coalesces every unauthorized-session recovery path (OIDC and Windows demo).
+  ///
+  /// OIDC refresh tokens rotate on use. Parallel 401 responses must reuse one
+  /// refresh operation; a late 401 carrying an old access token must also reuse
+  /// the replacement token instead of rotating the refresh token again.
+  static Future<bool> refreshAfterUnauthorized({
+    required String rejectedBearerToken,
+  }) {
+    return _sessionRefreshGate.run(() async {
+      final currentToken = bearerToken.trim();
+      if (currentToken.isNotEmpty && currentToken != rejectedBearerToken) {
+        return true;
+      }
+      if (canRefreshLocalDemo) return refreshLocalDemoSession();
+      if (oidcMode) return _refreshOidcSessionOnce();
+      return false;
+    });
+  }
+
   static Future<void> configureOidc({
     required String issuer,
     required DaberiaOidcTokens tokens,
@@ -330,7 +349,7 @@ class DemoApiSession {
       return Future<bool>.value(false);
     }
 
-    return _oidcRefreshGate.run(() async {
+    return _sessionRefreshGate.run(() async {
       // Another request may already have rotated the credential while this
       // request's older 401 response was in flight. Reuse the new token.
       if (rejectedAccessToken != null &&
@@ -571,6 +590,28 @@ class PreventiveMaintenanceApiClient {
   Future<void> acknowledgeWorkflowGuide() async {
     await _request('POST', '/api/v1/onboarding/acknowledge-workflow-guide');
   }
+
+  Future<Map<String, dynamic>> getAssetEngineeringProposal(String assetId) async =>
+      _asMap(await _request(
+        'GET',
+        '/api/v1/assets/' + assetId + '/engineering-proposal',
+      ));
+
+  Future<Map<String, dynamic>> applyAssetEngineeringProposal(
+    String assetId, {
+    required int expectedParentVersion,
+    required List<String> confirmedSubassemblyKeys,
+    required List<String> bomItemCodes,
+  }) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/engineering-proposal/apply',
+        body: {
+          'expectedParentVersion': expectedParentVersion,
+          'confirmedSubassemblyKeys': confirmedSubassemblyKeys,
+          'bomItemCodes': bomItemCodes,
+        },
+      ));
 
   Future<List<Map<String, dynamic>>> listAssetBom(String assetId) =>
       _getList('/api/v1/assets/' + assetId + '/bom');
@@ -1271,13 +1312,9 @@ class PreventiveMaintenanceApiClient {
 
       if (response.statusCode == 401) {
         if (allowDemoReauthentication) {
-          final renewed = DemoApiSession.canRefreshLocalDemo
-              ? await DemoApiSession.refreshLocalDemoSession()
-              : (DemoApiSession.oidcMode
-                  ? await DemoApiSession.refreshOidcSession(
-                      rejectedAccessToken: requestAccessToken,
-                    )
-                  : false);
+          final renewed = await DemoApiSession.refreshAfterUnauthorized(
+            rejectedBearerToken: requestAccessToken,
+          );
           if (renewed) {
             bearerToken = DemoApiSession.bearerToken;
             return await _request(

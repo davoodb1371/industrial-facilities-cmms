@@ -191,7 +191,7 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
         {
             entity.ToTable("AssetBillOfMaterialItems", table =>
             {
-                table.HasCheckConstraint("CK_AssetBillOfMaterialItems_Quantity", "\"Quantity\" > 0");
+                table.HasCheckConstraint("CK_AssetBillOfMaterialItems_Quantity", "\"Quantity\" IS NULL OR \"Quantity\" > 0");
                 table.HasCheckConstraint("CK_AssetBillOfMaterialItems_SortOrder", "\"SortOrder\" >= 0");
             });
             entity.HasKey(x => x.Id);
@@ -206,6 +206,14 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.Property(x => x.Model).HasMaxLength(120);
             entity.Property(x => x.Revision).HasMaxLength(80);
             entity.Property(x => x.ReferenceDocument).HasMaxLength(200);
+            entity.Property(x => x.ManufacturerPartNumber).HasMaxLength(100);
+            entity.Property(x => x.UsageLocation).HasMaxLength(240);
+            entity.Property(x => x.Importance).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ReplacementIntervalUnit).HasMaxLength(24);
+            entity.Property(x => x.ReplacementCondition).HasMaxLength(1000);
+            entity.Property(x => x.InventoryItemCode).HasMaxLength(80);
+            entity.Property(x => x.VerificationStatus).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.EvidenceSource).HasMaxLength(160);
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.TenantId, x.AssetId, x.ReferenceSourceCode })
                 .IsUnique()
