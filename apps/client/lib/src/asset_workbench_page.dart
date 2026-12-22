@@ -2565,7 +2565,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
       _message(
         '$childCount زیرتجهیز و $bomCount قلم BOM ثبت شد؛ $skipped مورد تکراری دوباره‌سازی نشد. '
-        'مقادیر نصب‌شده و شماره OEM نامشخص، خالی و نیازمند تأیید باقی می‌مانند.',
+        'مقادیر نصب‌شده و شماره OEM نامشخص، خالی و نیازمند تأیید باقی می‌مانند.' + maintenanceSummary,
       );
     } catch (error) {
       _message('تولید پیشنهاد مهندسی انجام نشد: ' + _errorText(error));
