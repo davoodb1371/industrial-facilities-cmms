@@ -486,6 +486,24 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetBomItems(String assetId) =>
       _getList('/api/v1/assets/' + assetId + '/bom');
 
+  Future<Map<String, dynamic>> getAssetEngineeringProposal(String assetId) async =>
+      _asMap(await _request('GET', '/api/v1/assets/' + assetId + '/engineering-proposal'));
+
+  Future<Map<String, dynamic>> applyAssetEngineeringProposal(
+    String assetId, {
+    required int expectedParentVersion,
+    required List<String> confirmedSubassemblyKeys,
+    required List<String> bomItemCodes,
+  }) async => _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/engineering-proposal/apply',
+        body: {
+          'expectedParentVersion': expectedParentVersion,
+          'confirmedSubassemblyKeys': confirmedSubassemblyKeys,
+          'bomItemCodes': bomItemCodes,
+        },
+      ));
+
   Future<Map<String, dynamic>> createAssetBomItem(
     String assetId,
     Map<String, dynamic> body,

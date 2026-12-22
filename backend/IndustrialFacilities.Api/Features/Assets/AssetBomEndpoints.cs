@@ -83,6 +83,14 @@ public static class AssetBomEndpoints
             Unit = request.Unit.Trim(),
             IsCriticalSpare = request.IsCriticalSpare,
             Notes = Normalize(request.Notes),
+            UsageLocation = Normalize(request.UsageLocation),
+            Importance = Normalize(request.Importance) ?? "ReviewRequired",
+            ReplacementIntervalValue = request.ReplacementIntervalValue,
+            ReplacementIntervalUnit = Normalize(request.ReplacementIntervalUnit),
+            ReplacementCondition = Normalize(request.ReplacementCondition),
+            InventoryItemCode = Normalize(request.InventoryItemCode),
+            VerificationStatus = Normalize(request.VerificationStatus) ?? "NeedsReview",
+            EvidenceSource = Normalize(request.EvidenceSource),
             CreatedAtUtc = now,
             CreatedByUserId = actor.UserId,
             UpdatedAtUtc = now,
@@ -138,6 +146,14 @@ public static class AssetBomEndpoints
         item.Unit = request.Unit.Trim();
         item.IsCriticalSpare = request.IsCriticalSpare;
         item.Notes = Normalize(request.Notes);
+        item.UsageLocation = Normalize(request.UsageLocation);
+        item.Importance = Normalize(request.Importance) ?? item.Importance;
+        item.ReplacementIntervalValue = request.ReplacementIntervalValue;
+        item.ReplacementIntervalUnit = Normalize(request.ReplacementIntervalUnit);
+        item.ReplacementCondition = Normalize(request.ReplacementCondition);
+        item.InventoryItemCode = Normalize(request.InventoryItemCode);
+        item.VerificationStatus = Normalize(request.VerificationStatus) ?? item.VerificationStatus;
+        item.EvidenceSource = Normalize(request.EvidenceSource);
         item.UpdatedAtUtc = DateTimeOffset.UtcNow;
         item.UpdatedByUserId = actor.UserId;
         item.Version++;
@@ -210,7 +226,10 @@ public static class AssetBomEndpoints
     private static AssetBomItemResponse ToResponse(AssetBomItem item) =>
         new(item.Id, item.AssetId, item.ItemCode, item.Name, item.Manufacturer,
             item.ManufacturerPartNumber, item.Quantity, item.Unit,
-            item.IsCriticalSpare, item.Notes, item.Version);
+            item.IsCriticalSpare, item.Notes, item.Version,
+            item.UsageLocation, item.Importance, item.ReplacementIntervalValue,
+            item.ReplacementIntervalUnit, item.ReplacementCondition,
+            item.InventoryItemCode, item.VerificationStatus, item.EvidenceSource);
 
     private static void AddAudit(
         FacilitiesDbContext db,

@@ -175,6 +175,13 @@ public sealed class FacilitiesDbContext(DbContextOptions<FacilitiesDbContext> op
             entity.Property(x => x.ManufacturerPartNumber).HasMaxLength(100);
             entity.Property(x => x.Quantity).HasPrecision(18, 6);
             entity.Property(x => x.Unit).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.UsageLocation).HasMaxLength(180);
+            entity.Property(x => x.Importance).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.ReplacementIntervalUnit).HasMaxLength(16);
+            entity.Property(x => x.ReplacementCondition).HasMaxLength(600);
+            entity.Property(x => x.InventoryItemCode).HasMaxLength(80);
+            entity.Property(x => x.VerificationStatus).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.EvidenceSource).HasMaxLength(160);
             entity.Property(x => x.Notes).HasMaxLength(1000);
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.TenantId, x.AssetId, x.ItemCode }).IsUnique();

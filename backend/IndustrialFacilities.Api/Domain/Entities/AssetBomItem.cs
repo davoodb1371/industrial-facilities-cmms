@@ -10,8 +10,16 @@ public sealed class AssetBomItem
     public string Name { get; set; } = string.Empty;
     public string? Manufacturer { get; set; }
     public string? ManufacturerPartNumber { get; set; }
-    public decimal Quantity { get; set; }
+    public decimal? Quantity { get; set; }
     public string Unit { get; set; } = string.Empty;
+    public string? UsageLocation { get; set; }
+    public string Importance { get; set; } = "ReviewRequired";
+    public int? ReplacementIntervalValue { get; set; }
+    public string? ReplacementIntervalUnit { get; set; }
+    public string? ReplacementCondition { get; set; }
+    public string? InventoryItemCode { get; set; }
+    public string VerificationStatus { get; set; } = "NeedsReview";
+    public string? EvidenceSource { get; set; }
     public bool IsCriticalSpare { get; set; }
     public string? Notes { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }

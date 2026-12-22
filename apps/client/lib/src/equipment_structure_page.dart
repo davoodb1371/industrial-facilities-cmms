@@ -185,6 +185,101 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
     if (mounted) await _load();
   }
 
+  Future<void> _generateEngineeringProposal() async {
+    final api = _api;
+    final asset = _selectedAsset;
+    if (api == null || asset == null) return;
+    try {
+      final proposal = await api.getAssetEngineeringProposal(asset['id'].toString());
+      if (proposal['supported'] != true) {
+        _message((proposal['message'] ?? 'برای این نوع تجهیز الگوی مهندسی تعریف نشده است.').toString());
+        return;
+      }
+      final subs = (proposal['subassemblies'] as List? ?? const [])
+          .map((x) => Map<String, dynamic>.from(x as Map)).toList();
+      final bom = (proposal['bomItems'] as List? ?? const [])
+          .map((x) => Map<String, dynamic>.from(x as Map)).toList();
+      final selectedSubs = <String>{};
+      final selectedBom = bom.map((x) => x['key'].toString()).toSet();
+      final selection = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('پیشنهاد خودکار ساختار و BOM'),
+              content: SizedBox(
+                width: 680,
+                height: 620,
+                child: ListView(children: [
+                  const Text('این پیشنهاد از الگوی عمومی دابریا ساخته شده است؛ تطبیق OEM با سازنده و مدل این تجهیز انجام نشده است.',
+                    style: TextStyle(height: 1.6, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  const Chip(avatar: Icon(Icons.verified_user_outlined, size: 17),
+                    label: Text('شماره فنی و مقدار نصب‌شده حدس زده نمی‌شود')),
+                  const SizedBox(height: 10),
+                  const Text('۱) زیرتجهیزات قابل نگهداری', style: TextStyle(fontWeight: FontWeight.w900)),
+                  const Text('فقط مواردی را علامت بزنید که واقعاً روی همین دستگاه نصب هستند؛ دابریا برای آن‌ها کد و شناسه مستقل می‌سازد.',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF738791), height: 1.5)),
+                  for (final item in subs)
+                    CheckboxListTile(
+                      dense: true, contentPadding: EdgeInsets.zero,
+                      value: selectedSubs.contains(item['key'].toString()),
+                      onChanged: (value) => setDialogState(() {
+                        final key = item['key'].toString();
+                        if (value == true) { selectedSubs.add(key); } else { selectedSubs.remove(key); }
+                      }),
+                      title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('${item['englishName']} • کد نوع: ${item['assetTypeCode']}'),
+                    ),
+                  const Divider(),
+                  const Text('۲) قطعات و مواد BOM', style: TextStyle(fontWeight: FontWeight.w900)),
+                  const Text('قلم‌ها گروهی ثبت می‌شوند. مقدار نصب‌شده، شماره OEM و دوره تعویض نامعلوم خالی و «نیازمند تأیید» می‌مانند؛ مقدار نصب‌شده با حداقل موجودی انبار متفاوت است.',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF738791), height: 1.5)),
+                  for (final item in bom)
+                    CheckboxListTile(
+                      dense: true, contentPadding: EdgeInsets.zero,
+                      value: selectedBom.contains(item['key'].toString()),
+                      onChanged: (value) => setDialogState(() {
+                        final key = item['key'].toString();
+                        if (value == true) { selectedBom.add(key); } else { selectedBom.remove(key); }
+                      }),
+                      title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('${item['englishName']} • واحد: ${item['unit']} • مقدار نصب‌شده: نامشخص'),
+                    ),
+                ]),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+                FilledButton.icon(
+                  onPressed: selectedSubs.isEmpty && selectedBom.isEmpty ? null : () => Navigator.pop(dialogContext, {
+                    'subassemblyKeys': selectedSubs.toList(), 'bomItemCodes': selectedBom.toList(),
+                  }),
+                  icon: const Icon(Icons.playlist_add_check), label: const Text('تأیید و ثبت گروهی'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (selection == null || !mounted) return;
+      final result = await api.applyAssetEngineeringProposal(
+        asset['id'].toString(),
+        expectedParentVersion: (proposal['parentVersion'] as num).toInt(),
+        confirmedSubassemblyKeys: (selection['subassemblyKeys'] as List).cast<String>(),
+        bomItemCodes: (selection['bomItemCodes'] as List).cast<String>(),
+      );
+      await _load();
+      if (!mounted) return;
+      final childCount = (result['createdSubassemblies'] as List? ?? const []).length;
+      final bomCount = (result['createdBomItems'] as List? ?? const []).length;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _message('$childCount زیرتجهیز و $bomCount قلم BOM ثبت شد؛ $skipped مورد تکراری ایجاد نشد.');
+    } catch (error) {
+      _message('تولید/ثبت ساختار مهندسی انجام نشد: ' + _errorText(error));
+    }
+  }
+
   Future<void> _editBomItem({Map<String, dynamic>? item}) async {
     final api = _api;
     final assetId = _selectedAssetId;
@@ -340,9 +435,14 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
               Chip(label: Text('قطعات BOM: ${_bom.length}')),
             ]),
             Wrap(spacing: 8, runSpacing: 7, children: [
+              FilledButton.icon(
+                onPressed: _generateEngineeringProposal,
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('تولید خودکار ساختار و BOM'),
+              ),
               OutlinedButton.icon(
                 onPressed: () => _openRegistry(parentAssetId: asset['id'].toString()),
-                icon: const Icon(Icons.add_box_outlined), label: const Text('افزودن زیرتجهیز')),
+                icon: const Icon(Icons.add_box_outlined), label: const Text('افزودن زیرتجهیز دستی')),
               OutlinedButton.icon(
                 onPressed: () => _openRegistry(),
                 icon: const Icon(Icons.add_circle_outline), label: const Text('تجهیز مستقل'),
