@@ -2467,7 +2467,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         subtitle: Text([
                           item['englishName'].toString(),
                           item['maintenancePackageAvailable'] == true
-                              ? 'بسته مرجع نگهداری در کتابخانه وجود دارد'
+                              ? 'بسته PM مرجع موتور پس از تأیید نصب می‌شود؛ دستورکاری صادر نمی‌شود'
                               : 'بسته PM اختصاصی هنوز تعریف نشده است',
                         ].join(' • ')),
                       ),
@@ -2517,12 +2517,46 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       );
       if (selection == null || !mounted) return;
 
+      final selectedSubassemblyKeys =
+          (selection['subassemblyKeys'] as List).cast<String>();
       final result = await api.applyAssetEngineeringProposal(
         _assetId,
         expectedParentVersion: (proposal['parentVersion'] as num).toInt(),
-        confirmedSubassemblyKeys: (selection['subassemblyKeys'] as List).cast<String>(),
+        confirmedSubassemblyKeys: selectedSubassemblyKeys,
         bomItemCodes: (selection['bomItemCodes'] as List).cast<String>(),
       );
+
+      var maintenanceSummary = '';
+      if (selectedSubassemblyKeys.contains('ELECTRIC-MOTOR')) {
+        Map<String, dynamic>? motorAsset;
+        for (final value in (result['selectedSubassemblies'] as List? ?? const [])) {
+          final child = Map<String, dynamic>.from(value as Map);
+          if (child['assetTypeCode'] == 'ELECTRIC-MOTOR') {
+            motorAsset = child;
+            break;
+          }
+        }
+        if (motorAsset != null) {
+          final motorId = motorAsset['id'].toString();
+          try {
+            final options = await api.getReferenceMaintenanceOptions(motorId);
+            final activities = (options['activities'] as List? ?? const []);
+            if (activities.isNotEmpty) {
+              final maintenance = await api.installStandardMaintenanceForAsset(motorId);
+              final plansCreated = (maintenance['plansCreated'] as num?)?.toInt() ?? 0;
+              final formsCreated = (maintenance['formsCreated'] as num?)?.toInt() ?? 0;
+              maintenanceSummary =
+                  '؛ بسته PM مرجع موتور: $plansCreated فعالیت و $formsCreated قالب ثبت شد';
+            } else {
+              maintenanceSummary = '؛ برای موتور بسته PM مرجع موجود نبود';
+            }
+          } catch (error) {
+            maintenanceSummary =
+                '؛ زیرتجهیز و BOM ثبت شدند، اما نصب بسته PM موتور انجام نشد: ' +
+                _errorText(error);
+          }
+        }
+      }
       await _load();
       if (!mounted) return;
 
