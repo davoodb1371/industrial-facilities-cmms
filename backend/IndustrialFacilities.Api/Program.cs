@@ -466,6 +466,7 @@ app.MapGet("/api/v1/info", () =>
 
 app.MapAssetRegistryEndpoints();
 app.MapAssetBomEndpoints();
+app.MapAssetEngineeringProposalEndpoints();
 app.MapOnboardingEndpoints();
 app.MapAssetMeterReadingEndpoints();
 app.MapFailureEventEndpoints();

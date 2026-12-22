@@ -42,7 +42,9 @@ public static class AssetBomEndpoints
                 x.Id, x.AssetId, x.ParentItemId, x.LinkedAssetId, x.ReferenceSourceCode, x.PartNumber, x.Name,
                 x.Description, x.Quantity, x.Unit, x.Manufacturer, x.Model, x.Revision,
                 x.ReferenceDocument, x.IsCritical, x.IsConsumable, x.SortOrder,
-                x.Version, x.CreatedAtUtc, x.UpdatedAtUtc))
+                x.Version, x.CreatedAtUtc, x.UpdatedAtUtc, x.ManufacturerPartNumber,
+                x.UsageLocation, x.Importance, x.ReplacementIntervalValue, x.ReplacementIntervalUnit,
+                x.ReplacementCondition, x.InventoryItemCode, x.VerificationStatus, x.EvidenceSource))
             .ToListAsync(cancellationToken);
         return Results.Ok(items);
     }
@@ -85,6 +87,15 @@ public static class AssetBomEndpoints
             Model = Normalize(request.Model),
             Revision = Normalize(request.Revision),
             ReferenceDocument = Normalize(request.ReferenceDocument),
+            ManufacturerPartNumber = Normalize(request.ManufacturerPartNumber),
+            UsageLocation = Normalize(request.UsageLocation),
+            Importance = Normalize(request.Importance) ?? "ReviewRequired",
+            ReplacementIntervalValue = request.ReplacementIntervalValue,
+            ReplacementIntervalUnit = Normalize(request.ReplacementIntervalUnit),
+            ReplacementCondition = Normalize(request.ReplacementCondition),
+            InventoryItemCode = Normalize(request.InventoryItemCode),
+            VerificationStatus = Normalize(request.VerificationStatus) ?? "Verified",
+            EvidenceSource = Normalize(request.EvidenceSource),
             IsCritical = request.IsCritical,
             IsConsumable = request.IsConsumable,
             SortOrder = request.SortOrder,
@@ -128,12 +139,21 @@ public static class AssetBomEndpoints
         item.PartNumber = request.PartNumber.Trim();
         item.Name = request.Name.Trim();
         item.Description = Normalize(request.Description);
-        item.Quantity = request.Quantity;
+        if (request.Quantity.HasValue) item.Quantity = request.Quantity;
         item.Unit = request.Unit.Trim();
         item.Manufacturer = Normalize(request.Manufacturer);
         item.Model = Normalize(request.Model);
         item.Revision = Normalize(request.Revision);
         item.ReferenceDocument = Normalize(request.ReferenceDocument);
+        if (request.ManufacturerPartNumber is not null) item.ManufacturerPartNumber = Normalize(request.ManufacturerPartNumber);
+        if (request.UsageLocation is not null) item.UsageLocation = Normalize(request.UsageLocation);
+        if (request.Importance is not null) item.Importance = request.Importance.Trim();
+        if (request.ReplacementIntervalValue.HasValue) item.ReplacementIntervalValue = request.ReplacementIntervalValue;
+        if (request.ReplacementIntervalUnit is not null) item.ReplacementIntervalUnit = Normalize(request.ReplacementIntervalUnit);
+        if (request.ReplacementCondition is not null) item.ReplacementCondition = Normalize(request.ReplacementCondition);
+        if (request.InventoryItemCode is not null) item.InventoryItemCode = Normalize(request.InventoryItemCode);
+        if (request.VerificationStatus is not null) item.VerificationStatus = request.VerificationStatus.Trim();
+        if (request.EvidenceSource is not null) item.EvidenceSource = Normalize(request.EvidenceSource);
         item.IsCritical = request.IsCritical;
         item.IsConsumable = request.IsConsumable;
         item.SortOrder = request.SortOrder;
@@ -182,7 +202,8 @@ public static class AssetBomEndpoints
             return "شماره فنی الزامی و حداکثر ۸۰ نویسه است.";
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 180)
             return "نام قطعه الزامی و حداکثر ۱۸۰ نویسه است.";
-        if (request.Quantity <= 0 || request.Quantity > 1_000_000_000m)
+        if (request.Quantity.HasValue &&
+            (request.Quantity <= 0 || request.Quantity > 1_000_000_000m))
             return "مقدار باید عددی بزرگ‌تر از صفر باشد.";
         if (string.IsNullOrWhiteSpace(request.Unit) || request.Unit.Trim().Length > 24)
             return "واحد اندازه‌گیری الزامی و حداکثر ۲۴ نویسه است.";
@@ -261,7 +282,9 @@ public static class AssetBomEndpoints
         item.Id, item.AssetId, item.ParentItemId, item.LinkedAssetId, item.ReferenceSourceCode, item.PartNumber, item.Name,
         item.Description, item.Quantity, item.Unit, item.Manufacturer, item.Model, item.Revision,
         item.ReferenceDocument, item.IsCritical, item.IsConsumable, item.SortOrder,
-        item.Version, item.CreatedAtUtc, item.UpdatedAtUtc);
+        item.Version, item.CreatedAtUtc, item.UpdatedAtUtc, item.ManufacturerPartNumber,
+        item.UsageLocation, item.Importance, item.ReplacementIntervalValue, item.ReplacementIntervalUnit,
+        item.ReplacementCondition, item.InventoryItemCode, item.VerificationStatus, item.EvidenceSource);
 }
 
 public sealed record SaveAssetBomItemRequest(
@@ -270,7 +293,7 @@ public sealed record SaveAssetBomItemRequest(
     string PartNumber,
     string Name,
     string? Description,
-    decimal Quantity,
+    decimal? Quantity,
     string Unit,
     string? Manufacturer,
     string? Model,
@@ -279,7 +302,16 @@ public sealed record SaveAssetBomItemRequest(
     bool IsCritical,
     bool IsConsumable,
     int SortOrder,
-    int ExpectedVersion = 0);
+    int ExpectedVersion = 0,
+    string? ManufacturerPartNumber = null,
+    string? UsageLocation = null,
+    string? Importance = null,
+    int? ReplacementIntervalValue = null,
+    string? ReplacementIntervalUnit = null,
+    string? ReplacementCondition = null,
+    string? InventoryItemCode = null,
+    string? VerificationStatus = null,
+    string? EvidenceSource = null);
 
 public sealed record AssetBomItemResponse(
     Guid Id,
@@ -301,4 +333,13 @@ public sealed record AssetBomItemResponse(
     int SortOrder,
     int Version,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? ManufacturerPartNumber = null,
+    string? UsageLocation = null,
+    string Importance = "ReviewRequired",
+    int? ReplacementIntervalValue = null,
+    string? ReplacementIntervalUnit = null,
+    string? ReplacementCondition = null,
+    string? InventoryItemCode = null,
+    string VerificationStatus = "Verified",
+    string? EvidenceSource = null);
