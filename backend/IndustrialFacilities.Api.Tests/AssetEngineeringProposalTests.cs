@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Features.Assets;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ namespace IndustrialFacilities.Api.Tests;
 [Collection("Database integration tests")]
 public sealed class AssetEngineeringProposalTests : IClassFixture<ApiFactory>, IAsyncLifetime
 {
+    private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
     private readonly ApiFactory _factory; private HttpClient _client=null!; private Guid _parentId;
     public AssetEngineeringProposalTests(ApiFactory factory)=>_factory=factory;
     public async Task InitializeAsync(){
@@ -21,9 +23,17 @@ public sealed class AssetEngineeringProposalTests : IClassFixture<ApiFactory>, I
         using var t=await _client.PostAsJsonAsync($"/api/v1/asset-families/{family!.Id}/types",new{code="SCREW-COMPRESSOR",name="کمپرسور اسکرو",specificationSchema=new{fields=Array.Empty<object>()}});
         Assert.Equal(HttpStatusCode.Created,t.StatusCode);var type=await t.Content.ReadFromJsonAsync<AssetTypeResponse>();
         using var a=await _client.PostAsJsonAsync("/api/v1/assets",new{code="AC-100",name="کمپرسور اسکرو",siteId=ApiFactory.SiteA,assetTypeId=type!.Id,manufacturer="Maker",model="Model-X",specifications=new{}});
-        Assert.Equal(HttpStatusCode.Created,a.StatusCode);_parentId=(await a.Content.ReadFromJsonAsync<AssetResponse>())!.Id;
+        Assert.Equal(HttpStatusCode.Created,a.StatusCode);_parentId=(await a.Content.ReadFromJsonAsync<AssetResponse>(JsonOptions))!.Id;
     }
     public Task DisposeAsync(){_client.Dispose();return Task.CompletedTask;}
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        return options;
+    }
+
     [Fact] public async Task Generic_proposal_never_invents_OEM_or_installed_quantity(){
         using var r=await _client.GetAsync($"/api/v1/assets/{_parentId}/engineering-proposal");Assert.Equal(HttpStatusCode.OK,r.StatusCode);
         using var d=JsonDocument.Parse(await r.Content.ReadAsStringAsync());var root=d.RootElement;

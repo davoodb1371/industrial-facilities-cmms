@@ -146,14 +146,14 @@ public static class AssetBomEndpoints
         item.Unit = request.Unit.Trim();
         item.IsCriticalSpare = request.IsCriticalSpare;
         item.Notes = Normalize(request.Notes);
-        item.UsageLocation = Normalize(request.UsageLocation);
+        item.UsageLocation = Normalize(request.UsageLocation) ?? item.UsageLocation;
         item.Importance = Normalize(request.Importance) ?? item.Importance;
-        item.ReplacementIntervalValue = request.ReplacementIntervalValue;
-        item.ReplacementIntervalUnit = Normalize(request.ReplacementIntervalUnit);
-        item.ReplacementCondition = Normalize(request.ReplacementCondition);
-        item.InventoryItemCode = Normalize(request.InventoryItemCode);
+        item.ReplacementIntervalValue = request.ReplacementIntervalValue ?? item.ReplacementIntervalValue;
+        item.ReplacementIntervalUnit = Normalize(request.ReplacementIntervalUnit) ?? item.ReplacementIntervalUnit;
+        item.ReplacementCondition = Normalize(request.ReplacementCondition) ?? item.ReplacementCondition;
+        item.InventoryItemCode = Normalize(request.InventoryItemCode) ?? item.InventoryItemCode;
         item.VerificationStatus = Normalize(request.VerificationStatus) ?? item.VerificationStatus;
-        item.EvidenceSource = Normalize(request.EvidenceSource);
+        item.EvidenceSource = Normalize(request.EvidenceSource) ?? item.EvidenceSource;
         item.UpdatedAtUtc = DateTimeOffset.UtcNow;
         item.UpdatedByUserId = actor.UserId;
         item.Version++;
@@ -201,7 +201,7 @@ public static class AssetBomEndpoints
     private static IResult? Validate(
         string itemCode,
         string name,
-        decimal quantity,
+        decimal? quantity,
         string unit,
         string? manufacturer,
         string? manufacturerPartNumber,
@@ -211,8 +211,8 @@ public static class AssetBomEndpoints
             return Results.BadRequest(new { error = "کد قطعه الزامی و حداکثر ۶۰ نویسه است." });
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 180)
             return Results.BadRequest(new { error = "نام قطعه الزامی و حداکثر ۱۸۰ نویسه است." });
-        if (quantity <= 0 || quantity > 1000000000m)
-            return Results.BadRequest(new { error = "تعداد قطعه باید عددی بزرگ‌تر از صفر باشد." });
+        if (quantity is not null && (quantity <= 0 || quantity > 1000000000m))
+            return Results.BadRequest(new { error = "مقدار نصب‌شده، در صورت ثبت، باید بزرگ‌تر از صفر باشد." });
         if (string.IsNullOrWhiteSpace(unit) || unit.Trim().Length > 24)
             return Results.BadRequest(new { error = "واحد مصرف الزامی و حداکثر ۲۴ نویسه است." });
         if (manufacturer?.Length > 160 || manufacturerPartNumber?.Length > 100 || notes?.Length > 1000)

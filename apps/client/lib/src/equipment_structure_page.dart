@@ -288,7 +288,7 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
     final name = TextEditingController(text: item?['name']?.toString() ?? '');
     final maker = TextEditingController(text: item?['manufacturer']?.toString() ?? '');
     final partNo = TextEditingController(text: item?['manufacturerPartNumber']?.toString() ?? '');
-    final quantity = TextEditingController(text: item?['quantity']?.toString() ?? '1');
+    final quantity = TextEditingController(text: item?['quantity']?.toString() ?? '');
     final unit = TextEditingController(text: item?['unit']?.toString() ?? 'عدد');
     final notes = TextEditingController(text: item?['notes']?.toString() ?? '');
     var critical = item?['isCriticalSpare'] == true;
@@ -311,7 +311,10 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
                 Row(children: [
                   Expanded(child: TextField(controller: quantity,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'تعداد *'))),
+                      decoration: InputDecoration(
+                        labelText: item == null ? 'مقدار نصب‌شده *' : 'مقدار نصب‌شده (اختیاری)',
+                        helperText: item != null ? 'خالی بماند = هنوز تأیید نشده' : null,
+                      ))),
                   const SizedBox(width: 9),
                   Expanded(child: TextField(controller: unit,
                       decoration: const InputDecoration(labelText: 'واحد *'))),
@@ -330,9 +333,12 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
               FilledButton(
                 onPressed: () {
-                  final qty = double.tryParse(quantity.text.trim().replaceAll(',', '.'));
+                  final quantityText = quantity.text.trim().replaceAll(',', '.');
+                  final qty = quantityText.isEmpty ? null : double.tryParse(quantityText);
                   if (code.text.trim().isEmpty || name.text.trim().isEmpty ||
-                      qty == null || qty <= 0 || unit.text.trim().isEmpty) return;
+                      (quantityText.isEmpty && item == null) ||
+                      (quantityText.isNotEmpty && (qty == null || qty <= 0)) ||
+                      unit.text.trim().isEmpty) return;
                   Navigator.pop(dialogContext, {
                     'itemCode': code.text.trim(),
                     'name': name.text.trim(),
@@ -396,24 +402,40 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
     }
   }
 
-  Widget _bomRow(Map<String, dynamic> item) => Card(
-    margin: const EdgeInsets.only(bottom: 7),
-    child: Padding(
-      padding: const EdgeInsets.all(10),
-      child: Row(children: [
-        Icon(item['isCriticalSpare'] == true ? Icons.warning_amber_rounded : Icons.settings_outlined,
-            color: item['isCriticalSpare'] == true ? const Color(0xFFB36B25) : const Color(0xFF607D8B)),
-        const SizedBox(width: 8),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
-          Text('${item['itemCode']}  •  ${item['quantity']} ${item['unit']}',
-              style: const TextStyle(fontSize: 10, color: Color(0xFF758A93))),
-        ])),
-        IconButton(onPressed: () => _editBomItem(item: item), icon: const Icon(Icons.edit_outlined)),
-        IconButton(onPressed: () => _deleteBomItem(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
-      ]),
-    ),
-  );
+  Widget _bomRow(Map<String, dynamic> item) {
+    final quantity = item['quantity'];
+    final quantityLabel = quantity == null
+        ? 'مقدار نصب‌شده: نیازمند تأیید'
+        : 'مقدار نصب‌شده: ${quantity.toString()} ${item['unit']}';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 7),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(children: [
+          Icon(item['isCriticalSpare'] == true ? Icons.warning_amber_rounded : Icons.settings_outlined,
+              color: item['isCriticalSpare'] == true ? const Color(0xFFB36B25) : const Color(0xFF607D8B)),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${item['itemCode']}  •  $quantityLabel',
+                style: const TextStyle(fontSize: 10, color: Color(0xFF758A93))),
+            if ((item['usageLocation'] ?? '').toString().isNotEmpty)
+              Text('محل مصرف: ${item['usageLocation']}', style: const TextStyle(fontSize: 10)),
+            if ((item['replacementCondition'] ?? '').toString().isNotEmpty)
+              Text('شرط تعویض: ${item['replacementCondition']}', style: const TextStyle(fontSize: 10)),
+            Text(
+              'وضعیت فنی: ${item['verificationStatus'] == 'NeedsReview' ? 'نیازمند تأیید' : item['verificationStatus']} • اهمیت: ${item['importance']}',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF758A93)),
+            ),
+            if ((item['inventoryItemCode'] ?? '').toString().isEmpty)
+              const Text('اتصال به قلم انبار: برقرار نشده', style: TextStyle(fontSize: 10, color: Color(0xFF9A6B31))),
+          ])),
+          IconButton(onPressed: () => _editBomItem(item: item), icon: const Icon(Icons.edit_outlined)),
+          IconButton(onPressed: () => _deleteBomItem(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+        ]),
+      ),
+    );
+  }
 
   Widget _detailsPane() {
     final asset = _selectedAsset;
@@ -478,7 +500,7 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
               const Expanded(child: Text('BOM — فهرست قطعات و مواد', style: TextStyle(fontWeight: FontWeight.w900))),
               IconButton(onPressed: _bomLoading ? null : () => _editBomItem(), icon: const Icon(Icons.add_circle_outline)),
             ]),
-            const Text('قطعات یدکی و مواد مصرفی با شماره فنی و مقدار؛ این فهرست با زیرتجهیزات اشتباه نمی‌شود.',
+            const Text('قطعات مصرفی و یدکی از زیرتجهیزات مستقل جدا هستند؛ شماره OEM و مقدار نصب‌شده ممکن است تا بررسی پلاک یا کاتالوگ نامشخص بمانند.',
                 style: TextStyle(fontSize: 10, color: Color(0xFF738791), height: 1.5)),
             const SizedBox(height: 7),
             if (_bomLoading) const LinearProgressIndicator()

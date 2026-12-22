@@ -23,7 +23,7 @@ public sealed record UpdateAssetBomItemRequest(
     string Name,
     string? Manufacturer,
     string? ManufacturerPartNumber,
-    decimal Quantity,
+    decimal? Quantity,
     string Unit,
     bool IsCriticalSpare,
     string? Notes,
