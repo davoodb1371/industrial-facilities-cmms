@@ -166,10 +166,24 @@ jobs:
 
           path = Path("android/app/src/main/AndroidManifest.xml")
           source = path.read_text(encoding="utf-8")
-          updated, count = re.subn(r'android:label="[^"]+"', 'android:label="DABERIA - دابریا"', source, count=1)
-          if count != 1:
-              raise SystemExit("Android manifest application label was not found exactly once.")
+          application = re.compile(r"<application\b([^>]*)>")
+          match = application.search(source)
+          if match is None:
+              raise SystemExit("Android manifest has no application element.")
+          attributes = match.group(1)
+          if re.search(r'android:label="[^"]+"', attributes):
+              attributes = re.sub(
+                  r'android:label="[^"]+"',
+                  'android:label="DABERIA - دابریا"',
+                  attributes,
+                  count=1,
+              )
+          else:
+              attributes += ' android:label="DABERIA - دابریا"'
+          updated = source[:match.start(1)] + attributes + source[match.end(1):]
           path.write_text(updated, encoding="utf-8")
+          if 'android:label="DABERIA - دابریا"' not in path.read_text(encoding="utf-8"):
+              raise SystemExit("Could not set DABERIA launcher label.")
           PY
       - name: Prefer Google-hosted Maven Central mirror
         shell: bash

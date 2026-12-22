@@ -5,6 +5,7 @@ using System.Security.Claims;
 using IndustrialFacilities.Api.Data;
 using IndustrialFacilities.Api.Domain.Entities;
 using IndustrialFacilities.Api.Features.Assets;
+using IndustrialFacilities.Api.Features.Onboarding;
 using IndustrialFacilities.Api.Features.Access;
 using IndustrialFacilities.Api.Features.Development;
 using IndustrialFacilities.Api.Features.Forms;
@@ -464,6 +465,10 @@ app.MapGet("/api/v1/info", () =>
     .WithName("ProductInfo");
 
 app.MapAssetRegistryEndpoints();
+app.MapAssetBomEndpoints();
+app.MapAssetEngineeringProposalEndpoints();
+app.MapAssetFormTemplateEndpoints();
+app.MapOnboardingEndpoints();
 app.MapAssetMeterReadingEndpoints();
 app.MapFailureEventEndpoints();
 app.MapAccessManagementEndpoints();

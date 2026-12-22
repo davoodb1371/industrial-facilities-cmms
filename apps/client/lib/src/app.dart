@@ -6,11 +6,10 @@ import 'access_management_page.dart';
 import 'api_client.dart';
 import 'oidc_auth_service.dart';
 import 'asset_registry_page.dart';
+import 'equipment_structure_page.dart';
+import 'onboarding_guide_page.dart';
 import 'dashboard_visuals.dart';
-import 'forms_documents_page.dart';
-import 'preventive_maintenance_page.dart';
 import 'reports_page.dart';
-import 'reference_plant_page.dart';
 import 'work_orders_page.dart';
 
 class AppHomePage extends StatefulWidget {
@@ -29,6 +28,7 @@ class _AppHomePageState extends State<AppHomePage> {
   DateTime? _lastUpdated;
   bool _sessionAvailable = false;
   bool _authBusy = false;
+  bool _onboardingEvaluated = false;
   String? _authError;
   final TextEditingController _issuerController = TextEditingController();
 
@@ -46,6 +46,7 @@ class _AppHomePageState extends State<AppHomePage> {
     if (restored) {
       if (_issuerController.text.trim().isEmpty) _issuerController.text = DemoApiSession.baseUrl;
       await _loadDashboard();
+      await _openOnboardingIfNeeded();
     }
   }
 
@@ -62,6 +63,7 @@ class _AppHomePageState extends State<AppHomePage> {
       if (!mounted) return;
       setState(() => _sessionAvailable = true);
       await _loadDashboard();
+      await _openOnboardingIfNeeded();
     } catch (error) {
       if (mounted) setState(() => _authError = error.toString());
     } finally {
@@ -86,6 +88,7 @@ class _AppHomePageState extends State<AppHomePage> {
       if (!mounted) return;
       setState(() => _sessionAvailable = true);
       await _loadDashboard();
+      await _openOnboardingIfNeeded();
     } catch (error) {
       if (mounted) setState(() => _authError = error.toString());
     } finally {
@@ -93,7 +96,34 @@ class _AppHomePageState extends State<AppHomePage> {
     }
   }
 
+  Future<void> _openOnboardingIfNeeded() async {
+    if (!mounted || !_sessionAvailable || _onboardingEvaluated) return;
+    _onboardingEvaluated = true;
+    try {
+      final setup = await DemoApiSession.client.getOnboardingSetup();
+      if (!mounted) return;
+      final required = (setup['requiredSteps'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toSet();
+      final completed = (setup['completedSteps'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toSet();
+      if (required.any((step) => !completed.contains(step))) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const OnboardingGuidePage(),
+          ),
+        );
+        if (mounted) await _loadDashboard();
+      }
+    } catch (_) {
+      // The guide remains available from the dashboard if the onboarding API is temporarily unavailable.
+      _onboardingEvaluated = false;
+    }
+  }
+
   Future<void> _signOut() async {
+    _onboardingEvaluated = false;
     final serverRevoked = await DemoApiSession.signOut();
     if (!mounted) return;
     setState(() {
@@ -382,7 +412,7 @@ class _AppHomePageState extends State<AppHomePage> {
                                 icon: Icons.event_available_rounded,
                                 accent: const Color(0xFF4779B9),
                                 caption: 'برنامه‌های نزدیک موعد',
-                                onTap: () => _open(context, const PreventiveMaintenancePage()),
+                                onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               DashboardMetricCard(
                                 title: 'اضطراری و اورهال',
@@ -437,18 +467,18 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const AssetRegistryPage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.factory_rounded,
-                                title: 'کارخانه مرجع',
-                                subtitle: 'نصب بانک جامع تجهیزات، PM و فرم‌های آماده',
+                                icon: Icons.account_tree_rounded,
+                                title: 'درخت تجهیزات و BOM',
+                                subtitle: 'ساختار زیرتجهیزات و قطعات هر دارایی',
                                 accent: const Color(0xFF0D7778),
-                                onTap: () => _openReferencePlant(context),
+                                onTap: () => _open(context, const EquipmentStructurePage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.calendar_month_rounded,
-                                title: 'برنامه نگهداری',
-                                subtitle: 'برنامه، سررسید و تولید کار',
+                                icon: Icons.menu_book_rounded,
+                                title: 'راهنمای راه‌اندازی',
+                                subtitle: 'مراحل اجباری سازمان و آموزش شروع کار',
                                 accent: const Color(0xFF4779B9),
-                                onTap: () => _open(context, const PreventiveMaintenancePage()),
+                                onTap: () => _open(context, const OnboardingGuidePage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.assignment_rounded,
@@ -458,28 +488,11 @@ class _AppHomePageState extends State<AppHomePage> {
                                 onTap: () => _open(context, const WorkOrdersPage()),
                               ),
                               _ModuleCard(
-                                icon: Icons.handyman_rounded,
-                                title: 'تعمیرات و اورهال',
-                                subtitle: 'تعمیرات اساسی و توقف برنامه‌ریزی‌شده',
-                                accent: const Color(0xFFB95C52),
-                                onTap: () => _open(
-                                  context,
-                                  const WorkOrdersPage(typeFilter: 'overhaul'),
-                                ),
-                              ),
-                              _ModuleCard(
                                 icon: Icons.analytics_rounded,
                                 title: 'گزارش‌های مدیریتی',
                                 subtitle: 'شاخص‌ها و تحلیل عملکرد',
                                 accent: const Color(0xFF7864A8),
                                 onTap: () => _open(context, const ReportsPage()),
-                              ),
-                              _ModuleCard(
-                                icon: Icons.fact_check_rounded,
-                                title: 'فرم‌های اجرایی و سوابق',
-                                subtitle: 'قالب‌های بازرسی و سرویس، گزارش اجرا و چاپ A4',
-                                accent: const Color(0xFF528A69),
-                                onTap: () => _open(context, const FormsDocumentsPage()),
                               ),
                               _ModuleCard(
                                 icon: Icons.admin_panel_settings_rounded,
@@ -502,13 +515,6 @@ class _AppHomePageState extends State<AppHomePage> {
           ),
         ),
       );
-
-  Future<void> _openReferencePlant(BuildContext context) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ReferencePlantPage()),
-    );
-    if (mounted) await _loadDashboard();
-  }
 
   Widget _emptyPlantSetupCard(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
@@ -548,7 +554,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'بانک تجهیزات این کارخانه هنوز راه‌اندازی نشده است',
+                        'تجهیزات واقعی کارخانه را ثبت کنید',
                         style: TextStyle(
                           color: Color(0xFF173F4B),
                           fontWeight: FontWeight.w900,
@@ -557,7 +563,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'برای شروع، بسته کارخانه مرجع را نصب و خانواده‌های موردنیاز را انتخاب کن.',
+                        'از سایت و دارایی‌های واقعی خود شروع کنید. برنامه‌های PM و بازرسی فقط هنگام تعریف هر تجهیز به‌صورت پیشنهاد قابل انتخاب و ویرایش نمایش داده می‌شوند.',
                         style: TextStyle(
                           color: Color(0xFF718790),
                           fontSize: 11,
@@ -574,17 +580,16 @@ class _AppHomePageState extends State<AppHomePage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _SetupCountChip(value: '۱۲', label: 'خانواده تجهیز'),
-                _SetupCountChip(value: '۵۶', label: 'نوع تجهیز'),
-                _SetupCountChip(value: '۶۰', label: 'دارایی نمونه'),
-                _SetupCountChip(value: '۷۰', label: 'فرم آماده'),
+                _SetupCountChip(value: '۱', label: 'شناسنامه واقعی'),
+                _SetupCountChip(value: '۲', label: 'درخت و BOM'),
+                _SetupCountChip(value: '۳', label: 'پیشنهاد انتخابی'),
               ],
             ),
             const SizedBox(height: 15),
             FilledButton.icon(
-              onPressed: () => _openReferencePlant(context),
+              onPressed: () => _open(context, const AssetRegistryPage()),
               icon: const Icon(Icons.playlist_add_check_circle_rounded),
-              label: const Text('راه‌اندازی کارخانه و افزودن تجهیزات'),
+              label: const Text('شروع با تعریف تجهیزات واقعی'),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF0D7778),
                 foregroundColor: Colors.white,
@@ -593,7 +598,7 @@ class _AppHomePageState extends State<AppHomePage> {
             ),
             const SizedBox(height: 7),
             const Text(
-              'اطلاعات نمونه جایگزین شناسنامه واقعی نیست؛ نصب، غیرمخرب و قابل تکرار است و داده‌های فعلی را حذف نمی‌کند.',
+              'هیچ تجهیز یا برنامه نمونه‌ای خودکار به کارخانه اضافه نمی‌شود. انتخاب و تأیید هر پیشنهاد با مسئول برنامه‌ریزی است.',
               style: TextStyle(
                 color: Color(0xFF899BA2),
                 fontSize: 10,

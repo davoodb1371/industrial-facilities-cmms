@@ -134,6 +134,7 @@ public static class ReferencePlantEndpoints
 
     private static async Task<IResult> InstallAssetMaintenanceLibraryAsync(
         Guid assetId,
+        InstallAssetMaintenanceRequest request,
         FacilitiesDbContext db,
         RequestActor actor,
         HttpContext httpContext,
@@ -180,14 +181,57 @@ public static class ReferencePlantEndpoints
         if (equipmentDefinition is null)
             return Results.Conflict(new { error = "برای این نوع تجهیز، الگوی تناوب نگهداری هنوز تعریف نشده است." });
 
-        var cadences = GetCadences(equipmentDefinition).ToArray();
-        if (cadences.Length == 0)
-            return Results.Conflict(new { error = "برای این نوع تجهیز هیچ برنامه دوره‌ای تعریف نشده است." });
+        var availableCadences = GetCadences(equipmentDefinition).ToArray();
+        var availablePlanCodes = availableCadences.Select(item => item.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var requestedPlanCodes = request.PlanCodes is null
+            ? availablePlanCodes
+            : request.PlanCodes.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknownPlanCodes = requestedPlanCodes.Where(value => !availablePlanCodes.Contains(value)).ToArray();
+        if (unknownPlanCodes.Length > 0)
+            return Results.BadRequest(new { error = "کد برنامه مرجع نامعتبر است: " + string.Join(", ", unknownPlanCodes) });
+
+        var cadences = availableCadences.Where(item => requestedPlanCodes.Contains(item.Code)).ToArray();
+        var availableFormDefinitions = GetFormDefinitions([typeDefinition])
+            .GroupBy(item => item.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var requestedFormCodes = request.FormCodes is null
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : request.FormCodes.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknownFormCodes = requestedFormCodes
+            .Where(value => !availableFormDefinitions.ContainsKey(value)).ToArray();
+        if (unknownFormCodes.Length > 0)
+            return Results.BadRequest(new { error = "کد قالب مرجع نامعتبر است: " + string.Join(", ", unknownFormCodes) });
+
+        var overrideList = request.PlanOverrides ?? [];
+        var overrideDuplicates = overrideList
+            .GroupBy(item => item.Code?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key).ToArray();
+        if (overrideDuplicates.Length > 0)
+            return Results.BadRequest(new { error = "برای یک برنامه بیش از یک ویرایش ارسال شده است: " + string.Join(", ", overrideDuplicates) });
+
+        var planOverrides = overrideList.ToDictionary(
+            item => item.Code?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+        var invalidOverrides = planOverrides.Values
+            .Where(item => string.IsNullOrWhiteSpace(item.Code) ||
+                           !requestedPlanCodes.Contains(item.Code.Trim()) ||
+                           (item.Title is not null && (string.IsNullOrWhiteSpace(item.Title) || item.Title.Trim().Length > 160)) ||
+                           (item.Frequency.HasValue && !Enum.IsDefined(item.Frequency.Value)) ||
+                           (item.IntervalValue.HasValue && item.IntervalValue.Value is < 1 or > 1200) ||
+                           (item.LeadTimeDays.HasValue && item.LeadTimeDays.Value is < 0 or > 3650))
+            .Select(item => item.Code ?? string.Empty).ToArray();
+        if (invalidOverrides.Length > 0)
+            return Results.BadRequest(new { error = "ویرایش یکی از برنامه‌ها معتبر نیست: " + string.Join(", ", invalidOverrides) });
+
+        var requiredFormCodes = cadences.Select(item => item.FormCode)
+            .Concat(requestedFormCodes).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (cadences.Length == 0 && requiredFormCodes.Count == 0)
+            return Results.BadRequest(new { error = "حداقل یک برنامه یا قالب مرجع باید انتخاب شود." });
 
         var today = PlantToday(site.TimeZoneId);
-        var requiredFormCodes = cadences.Select(x => x.FormCode)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
@@ -198,51 +242,66 @@ public static class ReferencePlantEndpoints
         var existingForms = await db.ControlledFormTemplates
             .Where(x => x.TenantId == actor.TenantId)
             .ToListAsync(cancellationToken);
-        var definitionsByCode = GetFormDefinitions([typeDefinition])
-            .Where(x => requiredFormCodes.Contains(x.Code))
-            .GroupBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
+        var definitionsByCode = availableFormDefinitions
+            .Where(entry => requiredFormCodes.Contains(entry.Key))
+            .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         var activeFormByCode = new Dictionary<string, ControlledFormTemplate>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var formCode in requiredFormCodes)
         {
+            var assetFormCode = BuildAssetFormCode(asset.Id, formCode);
             var active = existingForms
-                .Where(x => x.IsActive && string.Equals(x.Code, formCode, StringComparison.OrdinalIgnoreCase))
+                .Where(x => x.IsActive && string.Equals(x.Code, assetFormCode, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(x => x.Version)
                 .FirstOrDefault();
-            if (active is not null)
+            if (active is null)
             {
-                activeFormByCode[formCode] = active;
-                continue;
+                if (!definitionsByCode.TryGetValue(formCode, out var definition))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Results.Conflict(new { error = "قالب استاندارد «" + formCode + "» در کتابخانه موجود نیست؛ نصب کامل نشد." });
+                }
+                var versions = existingForms
+                    .Where(x => string.Equals(x.Code, assetFormCode, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                active = new ControlledFormTemplate
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = actor.TenantId,
+                    Code = assetFormCode,
+                    Title = definition.Title,
+                    Category = definition.Category,
+                    Description = definition.Description,
+                    Version = versions.Count == 0 ? 1 : versions.Max(x => x.Version) + 1,
+                    SchemaJson = BuildFormSchema(definition.Fields),
+                    IsActive = true,
+                    CreatedAtUtc = now,
+                    CreatedByUserId = actor.UserId
+                };
+                db.ControlledFormTemplates.Add(active);
+                existingForms.Add(active);
+                formsCreated++;
             }
-
-            if (!definitionsByCode.TryGetValue(formCode, out var definition))
+            activeFormByCode[formCode] = active;
+            var linked = await db.AssetFormTemplateLinks.AnyAsync(
+                link => link.TenantId == actor.TenantId &&
+                        link.AssetId == asset.Id &&
+                        link.FormTemplateId == active.Id,
+                cancellationToken);
+            if (!linked)
             {
-                await transaction.RollbackAsync(cancellationToken);
-                return Results.Conflict(new { error = "قالب استاندارد «" + formCode + "» در کتابخانه موجود نیست؛ نصب کامل نشد." });
+                db.AssetFormTemplateLinks.Add(new AssetFormTemplateLink
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = actor.TenantId,
+                    SiteId = asset.SiteId,
+                    AssetId = asset.Id,
+                    FormTemplateId = active.Id,
+                    CreatedAtUtc = now,
+                    CreatedByUserId = actor.UserId,
+                    Version = 1
+                });
             }
-
-            var versions = existingForms
-                .Where(x => string.Equals(x.Code, formCode, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            var template = new ControlledFormTemplate
-            {
-                Id = Guid.NewGuid(),
-                TenantId = actor.TenantId,
-                Code = definition.Code,
-                Title = definition.Title,
-                Category = definition.Category,
-                Description = definition.Description,
-                Version = versions.Count == 0 ? 1 : versions.Max(x => x.Version) + 1,
-                SchemaJson = BuildFormSchema(definition.Fields),
-                IsActive = true,
-                CreatedAtUtc = now,
-                CreatedByUserId = actor.UserId
-            };
-            db.ControlledFormTemplates.Add(template);
-            existingForms.Add(template);
-            activeFormByCode[formCode] = template;
-            formsCreated++;
         }
 
         var planCodePrefix = "RFPM-" + asset.Code + "-";
@@ -260,14 +319,20 @@ public static class ReferencePlantEndpoints
                 skippedExisting++;
                 continue;
             }
-
-            var dueOn = cadence.GetFirstDueDate(today);
+            planOverrides.TryGetValue(cadence.Code, out var planOverride);
+            var frequency = planOverride?.Frequency ?? cadence.Frequency;
+            var intervalValue = planOverride?.IntervalValue ?? cadence.IntervalValue;
+            var leadTimeDays = planOverride?.LeadTimeDays ?? cadence.LeadTimeDays;
+            var title = string.IsNullOrWhiteSpace(planOverride?.Title) ? cadence.Title : planOverride.Title.Trim();
+            var dueOn = planOverride?.Frequency.HasValue == true || planOverride?.IntervalValue.HasValue == true
+                ? AddInterval(today, frequency, intervalValue)
+                : cadence.GetFirstDueDate(today);
             var linkedForm = activeFormByCode[cadence.FormCode];
             var description =
                 "دامنه پیشنهادی: " + GetTaskScope(equipmentDefinition, cadence) +
-                " فرم اجرایی: " + linkedForm.Code + " نسخه " + linkedForm.Version + ". " +
-                "این برنامه از کتابخانه مرجع نوع تجهیز ساخته شده و به شناسنامه واقعی " +
-                asset.Code + " متصل است. پیش از اجرا، تناوب، حدود پذیرش، ابزار، قطعات، OEM و صلاحیت اجراکننده باید توسط مسئول فنی سایت تأیید شوند." +
+                " فرم اختصاصی تجهیز: " + linkedForm.Code + " نسخه " + linkedForm.Version + ". " +
+                "این برنامه از کتابخانه مرجع ساخته شده و به شناسنامه واقعی " +
+                asset.Code + " متصل است. تناوب و محدوده باید توسط مسئول فنی سایت تأیید شوند." +
                 (cadence.IsOverhaulReview
                     ? " این مورد فقط بازنگری مهندسی دامنه اورهال است، نه الزام به اورهال در این فاصله."
                     : string.Empty);
@@ -280,14 +345,14 @@ public static class ReferencePlantEndpoints
                 AssetId = asset.Id,
                 FormTemplateId = linkedForm.Id,
                 Code = planCode,
-                Title = cadence.Title + " — " + asset.Name,
+                Title = title + " — " + asset.Name,
                 Description = description,
-                Frequency = cadence.Frequency,
-                IntervalValue = cadence.IntervalValue,
+                Frequency = frequency,
+                IntervalValue = intervalValue,
                 AnchorDayOfMonth = dueOn.Day,
                 AnchorIsMonthEnd = dueOn.Day == DateTime.DaysInMonth(dueOn.Year, dueOn.Month),
                 NextDueOn = dueOn,
-                LeadTimeDays = cadence.LeadTimeDays,
+                LeadTimeDays = leadTimeDays,
                 AutoGenerateWorkOrder = false,
                 IsActive = true,
                 CreatedAtUtc = now,
@@ -338,6 +403,24 @@ public static class ReferencePlantEndpoints
             cadences.Length, requiredFormCodes.Count,
             "برنامه‌ها و فرم‌ها فقط به تجهیز انتخاب‌شده متصل شدند؛ هیچ تجهیز نمونه‌ای ایجاد نشد. تناوب و معیارهای پذیرش باید توسط مسئول فنی و بر اساس OEM و مقررات سایت تأیید شوند."));
     }
+
+    private static string BuildAssetFormCode(Guid assetId, string referenceFormCode)
+    {
+        var assetToken = assetId.ToString("N")[..10].ToUpperInvariant();
+        var suffix = referenceFormCode.Trim().ToUpperInvariant();
+        if (suffix.Length > 28) suffix = suffix[..28];
+        return "A" + assetToken + "-" + suffix;
+    }
+
+    private static DateOnly AddInterval(DateOnly today, MaintenanceFrequency frequency, int intervalValue) =>
+        frequency switch
+        {
+            MaintenanceFrequency.Days => today.AddDays(intervalValue),
+            MaintenanceFrequency.Weeks => today.AddDays(checked(intervalValue * 7)),
+            MaintenanceFrequency.Months => today.AddMonths(intervalValue),
+            MaintenanceFrequency.Years => today.AddYears(intervalValue),
+            _ => throw new ArgumentOutOfRangeException(nameof(frequency))
+        };
 
     private static DateOnly PlantToday(string? timeZoneId)
     {
@@ -1194,6 +1277,18 @@ public sealed record ReferencePlantInstallRequest(
     string[]? FamilyCodes,
     bool IncludeMaintenancePlans = true,
     bool IncludeForms = true);
+
+public sealed record InstallAssetMaintenanceRequest(
+    string[]? PlanCodes = null,
+    string[]? FormCodes = null,
+    ReferencePlanOverride[]? PlanOverrides = null);
+
+public sealed record ReferencePlanOverride(
+    string Code,
+    string? Title = null,
+    MaintenanceFrequency? Frequency = null,
+    int? IntervalValue = null,
+    int? LeadTimeDays = null);
 
 public sealed record ReferenceAssetMaintenanceInstallResponse(
     Guid AssetId,

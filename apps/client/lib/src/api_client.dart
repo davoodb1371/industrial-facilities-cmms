@@ -450,12 +450,106 @@ class PreventiveMaintenanceApiClient {
       _getList('/api/v1/preventive-maintenance/assets');
 
   Future<Map<String, dynamic>> installStandardMaintenanceForAsset(
-    String assetId,
-  ) async => _asMap(await _request(
+    String assetId, {
+    List<String>? planCodes,
+    List<String>? formCodes,
+    List<Map<String, dynamic>>? planOverrides,
+  }) async => _asMap(await _request(
         'POST',
         '/api/v1/reference-plant/assets/' + assetId + '/install-maintenance',
-        body: const {},
+        body: {
+          if (planCodes != null) 'planCodes': planCodes,
+          if (formCodes != null) 'formCodes': formCodes,
+          if (planOverrides != null) 'planOverrides': planOverrides,
+        },
       ));
+
+  Future<Map<String, dynamic>> getOnboardingSetup() async =>
+      _asMap(await _request('GET', '/api/v1/onboarding/setup'));
+
+  Future<Map<String, dynamic>> saveOnboardingPolicy(
+    List<String> requiredSteps,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/onboarding/policy',
+        body: {'requiredSteps': requiredSteps},
+      ));
+
+  Future<Map<String, dynamic>> saveOnboardingProgress(
+    List<String> completedSteps,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/onboarding/progress',
+        body: {'completedSteps': completedSteps},
+      ));
+
+  Future<List<Map<String, dynamic>>> listAssetBomItems(String assetId) =>
+      _getList('/api/v1/assets/' + assetId + '/bom');
+
+  Future<Map<String, dynamic>> getAssetEngineeringProposal(String assetId) async =>
+      _asMap(await _request('GET', '/api/v1/assets/' + assetId + '/engineering-proposal'));
+
+  Future<Map<String, dynamic>> applyAssetEngineeringProposal(
+    String assetId, {
+    required int expectedParentVersion,
+    required List<String> confirmedSubassemblyKeys,
+    required List<String> bomItemCodes,
+  }) async => _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/engineering-proposal/apply',
+        body: {
+          'expectedParentVersion': expectedParentVersion,
+          'confirmedSubassemblyKeys': confirmedSubassemblyKeys,
+          'bomItemCodes': bomItemCodes,
+        },
+      ));
+
+  Future<Map<String, dynamic>> createAssetBomItem(
+    String assetId,
+    Map<String, dynamic> body,
+  ) async => _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/bom',
+        body: body,
+      ));
+
+  Future<Map<String, dynamic>> updateAssetBomItem(
+    String assetId,
+    String itemId,
+    Map<String, dynamic> body,
+  ) async => _asMap(await _request(
+        'PUT',
+        '/api/v1/assets/' + assetId + '/bom/' + itemId,
+        body: body,
+      ));
+
+  Future<void> deleteAssetBomItem(
+    String assetId,
+    String itemId,
+    int expectedVersion,
+  ) async {
+    await _request(
+      'DELETE',
+      '/api/v1/assets/' + assetId + '/bom/' + itemId,
+      body: {'expectedVersion': expectedVersion},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> listAssetFormTemplates(String assetId) =>
+      _getList('/api/v1/assets/' + assetId + '/forms');
+
+  Future<Map<String, dynamic>> attachAssetFormTemplate(String assetId, String formTemplateId) async =>
+      _asMap(await _request('POST', '/api/v1/assets/' + assetId + '/forms',
+          body: {'formTemplateId': formTemplateId}));
+
+  Future<Map<String, dynamic>> updateAssetFormTemplate(
+    String assetId, String formTemplateId, Map<String, dynamic> body,
+  ) async => _asMap(await _request(
+        'PUT', '/api/v1/assets/' + assetId + '/forms/' + formTemplateId, body: body));
+
+  Future<void> detachAssetFormTemplate(String assetId, String formTemplateId) async {
+    await _request('DELETE', '/api/v1/assets/' + assetId + '/forms/' + formTemplateId);
+  }
 
   Future<List<Map<String, dynamic>>> listSites() =>
       _getList('/api/v1/sites');

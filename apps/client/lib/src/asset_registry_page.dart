@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'asset_workbench_page.dart';
 import 'api_client.dart';
-import 'equipment_starter_catalog.dart';
+import 'equipment_structure_page.dart';
 
 class AssetRegistryPage extends StatefulWidget {
-  const AssetRegistryPage({super.key});
+  const AssetRegistryPage({super.key, this.initialParentAssetId});
+
+  final String? initialParentAssetId;
 
   @override
   State<AssetRegistryPage> createState() => _AssetRegistryPageState();
@@ -411,92 +413,6 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       _message('نوع تجهیز و الگوی مشخصات فنی آن ثبت شد.');
     } catch (error) {
       _message(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _installStarterCatalog() async {
-    final api = _api;
-    if (api == null) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('افزودن کتابخانه پایه تجهیزات'),
-          content: const Text(
-            'خانواده‌ها و انواع رایج تجهیزات صنعتی همراه با فیلدهای اختصاصی به بانک این سازمان افزوده می‌شوند. داده‌های موجود تغییر نمی‌کنند و موارد تکراری رد می‌شوند.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('انصراف'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('افزودن کتابخانه'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirm != true || !mounted) return;
-
-    var addedFamilies = 0;
-    var addedTypes = 0;
-    var skippedTypes = 0;
-    setState(() => _loading = true);
-    try {
-      final families = await api.listAssetFamilies();
-      for (final group in industrialEquipmentStarterCatalog) {
-        final familyCode = group['code'].toString();
-        Map<String, dynamic>? family;
-        for (final item in families) {
-          if (item['code'].toString().toUpperCase() == familyCode.toUpperCase()) {
-            family = item;
-            break;
-          }
-        }
-        if (family == null) {
-          family = await api.createAssetFamily({
-            'code': familyCode,
-            'name': group['name'],
-            'description': group['description'],
-          });
-          families.add(family);
-          addedFamilies++;
-        }
-
-        final familyId = family['id'].toString();
-        final existingTypes = await api.listAssetTypes(familyId);
-        for (final rawType in group['types'] as List) {
-          final type = Map<String, dynamic>.from(rawType as Map);
-          final typeCode = type['code'].toString();
-          if (existingTypes.any(
-            (item) => item['code'].toString().toUpperCase() == typeCode.toUpperCase(),
-          )) {
-            skippedTypes++;
-            continue;
-          }
-          await api.createAssetType(familyId, {
-            'code': typeCode,
-            'name': type['name'],
-            'description': type['description'],
-            'specificationSchema': {'fields': type['fields']},
-          });
-          addedTypes++;
-        }
-      }
-      await _load();
-      _message(
-        'کتابخانه آماده شد: $addedFamilies خانواده و $addedTypes نوع جدید؛ $skippedTypes نوع تکراری رد شد.',
-      );
-    } catch (error) {
-      _message(
-        'موارد ثبت‌شده حفظ شده‌اند. برای افزودن موارد باقی‌مانده دوباره اجرا کنید. ' +
-            _errorText(error),
-      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1147,7 +1063,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     query.dispose();
     if (selected == null || !mounted) return;
     if (selected['manual'] == true) {
-      await _createAsset();
+      await _createAsset(initialParentAssetId: widget.initialParentAssetId);
       return;
     }
 
@@ -1173,7 +1089,69 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       initialTypeId: selection['typeId'],
       suggestedName: selected['name'].toString(),
       installStandardMaintenanceAfterCreate: selected['hasStandardMaintenance'] == true,
+      suggestedMaintenance: (selected['suggestedMaintenance'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(),
+      suggestedForms: (selected['suggestedForms'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(),
+      initialParentAssetId: widget.initialParentAssetId,
     );
+  }
+
+  Future<Map<String, dynamic>?> _editReferencePlan(Map<String, dynamic> current) async {
+    final title = TextEditingController(text: current['title']?.toString() ?? '');
+    final interval = TextEditingController(text: current['intervalValue']?.toString() ?? '1');
+    final lead = TextEditingController(text: current['leadTimeDays']?.toString() ?? '0');
+    var frequency = current['frequency']?.toString() ?? 'months';
+    final value = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('ویرایش برنامه پیشنهادی'),
+            content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان برنامه *')),
+              DropdownButtonFormField<String>(
+                initialValue: frequency,
+                decoration: const InputDecoration(labelText: 'واحد تناوب'),
+                items: const [
+                  DropdownMenuItem(value: 'days', child: Text('روز')),
+                  DropdownMenuItem(value: 'weeks', child: Text('هفته')),
+                  DropdownMenuItem(value: 'months', child: Text('ماه')),
+                  DropdownMenuItem(value: 'years', child: Text('سال')),
+                ],
+                onChanged: (value) { if (value != null) setDialogState(() => frequency = value); },
+              ),
+              TextField(controller: interval, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'تکرار هر چند واحد *')),
+              TextField(controller: lead, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'هشدار چند روز قبل از سررسید')),
+              const Text('این ویرایش فقط برای تجهیز جاری اعمال می‌شود؛ تناوب نهایی باید با مسئول فنی تأیید شود.',
+                  style: TextStyle(fontSize: 11, height: 1.5)),
+            ])),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+              FilledButton(onPressed: () {
+                final n = int.tryParse(interval.text.trim());
+                final l = int.tryParse(lead.text.trim());
+                if (title.text.trim().isEmpty || n == null || n < 1 || n > 1200 ||
+                    l == null || l < 0 || l > 3650) return;
+                Navigator.pop(dialogContext, {
+                  'title': title.text.trim(), 'frequency': frequency,
+                  'intervalValue': n, 'leadTimeDays': l, 'isEdited': true,
+                });
+              }, child: const Text('ثبت ویرایش')),
+            ],
+          ),
+        ),
+      ),
+    );
+    title.dispose();
+    interval.dispose();
+    lead.dispose();
+    return value;
   }
 
   Future<void> _createAsset({
@@ -1181,6 +1159,9 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     String? initialTypeId,
     String? suggestedName,
     bool installStandardMaintenanceAfterCreate = false,
+    List<Map<String, dynamic>> suggestedMaintenance = const [],
+    List<Map<String, dynamic>> suggestedForms = const [],
+    String? initialParentAssetId,
   }) async {
     final api = _api;
     if (api == null) {
@@ -1215,12 +1196,19 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final specificationControllers = <String, TextEditingController>{};
     final booleanValues = <String, bool>{};
     final enumValues = <String, String?>{};
-    var siteId = _sites.first['id'].toString();
+    Map<String, dynamic>? initialParent;
+    for (final item in _assets) {
+      if (item['id'].toString() == initialParentAssetId) {
+        initialParent = item;
+        break;
+      }
+    }
+    var siteId = initialParent?['siteId']?.toString() ?? _sites.first['id'].toString();
     var locations = _locations
         .where((location) => location['siteId'].toString() == siteId)
         .toList();
     String? functionalLocationId;
-    String? parentAssetId;
+    String? parentAssetId = initialParent?['id']?.toString();
     var criticality = 'medium';
     var status = 'inService';
     var loadingTypes = false;
@@ -1631,46 +1619,175 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           return;
         }
 
-        final installPackage = await showDialog<bool>(
+        final planSelection = <String, bool>{
+          for (final item in suggestedMaintenance) item['code'].toString(): true,
+        };
+        final formSelection = <String, bool>{
+          for (final item in suggestedForms) item['code'].toString(): true,
+        };
+        final planDrafts = <String, Map<String, dynamic>>{
+          for (final item in suggestedMaintenance)
+            item['code'].toString(): {
+              'title': item['title']?.toString() ?? '',
+              'frequency': item['frequency']?.toString() ?? 'months',
+              'intervalValue': (item['intervalValue'] as num?)?.toInt() ?? 1,
+              'leadTimeDays': (item['leadTimeDays'] as num?)?.toInt() ?? 0,
+              'isEdited': false,
+            },
+        };
+        List<Map<String, dynamic>> collectPlanOverrides(List<String> codes) {
+          final overrides = <Map<String, dynamic>>[];
+          for (final code in codes) {
+            final draft = planDrafts[code];
+            Map<String, dynamic>? source;
+            for (final item in suggestedMaintenance) {
+              if (item['code'].toString() == code) { source = item; break; }
+            }
+            if (draft == null || source == null || draft['isEdited'] != true) continue;
+            final result = <String, dynamic>{'code': code};
+            if (draft['title'] != source['title']) result['title'] = draft['title'];
+            if (draft['frequency'] != source['frequency']) result['frequency'] = draft['frequency'];
+            if ((draft['intervalValue'] as num).toInt() !=
+                ((source['intervalValue'] as num?)?.toInt() ?? 1)) {
+              result['intervalValue'] = draft['intervalValue'];
+            }
+            if ((draft['leadTimeDays'] as num).toInt() !=
+                ((source['leadTimeDays'] as num?)?.toInt() ?? 0)) {
+              result['leadTimeDays'] = draft['leadTimeDays'];
+            }
+            if (result.length > 1) overrides.add(result);
+          }
+          return overrides;
+        }
+
+        final packageChoice = await showDialog<Map<String, dynamic>>(
           context: context,
-          builder: (dialogContext) => Directionality(
-            textDirection: TextDirection.rtl,
-            child: AlertDialog(
-              title: const Text('بسته نگهداری مرجع را اضافه کنم؟'),
-              content: Text(
-                'برای «${body['name']}» می‌توان برنامه‌های PM و فرم‌های اجرایی مرتبط با نوع ${suggestedName ?? 'تجهیز'} را از کتابخانه مرجع نصب کرد. این کار هیچ دستورکاری صادر نمی‌کند؛ تناوب‌ها و حدود پذیرش باید پیش از اجرا با دفترچه OEM و شرایط کارخانه تأیید شوند.',
-                style: const TextStyle(height: 1.7),
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Text('پیشنهادهای مرجع برای این تجهیز'),
+                content: SizedBox(
+                  width: 620,
+                  height: 520,
+                  child: ListView(
+                    children: [
+                      Text(
+                        'برای «${body['name']}» الگوهای متناسب با نوع تجهیز پیشنهاد شده‌اند. هیچ برنامه‌ای خودکار نصب نمی‌شود؛ همه یا موارد منتخب را بارگذاری کنید.',
+                        style: const TextStyle(height: 1.7),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text('برنامه‌های نگهداری پیشنهادی',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                      if (suggestedMaintenance.isEmpty)
+                        const Text('برنامه مرجعی برای این نوع تعریف نشده است.'),
+                      for (final item in suggestedMaintenance)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: planSelection[item['code'].toString()] ?? false,
+                          title: Text(planDrafts[item['code'].toString()]?['title']?.toString() ?? item['title'].toString()),
+                          subtitle: Text(
+                            '${planDrafts[item['code'].toString()]?['intervalValue'] ?? 1} '
+                            '${_referenceFrequencyLabel(planDrafts[item['code'].toString()]?['frequency'] ?? item['frequency'])}'
+                            '${item['isOverhaulReview'] == true ? ' • بازنگری مهندسی اورهال' : ''}'
+                            '${planDrafts[item['code'].toString()]?['isEdited'] == true ? ' • ویرایش شده' : ''}',
+                          ),
+                          secondary: IconButton(
+                            tooltip: 'ویرایش عنوان و تناوب',
+                            icon: const Icon(Icons.tune_rounded),
+                            onPressed: () async {
+                              final code = item['code'].toString();
+                              final changed = await _editReferencePlan(planDrafts[code]!);
+                              if (changed != null) setDialogState(() => planDrafts[code] = changed);
+                            },
+                          ),
+                          onChanged: (value) => setDialogState(
+                            () => planSelection[item['code'].toString()] = value == true,
+                          ),
+                        ),
+                      const Divider(),
+                      const Text('قالب‌های بازرسی و اجرایی',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                      if (suggestedForms.isEmpty)
+                        const Text('قالب مرجعی برای این نوع تعریف نشده است.'),
+                      for (final item in suggestedForms)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: formSelection[item['code'].toString()] ?? false,
+                          title: Text(item['title'].toString()),
+                          subtitle: Text(item['category']?.toString() ?? 'قالب اجرایی'),
+                          onChanged: (value) => setDialogState(
+                            () => formSelection[item['code'].toString()] = value == true,
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'قالب‌ها و برنامه‌ها به همین تجهیز اختصاص داده می‌شوند. هیچ دستورکاری صادر نمی‌شود؛ تناوب و معیارها باید با شرایط واقعی سایت تأیید شوند.',
+                        style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF8A6B36)),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('فعلاً بعداً'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      final plans = suggestedMaintenance.map((x) => x['code'].toString()).toList();
+                      final forms = suggestedForms.map((x) => x['code'].toString()).toList();
+                      Navigator.pop(dialogContext, {
+                        'planCodes': plans, 'formCodes': forms,
+                        'planOverrides': collectPlanOverrides(plans),
+                      });
+                    },
+                    child: const Text('بارگذاری همه'),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      final plans = planSelection.entries.where((x) => x.value).map((x) => x.key).toList();
+                      final forms = formSelection.entries.where((x) => x.value).map((x) => x.key).toList();
+                      if (plans.isEmpty && forms.isEmpty) return;
+                      Navigator.pop(dialogContext, {
+                        'planCodes': plans, 'formCodes': forms,
+                        'planOverrides': collectPlanOverrides(plans),
+                      });
+                    },
+                    child: const Text('بارگذاری موارد انتخاب‌شده'),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('فعلاً نه'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('نصب برنامه‌ها و فرم‌های مرجع'),
-                ),
-              ],
             ),
           ),
         );
 
-        if (installPackage == true && mounted) {
+        if (packageChoice != null && mounted) {
           setState(() => _loading = true);
           try {
-            final result = await api.installStandardMaintenanceForAsset(assetId);
+            final planCodes = (packageChoice['planCodes'] as List? ?? const [])
+                .map((value) => value.toString()).toList();
+            final formCodes = (packageChoice['formCodes'] as List? ?? const [])
+                .map((value) => value.toString()).toList();
+            final planOverrides = (packageChoice['planOverrides'] as List? ?? const [])
+                .map((value) => Map<String, dynamic>.from(value as Map)).toList();
+            final result = await api.installStandardMaintenanceForAsset(
+              assetId,
+              planCodes: planCodes,
+              formCodes: formCodes,
+              planOverrides: planOverrides,
+            );
             final plansCreated = (result['plansCreated'] as num?)?.toInt() ?? 0;
             final formsCreated = (result['formsCreated'] as num?)?.toInt() ?? 0;
             final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
             _message(
-              'بسته مرجع نصب شد: $plansCreated برنامه PM و $formsCreated قالب اجرایی؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است. تناوب و دستورالعمل را مسئول فنی تأیید کند.',
+              'موارد انتخابی به تجهیز افزوده شد: $plansCreated برنامه و $formsCreated قالب؛ $skipped مورد تکراری رد شد. هیچ دستورکاری صادر نشده است.',
             );
             await _load();
           } catch (error) {
-            _message(
-              'شناسنامه تجهیز ثبت شده، اما نصب بسته مرجع انجام نشد. از صفحه تجهیز دوباره تلاش کنید. ' +
-                  _errorText(error),
-            );
+            _message('تجهیز ثبت شد، اما دریافت الگوها انجام نشد: ' + _errorText(error));
           } finally {
             if (mounted) setState(() => _loading = false);
           }
@@ -1801,7 +1918,11 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   if (value == 'manualAsset') _createAsset();
                   if (value == 'family') _createFamily();
                   if (value == 'type') _createType();
-                  if (value == 'catalog') _installStarterCatalog();
+                  if (value == 'structure') {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(builder: (_) => const EquipmentStructurePage()),
+                    ).then((_) => _load());
+                  }
                   if (value == 'location') _createFunctionalLocation();
                 },
                 itemBuilder: (context) => const [
@@ -1838,10 +1959,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     ),
                   ),
                   PopupMenuItem(
-                    value: 'catalog',
+                    value: 'structure',
                     child: ListTile(
-                      leading: Icon(Icons.post_add),
-                      title: Text('افزودن کتابخانه پایه تجهیزات'),
+                      leading: Icon(Icons.account_tree_outlined),
+                      title: Text('درخت تجهیزات و BOM'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),

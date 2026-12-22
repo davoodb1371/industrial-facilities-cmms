@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'api_client.dart';
+import 'equipment_structure_page.dart';
 
 Future<void> showWorkOrderPrintPreview(
   BuildContext context, {
@@ -42,6 +43,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _templates = [];
+  List<Map<String, dynamic>> _referenceTemplates = [];
+  Set<String> _assetLinkedTemplateIds = {};
   List<Map<String, dynamic>> _submissions = [];
   bool _loading = false;
   String? _error;
@@ -79,16 +82,32 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         api.listWorkOrders(assetId: _assetId),
         api.listFormTemplates(),
         api.listFormSubmissions(assetId: _assetId),
+        api.listAssetFormTemplates(_assetId),
       ]);
       if (!mounted) return;
       final assetPlans = results[0]
           .where((item) => item['assetId'].toString() == _assetId)
           .toList()
         ..sort((a, b) => a['nextDueOn'].toString().compareTo(b['nextDueOn'].toString()));
+      final catalogTemplates = results[2];
+      final linkedTemplates = results[4];
+      final visibleIds = <String>{
+        ...linkedTemplates.map((item) => item['id'].toString()),
+        ...assetPlans.map((plan) => plan['formTemplateId']?.toString())
+            .whereType<String>().where((value) => value.isNotEmpty),
+      };
+      final byId = <String, Map<String, dynamic>>{
+        for (final item in catalogTemplates)
+          if (visibleIds.contains(item['id'].toString())) item['id'].toString(): item,
+        for (final item in linkedTemplates) item['id'].toString(): item,
+      };
       setState(() {
         _plans = assetPlans;
         _orders = results[1];
-        _templates = results[2];
+        _referenceTemplates = catalogTemplates;
+        _assetLinkedTemplateIds = linkedTemplates.map((item) => item['id'].toString()).toSet();
+        _templates = byId.values.toList()
+          ..sort((a, b) => a['title'].toString().compareTo(b['title'].toString()));
         _submissions = results[3];
       });
     } catch (error) {
@@ -1107,6 +1126,108 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         ),
       );
 
+  Future<void> _editPlan(Map<String, dynamic> plan) async {
+    final api = _api;
+    if (api == null) return;
+    final code = TextEditingController(text: plan['code']?.toString() ?? '');
+    final title = TextEditingController(text: plan['title']?.toString() ?? '');
+    final description = TextEditingController(text: plan['description']?.toString() ?? '');
+    final interval = TextEditingController(text: plan['intervalValue']?.toString() ?? '1');
+    final due = TextEditingController(text: plan['nextDueOn']?.toString() ?? '');
+    final lead = TextEditingController(text: plan['leadTimeDays']?.toString() ?? '0');
+    var frequency = plan['frequency']?.toString() ?? 'months';
+    var active = plan['isActive'] == true;
+    var autoGenerate = plan['autoGenerateWorkOrder'] == true;
+    String? templateId = plan['formTemplateId']?.toString();
+    final body = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('ویرایش برنامه همین تجهیز'),
+            content: SizedBox(width: 540, child: SingleChildScrollView(child: Column(children: [
+              TextField(controller: code, decoration: const InputDecoration(labelText: 'کد برنامه *')),
+              TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان برنامه *')),
+              TextField(controller: description, minLines: 2, maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'شرح و محدوده فعالیت')),
+              DropdownButtonFormField<String>(
+                initialValue: frequency,
+                decoration: const InputDecoration(labelText: 'واحد تناوب'),
+                items: const [
+                  DropdownMenuItem(value: 'days', child: Text('روز')),
+                  DropdownMenuItem(value: 'weeks', child: Text('هفته')),
+                  DropdownMenuItem(value: 'months', child: Text('ماه')),
+                  DropdownMenuItem(value: 'years', child: Text('سال')),
+                ],
+                onChanged: (v) { if (v != null) setDialogState(() => frequency = v); },
+              ),
+              TextField(controller: interval, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'فاصله تکرار *')),
+              TextField(controller: due, decoration: const InputDecoration(labelText: 'سررسید بعدی (YYYY-MM-DD)')),
+              TextField(controller: lead, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'هشدار چند روز قبل از سررسید')),
+              DropdownButtonFormField<String?>(
+                initialValue: templateId,
+                decoration: const InputDecoration(labelText: 'قالب متصل به همین تجهیز'),
+                isExpanded: true,
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('بدون قالب')),
+                  ..._templates.map((item) => DropdownMenuItem<String?>(
+                    value: item['id'].toString(),
+                    child: Text(item['title'].toString(), overflow: TextOverflow.ellipsis),
+                  )),
+                ],
+                onChanged: (v) => setDialogState(() => templateId = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero, value: active, title: const Text('برنامه فعال باشد'),
+                onChanged: (v) => setDialogState(() => active = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero, value: autoGenerate,
+                title: const Text('تولید خودکار دستورکار در موعد'),
+                onChanged: (v) => setDialogState(() => autoGenerate = v),
+              ),
+              const Text('این ویرایش فقط روی برنامه همین تجهیز اعمال می‌شود.',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF71858E))),
+            ]))),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+              FilledButton(onPressed: () {
+                final n = int.tryParse(interval.text.trim());
+                final l = int.tryParse(lead.text.trim());
+                if (code.text.trim().isEmpty || title.text.trim().isEmpty ||
+                    n == null || n < 1 || n > 1200 || l == null || l < 0 || l > 3650 ||
+                    DateTime.tryParse(due.text.trim()) == null) return;
+                Navigator.pop(dialogContext, {
+                  'code': code.text.trim(), 'title': title.text.trim(),
+                  'description': description.text.trim().isEmpty ? null : description.text.trim(),
+                  'frequency': frequency, 'intervalValue': n, 'nextDueOn': due.text.trim(),
+                  'leadTimeDays': l, 'autoGenerateWorkOrder': autoGenerate,
+                  'isActive': active, 'formTemplateId': templateId,
+                  'expectedVersion': plan['version'],
+                });
+              }, child: const Text('ذخیره تغییرات')),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (final item in [code, title, description, interval, due, lead]) { item.dispose(); }
+    if (body == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.updatePlan(plan['id'].toString(), body);
+      await _load();
+      _message('برنامه همین تجهیز به‌روزرسانی شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Widget _plansTab() => Column(
         children: [
           Padding(
@@ -1213,6 +1334,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               runSpacing: 6,
               children: [
                 OutlinedButton.icon(
+                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                      ? null : () => _editPlan(plan),
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: const Text('ویرایش برنامه'),
+                ),
+                OutlinedButton.icon(
                   onPressed: () => _showPlanItems(plan),
                   icon: const Icon(Icons.checklist_rounded, size: 17),
                   label: const Text('دیدن آیتم‌های فرم'),
@@ -1317,6 +1444,174 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     );
   }
 
+  Future<void> _attachReferenceForm() async {
+    final api = _api;
+    if (api == null) return;
+    final existing = _templates.map((item) => item['id'].toString()).toSet();
+    final ownPrefix = 'A' + _assetId.replaceAll('-', '').substring(0, 10).toUpperCase() + '-';
+    final copied = RegExp(r'^A[0-9A-F]{10}-');
+    final candidates = _referenceTemplates.where((item) {
+      final code = item['code']?.toString().toUpperCase() ?? '';
+      if (existing.contains(item['id'].toString())) return false;
+      if (copied.hasMatch(code) && !code.startsWith(ownPrefix)) return false;
+      return true;
+    }).toList();
+    if (candidates.isEmpty) { _message('قالب مرجع جدیدی برای این تجهیز باقی نمانده است.'); return; }
+    var selected = candidates.first['id'].toString();
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('افزودن قالب برای همین تجهیز'),
+            content: SizedBox(width: 480, child: DropdownButtonFormField<String>(
+              initialValue: selected, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'قالب مرجع'),
+              items: candidates.map((item) => DropdownMenuItem<String>(
+                value: item['id'].toString(),
+                child: Text('${item['title']} — ${item['category']}', overflow: TextOverflow.ellipsis),
+              )).toList(),
+              onChanged: (v) { if (v != null) setDialogState(() => selected = v); },
+            )),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, selected), child: const Text('افزودن به تجهیز')),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await api.attachAssetFormTemplate(_assetId, picked);
+      await _load();
+      _message('قالب به‌صورت نسخه اختصاصی همین تجهیز اضافه شد.');
+    } catch (error) { _message(_errorText(error)); }
+  }
+
+  Future<void> _editAssetFormTemplate(Map<String, dynamic> template) async {
+    final api = _api;
+    if (api == null || !_assetLinkedTemplateIds.contains(template['id'].toString())) return;
+    final schema = Map<String, dynamic>.from(template['schema'] as Map? ?? const {});
+    final fields = (schema['fields'] as List? ?? const [])
+        .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final title = TextEditingController(text: template['title']?.toString() ?? '');
+    final category = TextEditingController(text: template['category']?.toString() ?? '');
+    final description = TextEditingController(text: template['description']?.toString() ?? '');
+    final labels = fields.map((item) => TextEditingController(text: item['label']?.toString() ?? '')).toList();
+    final units = fields.map((item) => TextEditingController(text: item['unit']?.toString() ?? '')).toList();
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('ویرایش قالب اختصاصی تجهیز'),
+          content: SizedBox(
+            width: 580,
+            height: MediaQuery.of(dialogContext).size.height * .65,
+            child: ListView(children: [
+              TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان قالب *')),
+              TextField(controller: category, decoration: const InputDecoration(labelText: 'دسته قالب *')),
+              TextField(controller: description, minLines: 1, maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'شرح قالب')),
+              const Divider(height: 24),
+              const Text('آیتم‌های چک‌لیست', style: TextStyle(fontWeight: FontWeight.w900)),
+              for (var index = 0; index < fields.length; index++)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(children: [
+                      Text(fields[index]['code']?.toString() ?? '',
+                          style: const TextStyle(fontSize: 10, color: Color(0xFF71858E))),
+                      TextField(controller: labels[index],
+                          decoration: InputDecoration(labelText: 'عنوان آیتم ${index + 1}')),
+                      TextField(controller: units[index],
+                          decoration: const InputDecoration(labelText: 'واحد اندازه‌گیری')),
+                    ]),
+                  ),
+                ),
+              const Text(
+                'کد فنی و نوع دادهٔ فیلدهای موجود حفظ می‌شود. تغییرات فقط روی نسخهٔ همین تجهیز اعمال می‌شوند.',
+                style: TextStyle(fontSize: 11, height: 1.5),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
+            FilledButton(
+              onPressed: () {
+                final editedFields = <Map<String, dynamic>>[];
+                for (var i = 0; i < fields.length; i++) {
+                  final label = labels[i].text.trim();
+                  if (label.isEmpty) return;
+                  final field = Map<String, dynamic>.from(fields[i])..['label'] = label;
+                  final unit = units[i].text.trim();
+                  if (unit.isEmpty) {
+                    if (field['responseStyle'] == 'measurement') return;
+                    field.remove('unit');
+                  } else {
+                    field['unit'] = unit;
+                  }
+                  editedFields.add(field);
+                }
+                if (title.text.trim().isEmpty || category.text.trim().isEmpty || editedFields.isEmpty) return;
+                final nextSchema = Map<String, dynamic>.from(schema)..['fields'] = editedFields;
+                Navigator.pop(dialogContext, {
+                  'title': title.text.trim(),
+                  'category': category.text.trim(),
+                  'description': description.text.trim().isEmpty ? null : description.text.trim(),
+                  'schema': nextSchema,
+                });
+              },
+              child: const Text('ذخیره نسخه جدید'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    title.dispose();
+    category.dispose();
+    description.dispose();
+    for (final item in labels) { item.dispose(); }
+    for (final item in units) { item.dispose(); }
+    if (result == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await api.updateAssetFormTemplate(_assetId, template['id'].toString(), {
+        ...result,
+        'expectedVersion': template['version'],
+      });
+      await _load();
+      _message('نسخه جدید قالب فقط برای همین تجهیز ذخیره شد.');
+    } catch (error) {
+      _message(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _detachReferenceForm(Map<String, dynamic> template) async {
+    final api = _api;
+    if (api == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('قطع اتصال قالب از تجهیز'),
+        content: Text('قالب «${template['title']}» فقط از این تجهیز جدا شود؟ سوابق قبلی پاک نمی‌شوند.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('قطع اتصال')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try { await api.detachAssetFormTemplate(_assetId, template['id'].toString()); await _load(); }
+    catch (error) { _message(_errorText(error)); }
+  }
+
   Widget _formsTab() => ListView(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
         children: [
@@ -1324,9 +1619,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             children: [
               Expanded(
                 child: Text(
-                  'قالب‌های قابل اجرا (' + _templates.length.toString() + ')',
+                  'قالب‌های متصل به این تجهیز (' + _templates.length.toString() + ')',
                   style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
                 ),
+              ),
+              IconButton(
+                tooltip: 'افزودن قالب مرجع به این تجهیز',
+                onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _attachReferenceForm,
+                icon: const Icon(Icons.add_circle_outline),
               ),
             ],
           ),
@@ -1345,12 +1645,30 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       '  •  ' + template['category'].toString(),
                   style: const TextStyle(fontSize: 10),
                 ),
-                trailing: IconButton(
-                  tooltip: 'ثبت فرم برای همین تجهیز',
-                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode
-                      ? null
-                      : () => _fillForm(template: template),
-                  icon: const Icon(Icons.edit_note_rounded),
+                trailing: Wrap(
+                  spacing: 0,
+                  children: [
+                    if (_assetLinkedTemplateIds.contains(template['id'].toString()))
+                      IconButton(
+                        tooltip: 'ویرایش آیتم‌های قالب',
+                        onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                            ? null : () => _editAssetFormTemplate(template),
+                        icon: const Icon(Icons.tune_rounded),
+                      ),
+                    IconButton(
+                      tooltip: 'ثبت فرم برای همین تجهیز',
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null : () => _fillForm(template: template),
+                      icon: const Icon(Icons.edit_note_rounded),
+                    ),
+                    if (_assetLinkedTemplateIds.contains(template['id'].toString()))
+                      IconButton(
+                        tooltip: 'قطع اتصال قالب از این تجهیز',
+                        onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                            ? null : () => _detachReferenceForm(template),
+                        icon: const Icon(Icons.link_off_rounded),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -1514,6 +1832,13 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           appBar: AppBar(
             title: const Text('پرونده تجهیز و گردش‌کار'),
             actions: [
+              IconButton(
+                tooltip: 'درخت تجهیزات و BOM',
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(builder: (_) => EquipmentStructurePage(initialAssetId: _assetId)),
+                ),
+                icon: const Icon(Icons.account_tree_outlined),
+              ),
               IconButton(
                 tooltip: 'بازخوانی',
                 onPressed: _loading ? null : _load,
