@@ -48,6 +48,13 @@ public sealed class AssetEngineeringProposalTests : IClassFixture<ApiFactory>, I
         Assert.Equal(HttpStatusCode.OK,r.StatusCode);using var scope=_factory.Services.CreateScope();var db=scope.ServiceProvider.GetRequiredService<FacilitiesDbContext>();
         var children=await db.Assets.Where(x=>x.ParentAssetId==_parentId).ToListAsync();Assert.Equal(2,children.Count);
         Assert.All(children,x=>{Assert.Equal(ApiFactory.TenantA,x.TenantId);Assert.Equal(ApiFactory.SiteA,x.SiteId);Assert.Null(x.Manufacturer);Assert.Null(x.Model);});
+        var motor=children.Single(x=>x.Code.EndsWith("-MTR",StringComparison.Ordinal));
+        var motorType=await db.AssetTypes.SingleAsync(x=>x.Id==motor.AssetTypeId);
+        Assert.Equal("ELECTRIC-MOTOR",motorType.Code);
+        using var pmResponse=await _client.PostAsJsonAsync($"/api/v1/reference-plant/assets/{motor.Id}/install-maintenance",new{});
+        Assert.Equal(HttpStatusCode.OK,pmResponse.StatusCode);
+        Assert.True(await db.PreventiveMaintenancePlans.AnyAsync(x=>x.AssetId==motor.Id));
+        Assert.True(await db.AssetFormTemplateLinks.AnyAsync(x=>x.AssetId==motor.Id));
         var bom=await db.AssetBomItems.Where(x=>x.AssetId==_parentId).ToListAsync();Assert.Equal(2,bom.Count);
         Assert.All(bom,x=>{Assert.Null(x.Quantity);Assert.Null(x.ManufacturerPartNumber);Assert.Equal("NeedsReview",x.VerificationStatus);Assert.Null(x.InventoryItemCode);});
         Assert.True(await db.AuditEvents.AnyAsync(x=>x.EntityType=="AssetEngineeringProposal"&&x.EntityId==_parentId&&x.Action=="Applied"));

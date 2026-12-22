@@ -230,7 +230,13 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
                         if (value == true) { selectedSubs.add(key); } else { selectedSubs.remove(key); }
                       }),
                       title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${item['englishName']} • کد نوع: ${item['assetTypeCode']}'),
+                      subtitle: Text([
+                         item['englishName'].toString(),
+                         'کد نوع: ${item['assetTypeCode']}',
+                         item['maintenancePackageAvailable'] == true
+                             ? 'بسته PM و بازرسی مرجع موجود است'
+                             : 'بسته PM اختصاصی هنوز تعریف نشده',
+                       ].join(' • ')),
                     ),
                   const Divider(),
                   const Text('۲) قطعات و مواد BOM', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -269,12 +275,37 @@ class _EquipmentStructurePageState extends State<EquipmentStructurePage> {
         confirmedSubassemblyKeys: (selection['subassemblyKeys'] as List).cast<String>(),
         bomItemCodes: (selection['bomItemCodes'] as List).cast<String>(),
       );
+      var motorPlansCreated = 0;
+      var motorFormsCreated = 0;
+      final maintenanceWarnings = <String>[];
+      final selectedChildren =
+          (result['selectedSubassemblies'] as List? ?? const [])
+              .map((x) => Map<String, dynamic>.from(x as Map));
+      for (final child in selectedChildren) {
+        if (child['assetTypeCode'] != 'ELECTRIC-MOTOR') continue;
+        try {
+          final package = await api.installStandardMaintenanceForAsset(
+            child['id'].toString(),
+          );
+          motorPlansCreated += (package['plansCreated'] as num?)?.toInt() ?? 0;
+          motorFormsCreated += (package['formsCreated'] as num?)?.toInt() ?? 0;
+        } catch (error) {
+          maintenanceWarnings.add(_errorText(error));
+        }
+      }
       await _load();
       if (!mounted) return;
       final childCount = (result['createdSubassemblies'] as List? ?? const []).length;
       final bomCount = (result['createdBomItems'] as List? ?? const []).length;
       final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
-      _message('$childCount زیرتجهیز و $bomCount قلم BOM ثبت شد؛ $skipped مورد تکراری ایجاد نشد.');
+      var message = '$childCount زیرتجهیز و $bomCount قلم BOM ثبت شد؛ $skipped مورد تکراری ایجاد نشد.';
+      if (motorPlansCreated > 0 || motorFormsCreated > 0) {
+        message += ' برای الکتروموتور $motorPlansCreated برنامه PM و $motorFormsCreated فرم بازرسی مرجع متصل شد؛ تولید خودکار دستورکار خاموش است و تناوب نیازمند تأیید مسئول فنی است.';
+      }
+      if (maintenanceWarnings.isNotEmpty) {
+        message += ' نصب بسته PM الکتروموتور کامل نشد: ${maintenanceWarnings.join('؛ ')}';
+      }
+      _message(message);
     } catch (error) {
       _message('تولید/ثبت ساختار مهندسی انجام نشد: ' + _errorText(error));
     }

@@ -13,7 +13,7 @@ public static class AssetEngineeringProposalEndpoints
     private static readonly Subassembly[] Children =
     [
         new("AIR-END","AE","AIR","هوای فشرده","COMPRESSOR-AIR-END","واحد هواساز","Air End","نوع مجموعه با پلاک تجهیز تطبیق داده شود."),
-        new("ELECTRIC-MOTOR","MTR","ROT","تجهیزات دوار و انتقال قدرت","COMPRESSOR-ELECTRIC-MOTOR","الکتروموتور","Electric Motor","وجود موتور مستقل و نوع کوپلینگ تأیید شود."),
+        new("ELECTRIC-MOTOR","MTR","ROT","تجهیزات دوار و انتقال قدرت","ELECTRIC-MOTOR","الکتروموتور","Electric Motor","وجود موتور مستقل و نوع کوپلینگ تأیید شود."),
         new("COOLING-SYSTEM","CLG","AIR","هوای فشرده","COMPRESSOR-COOLING-SYSTEM","سیستم خنک‌کاری","Oil / Air Cooler","آرایش خنک‌کاری و یکپارچه یا مستقل بودن آن تأیید شود."),
         new("SEPARATOR-VESSEL","SEP","FLU","سیالات و تجهیزات تحت فشار","COMPRESSOR-SEPARATOR-VESSEL","مخزن سپراتور","Separator Vessel","مرز تجهیز مستقل با نقشه و پلاک مخزن تأیید شود."),
         new("CONTROL-PANEL","CTL","ELEC","برق و توزیع انرژی","COMPRESSOR-CONTROL-PANEL","تابلو برق و کنترل","Control Panel","استقلال تابلو از پکیج با آرایش واقعی تأیید شود.")
@@ -49,7 +49,7 @@ public static class AssetEngineeringProposalEndpoints
             templateCode="AIR-SCREW-COMPRESSOR-GENERIC-V1",source="DABERIA generic curated template",
             manufacturer=asset.Manufacturer,model=asset.Model,oemMatched=false,
             warnings=new[]{"الگو عمومی است و با کاتالوگ OEM سازنده/مدل تطبیق نشده است.","زیرتجهیز فقط پس از تأیید نصب واقعی ثبت می‌شود.","شماره فنی، مقدار نصب‌شده و دوره تعویض نامعلوم حدس زده نمی‌شود."},
-            subassemblies=Children.Select(x=>new{key=x.Key,codeSuffix=x.Suffix,familyCode=x.FamilyCode,familyName=x.FamilyName,assetTypeCode=x.TypeCode,name=x.Name,englishName=x.EnglishName,reviewNote=x.ReviewNote,requiresInstalledConfirmation=true}),
+            subassemblies=Children.Select(x=>new{key=x.Key,codeSuffix=x.Suffix,familyCode=x.FamilyCode,familyName=x.FamilyName,assetTypeCode=x.TypeCode,name=x.Name,englishName=x.EnglishName,reviewNote=x.ReviewNote,requiresInstalledConfirmation=true,maintenancePackageAvailable=x.Key=="ELECTRIC-MOTOR"}),
             bomItems=Parts.Select(x=>new{key=x.Key,itemCode="DAB-"+x.Key,name=x.Name,englishName=x.EnglishName,unit=x.Unit,usageLocation=x.Location,
                 installedQuantity=(decimal?)null,manufacturer=(string?)null,manufacturerPartNumber=(string?)null,importance="ReviewRequired",
                 replacementIntervalValue=(int?)null,replacementIntervalUnit=(string?)null,replacementCondition="طبق دستورالعمل OEM همین سازنده/مدل یا وضعیت واقعی قطعه؛ پیش از تعیین دوره PM تأیید شود.",
@@ -74,17 +74,17 @@ public static class AssetEngineeringProposalEndpoints
 
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         try{
-            var now=DateTimeOffset.UtcNow;var children=new List<Asset>();var createdBom=new List<AssetBomItem>();var skipped=0;
+            var now=DateTimeOffset.UtcNow;var children=new List<Asset>();var selectedChildren=new List<(Asset Asset,string TypeCode)>();var createdBom=new List<AssetBomItem>();var skipped=0;
             foreach(var key in childKeys){
                 var d=Children.Single(x=>x.Key==key);var type=await EnsureType(db,actor,d,now,ct);var code=GenerateCode(parent.Code,d.Suffix);
                 var existing=await db.Assets.SingleOrDefaultAsync(x=>x.TenantId==actor.TenantId&&x.Code==code,ct);
-                if(existing is not null){if(existing.ParentAssetId==parent.Id&&existing.AssetTypeId==type.Id){skipped++;continue;}return Results.Conflict(new{error="کد خودکار برای دارایی دیگری استفاده شده است.",conflictingCode=code});}
+                if(existing is not null){if(existing.ParentAssetId==parent.Id&&existing.AssetTypeId==type.Id){skipped++;selectedChildren.Add((existing,d.TypeCode));continue;}return Results.Conflict(new{error="کد خودکار برای دارایی دیگری استفاده شده است.",conflictingCode=code});}
                 var child=new Asset{Id=Guid.NewGuid(),TenantId=actor.TenantId,SiteId=parent.SiteId,AssetTypeId=type.Id,
                     FunctionalLocationId=parent.FunctionalLocationId,ParentAssetId=parent.Id,Code=code,Name=d.Name,
                     Description="زیرتجهیز از پیشنهاد عمومی دابریا؛ سازنده، مدل، سریال و مشخصات پلاک با تجهیز واقعی تطبیق شود. "+d.ReviewNote,
                     Manufacturer=null,Model=null,SerialNumber=null,TagNumber=null,Status=AssetStatus.InService,Criticality=AssetCriticality.Medium,
                     SpecificationsJson="{}",CreatedAtUtc=now,UpdatedAtUtc=now,CreatedByUserId=actor.UserId,UpdatedByUserId=actor.UserId,Version=1};
-                db.Assets.Add(child);children.Add(child);
+                db.Assets.Add(child);children.Add(child);selectedChildren.Add((child,d.TypeCode));
             }
             foreach(var key in bomKeys){
                 var d=Parts.Single(x=>x.Key==key);var code="DAB-"+d.Key;
@@ -103,6 +103,7 @@ public static class AssetEngineeringProposalEndpoints
                 DetailsJson=JsonSerializer.Serialize(new{templateCode="AIR-SCREW-COMPRESSOR-GENERIC-V1",childIds=children.Select(x=>x.Id).ToArray(),childKeys,bomKeys,verificationStatus="NeedsReview"},AuditOptions)});
             await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
             return Results.Ok(new{parentAssetId=parent.Id,createdSubassemblies=children.Select(x=>new{id=x.Id,code=x.Code,name=x.Name,parentAssetId=x.ParentAssetId,assetTypeId=x.AssetTypeId}).ToArray(),
+                selectedSubassemblies=selectedChildren.Select(x=>new{id=x.Asset.Id,code=x.Asset.Code,name=x.Asset.Name,assetTypeCode=x.TypeCode,parentAssetId=x.Asset.ParentAssetId}).ToArray(),
                 createdBomItems=createdBom.Select(x=>new{id=x.Id,itemCode=x.ItemCode,name=x.Name,quantity=x.Quantity,unit=x.Unit,verificationStatus=x.VerificationStatus}).ToArray(),skippedExisting=skipped});
         }catch(DbUpdateException){await tx.RollbackAsync(ct);return Results.Conflict(new{error="ثبت گروهی با تعارض داده روبه‌رو شد؛ هیچ بخشی ذخیره نشد. صفحه را تازه کنید."});}
     }
