@@ -572,6 +572,28 @@ class PreventiveMaintenanceApiClient {
     await _request('POST', '/api/v1/onboarding/acknowledge-workflow-guide');
   }
 
+  Future<Map<String, dynamic>> getAssetEngineeringProposal(String assetId) async =>
+      _asMap(await _request(
+        'GET',
+        '/api/v1/assets/' + assetId + '/engineering-proposal',
+      ));
+
+  Future<Map<String, dynamic>> applyAssetEngineeringProposal(
+    String assetId, {
+    required int expectedParentVersion,
+    required List<String> confirmedSubassemblyKeys,
+    required List<String> bomItemCodes,
+  }) async =>
+      _asMap(await _request(
+        'POST',
+        '/api/v1/assets/' + assetId + '/engineering-proposal/apply',
+        body: {
+          'expectedParentVersion': expectedParentVersion,
+          'confirmedSubassemblyKeys': confirmedSubassemblyKeys,
+          'bomItemCodes': bomItemCodes,
+        },
+      ));
+
   Future<List<Map<String, dynamic>>> listAssetBom(String assetId) =>
       _getList('/api/v1/assets/' + assetId + '/bom');
 

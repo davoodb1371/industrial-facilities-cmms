@@ -1773,7 +1773,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     final partNo = TextEditingController(text: existing?['partNumber']?.toString() ?? '');
     final name = TextEditingController(text: existing?['name']?.toString() ?? '');
     final description = TextEditingController(text: existing?['description']?.toString() ?? '');
-    final qty = TextEditingController(text: existing?['quantity']?.toString() ?? '1');
+    final qty = TextEditingController(text: existing == null ? '1' : existing['quantity']?.toString() ?? '');
     final unit = TextEditingController(text: existing?['unit']?.toString() ?? 'عدد');
     final manufacturer = TextEditingController(text: existing?['manufacturer']?.toString() ?? '');
     final model = TextEditingController(text: existing?['model']?.toString() ?? '');
@@ -1839,7 +1839,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   ),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Expanded(child: TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'تعداد *'))),
+                    Expanded(child: TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'تعداد نصب‌شده (در صورت اطلاع)'))),
                     const SizedBox(width: 8),
                     Expanded(child: TextField(controller: unit, decoration: const InputDecoration(labelText: 'واحد *'))),
                   ]),
@@ -1874,12 +1874,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
               FilledButton(
                 onPressed: () {
-                  final amount = double.tryParse(qty.text.trim().replaceAll(',', '.'));
+                  final rawAmount = qty.text.trim().replaceAll(',', '.');
+                  final amount = rawAmount.isEmpty ? null : double.tryParse(rawAmount);
                   if (partNo.text.trim().isEmpty || name.text.trim().isEmpty ||
-                      unit.text.trim().isEmpty || amount == null ||
-                      !amount.isFinite || amount <= 0) {
+                      unit.text.trim().isEmpty ||
+                      (rawAmount.isNotEmpty &&
+                          (amount == null || !amount.isFinite || amount <= 0))) {
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      const SnackBar(content: Text('شماره فنی، نام، واحد و تعداد معتبر الزامی است.')),
+                      const SnackBar(content: Text('شماره فنی، نام، واحد و در صورت ورود، تعداد مثبت و معتبر الزامی است.')),
                     );
                     return;
                   }
@@ -1986,9 +1988,10 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               ),
               title: Text(item['partNumber'].toString() + ' — ' + item['name'].toString()),
               subtitle: Text(
-                '${item['quantity']} ${item['unit']}'
+                '${item['quantity'] == null ? 'مقدار نصب‌شده: نامشخص' : '${item['quantity']} ${item['unit']}'}'
                 '${item['isConsumable'] == true ? ' • مصرفی' : ''}'
-                '${linked == null ? '' : ' • زیرتجهیز: ${linked['code']}'}',
+                '${linked == null ? '' : ' • زیرتجهیز: ${linked['code']}'}'
+                '${item['verificationStatus'] == 'NeedsReview' ? ' • نیازمند تطبیق مهندسی/OEM' : ''}',
               ),
               trailing: Wrap(
                 spacing: 0,
@@ -2403,6 +2406,139 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     );
   }
 
+  Future<void> _generateEngineeringProposal() async {
+    final api = _api;
+    if (api == null || DemoApiSession.offlineReadOnlyMode) return;
+    setState(() => _loading = true);
+    try {
+      final proposal = await api.getAssetEngineeringProposal(_assetId);
+      if (proposal['supported'] != true) {
+        _message((proposal['message'] ?? 'برای این نوع تجهیز الگوی مهندسی تعریف نشده است.').toString());
+        return;
+      }
+
+      final subassemblies = (proposal['subassemblies'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      final bomItems = (proposal['bomItems'] as List? ?? const [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      final selectedSubassemblies = <String>{};
+      final selectedBomItems = bomItems.map((item) => item['key'].toString()).toSet();
+
+      final selection = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('پیشنهاد مهندسی ساختار و BOM'),
+              content: SizedBox(
+                width: 680,
+                height: 580,
+                child: ListView(
+                  children: [
+                    const Card(
+                      color: Color(0xFFFFF5E5),
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text(
+                          'این الگو برای کمپرسور اسکرو عمومی است و با سازنده/مدل OEM تطبیق داده نشده. فقط زیرتجهیزهایی را انتخاب کنید که واقعاً مستقل و نصب‌شده هستند؛ قطعات BOM با وضعیت «نیازمند تأیید» ثبت می‌شوند.',
+                          style: TextStyle(fontSize: 11, height: 1.7),
+                        ),
+                      ),
+                    ),
+                    const Text('۱) زیرتجهیزات واقعی دستگاه', style: TextStyle(fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 5),
+                    for (final item in subassemblies)
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: selectedSubassemblies.contains(item['key'].toString()),
+                        onChanged: (value) => setDialogState(() {
+                          final key = item['key'].toString();
+                          if (value == true) {
+                            selectedSubassemblies.add(key);
+                          } else {
+                            selectedSubassemblies.remove(key);
+                          }
+                        }),
+                        title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text([
+                          item['englishName'].toString(),
+                          item['maintenancePackageAvailable'] == true
+                              ? 'بسته مرجع نگهداری در کتابخانه وجود دارد'
+                              : 'بسته PM اختصاصی هنوز تعریف نشده است',
+                        ].join(' • ')),
+                      ),
+                    const Divider(),
+                    const Text('۲) قطعات و مواد پیشنهادی BOM', style: TextStyle(fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 5),
+                    for (final item in bomItems)
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: selectedBomItems.contains(item['key'].toString()),
+                        onChanged: (value) => setDialogState(() {
+                          final key = item['key'].toString();
+                          if (value == true) {
+                            selectedBomItems.add(key);
+                          } else {
+                            selectedBomItems.remove(key);
+                          }
+                        }),
+                        title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                          '${item['englishName']} • واحد: ${item['unit']} • مقدار نصب‌شده: نامشخص',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('انصراف'),
+                ),
+                FilledButton.icon(
+                  onPressed: selectedSubassemblies.isEmpty && selectedBomItems.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, {
+                          'subassemblyKeys': selectedSubassemblies.toList(),
+                          'bomItemCodes': selectedBomItems.toList(),
+                        }),
+                  icon: const Icon(Icons.playlist_add_check),
+                  label: const Text('تأیید و ثبت گروهی'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (selection == null || !mounted) return;
+
+      final result = await api.applyAssetEngineeringProposal(
+        _assetId,
+        expectedParentVersion: (proposal['parentVersion'] as num).toInt(),
+        confirmedSubassemblyKeys: (selection['subassemblyKeys'] as List).cast<String>(),
+        bomItemCodes: (selection['bomItemCodes'] as List).cast<String>(),
+      );
+      await _load();
+      if (!mounted) return;
+
+      final childCount = (result['createdSubassemblies'] as List? ?? const []).length;
+      final bomCount = (result['createdBomItems'] as List? ?? const []).length;
+      final skipped = (result['skippedExisting'] as num?)?.toInt() ?? 0;
+      _message(
+        '$childCount زیرتجهیز و $bomCount قلم BOM ثبت شد؛ $skipped مورد تکراری دوباره‌سازی نشد. '
+        'مقادیر نصب‌شده و شماره OEM نامشخص، خالی و نیازمند تأیید باقی می‌مانند.',
+      );
+    } catch (error) {
+      _message('تولید پیشنهاد مهندسی انجام نشد: ' + _errorText(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
   Future<void> _addChildAsset() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -2448,6 +2584,28 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           onAddChild: _loading || DemoApiSession.offlineReadOnlyMode
               ? null
               : _addChildAsset,
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('ساختار پیشنهادی هوشمند', style: TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 5),
+                const Text(
+                  'برای کمپرسور اسکرو، زیرتجهیزات و فهرست قطعات اولیه را از الگوی مهندسی دابریا پیشنهاد بگیر؛ سپس موارد واقعی را تأیید کن.',
+                  style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF647C85)),
+                ),
+                const SizedBox(height: 9),
+                FilledButton.icon(
+                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _generateEngineeringProposal,
+                  icon: const Icon(Icons.auto_awesome_rounded),
+                  label: const Text('تولید خودکار ساختار و BOM'),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         const Card(

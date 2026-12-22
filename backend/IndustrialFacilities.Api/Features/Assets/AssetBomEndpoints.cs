@@ -322,7 +322,7 @@ public sealed record AssetBomItemResponse(
     string PartNumber,
     string Name,
     string? Description,
-    decimal Quantity,
+    decimal? Quantity,
     string Unit,
     string? Manufacturer,
     string? Model,
