@@ -91,6 +91,27 @@ public sealed class AssetBomTests : IClassFixture<ApiFactory>, IAsyncLifetime
         using var updatedDocument = JsonDocument.Parse(await updateResponse.Content.ReadAsStringAsync());
         Assert.Equal(2, updatedDocument.RootElement.GetProperty("version").GetInt32());
 
+        using var clearQuantityResponse = await _client.PutAsJsonAsync(
+            $"/api/v1/assets/{assetId}/bom/{childId}",
+            new
+            {
+                parentItemId = rootId,
+                partNumber = "BRG-6208-2RS",
+                name = "بلبرینگ آب‌بنددار محور",
+                quantity = (decimal?)null,
+                unit = "عدد",
+                isCritical = true,
+                isConsumable = false,
+                sortOrder = 1,
+                expectedVersion = 2
+            });
+        Assert.Equal(HttpStatusCode.OK, clearQuantityResponse.StatusCode);
+        using var clearedQuantityDocument = JsonDocument.Parse(
+            await clearQuantityResponse.Content.ReadAsStringAsync());
+        Assert.Equal(
+            JsonValueKind.Null,
+            clearedQuantityDocument.RootElement.GetProperty("quantity").ValueKind);
+
         using var tenantB = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
         using var hiddenResponse = await tenantB.GetAsync($"/api/v1/assets/{assetId}/bom");
         Assert.Equal(HttpStatusCode.NotFound, hiddenResponse.StatusCode);

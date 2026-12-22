@@ -139,7 +139,7 @@ public static class AssetBomEndpoints
         item.PartNumber = request.PartNumber.Trim();
         item.Name = request.Name.Trim();
         item.Description = Normalize(request.Description);
-        if (request.Quantity.HasValue) item.Quantity = request.Quantity;
+        item.Quantity = request.Quantity;
         item.Unit = request.Unit.Trim();
         item.Manufacturer = Normalize(request.Manufacturer);
         item.Model = Normalize(request.Model);
