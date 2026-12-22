@@ -103,3 +103,42 @@ This file is the durable record of decisions that affect product scope, architec
 - **Decision:** The product may support evidence collection, document control, approvals, audit trails, and requirement mapping. Claims of certification or regulatory compliance require the customer’s processes and appropriate external/competent assessment.
 - **Consequences:** Marketing, forms, and documentation must use precise language.
 - **Review:** Before public beta and marketing release.
+
+## D-011 — PostgreSQL-backed asset registry and dynamic equipment specifications
+
+- **Date:** 2026-12-14
+- **Status:** Accepted for the first asset-registry implementation
+- **Context:** The product must support new equipment families and equipment-specific technical fields without changing application code, while isolating each customer's records.
+- **Decision:** Implement a tenant-scoped asset registry using PostgreSQL, EF Core 10.0.16, and Npgsql EF provider 10.0.4. Separate Site, Functional Location, Asset Family, Asset Type, and physical Asset. Asset Type owns a versionable JSON specification schema; Asset stores validated values. Use composite tenant/site foreign keys, server-side tenant claims, append-only audit events, and optimistic version checks.
+- **Consequences:** Schema migrations, PostgreSQL integration tests, JWT/OIDC issuer configuration, dynamic field validation, and migration review are required. The initial specification DSL is deliberately smaller than full JSON Schema and will evolve with backward-compatibility rules.
+- **Evidence:** NuGet compatibility metadata and docs/ASSET_REGISTRY_SPEC_FA.md.
+- **Review:** Before merging the asset-registry feature and before the next migration.
+
+## D-012 — Pin patched Microsoft.Bcl.Cryptography dependency
+
+- **Date:** 2026-12-14
+- **Status:** Accepted; CI verification pending
+- **Context:** Product CI run 14 blocked .NET restore because NuGet Audit found Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, high severity) as a transitive dependency.
+- **Decision:** Pin Microsoft.Bcl.Cryptography 10.0.16 directly in the API project. The official advisory identifies 10.0.16 as patched for the affected 10.0.x line.
+- **Consequences:** Restore must be rerun and dependency audit must pass. Do not suppress NU1903 or disable NuGet Audit. Review transitive dependencies whenever the .NET runtime or auth packages are upgraded.
+- **Evidence:** https://github.com/advisories/GHSA-jhxf-6qff-p2jg and https://www.nuget.org/packages/Microsoft.Bcl.Cryptography
+- **Review:** After Product CI on the updated asset-registry branch.
+
+## D-013 — Align Entity Framework Core patch versions
+
+- **Date:** 2026-12-14
+- **Status:** Accepted; CI verification pending
+- **Context:** The first PostgreSQL integration-test build reported an assembly reference conflict between Microsoft.EntityFrameworkCore.Relational 10.0.15 and 10.0.16. The test authentication handler also exposed a compiler warning/error because its `Scheme` constant hid a base-class member.
+- **Decision:** Pin Microsoft.EntityFrameworkCore, Microsoft.EntityFrameworkCore.Relational, and Microsoft.EntityFrameworkCore.Design to 10.0.16 across API and test projects. Rename the test scheme constant to `SchemeName` and import ILoggerFactory explicitly.
+- **Consequences:** All EF Core assemblies use the same servicing patch; future package updates must be applied consistently and verified by integration CI.
+- **Review:** After Product CI confirms restore, build, migration, and PostgreSQL integration tests.
+
+## D-014 — Validate the first asset-registry slice with PostgreSQL integration tests
+
+- **Date:** 2026-12-14
+- **Status:** Accepted for the current PR; production readiness remains out of scope
+- **Context:** The first asset-registry implementation needed evidence beyond compilation and smoke tests.
+- **Decision:** Add integration tests for site and functional-location hierarchy, tenant visibility, AssetViewer write prohibition, duplicate family codes, invalid and undefined dynamic specification values, and audit details after asset update.
+- **Evidence:** Product CI run 21 passed all five jobs; 12 API tests passed against PostgreSQL 18 with zero skipped. Run: https://github.com/davoodb1371/industrial-facilities-cmms/actions/runs/49233158708
+- **Consequences:** Preserve PostgreSQL integration testing as a required CI gate for future schema and asset-registry changes.
+- **Review:** When authentication issuance and the Flutter UI integration are implemented.
