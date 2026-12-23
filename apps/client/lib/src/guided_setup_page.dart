@@ -258,10 +258,11 @@ class GuidedSetupPage extends StatelessWidget {
                         completion[steps[index]] != true &&
                         steps[index] != currentStep,
                     actionLabel: completion[steps[index]] == true
-                        ? 'بازبینی'
-                        : required.contains(steps[index])
-                            ? (steps[index] == currentStep ? 'شروع این مرحله' : 'در انتظار')
-                            : 'شروع مرحله اختیاری',
+                        ? 'بازبینی مرحله'
+                        : required.contains(steps[index]) &&
+                                steps[index] != currentStep
+                            ? 'پس از گام قبلی'
+                            : _definitions[steps[index]]!.$3,
                     onPressed: required.contains(steps[index]) &&
                             completion[steps[index]] != true &&
                             steps[index] != currentStep
