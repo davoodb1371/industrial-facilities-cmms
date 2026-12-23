@@ -69,7 +69,7 @@ void main() {
     expect(find.text('تکمیل و تأیید شد'), findsOneWidget);
     expect(find.text('تکمیل BOM تجهیز'), findsOneWidget);
     expect(find.text('صدور اولین دستورکار'), findsOneWidget);
-    expect(find.text('۲ از ۳ اجباری'), findsOneWidget);
+    expect(find.text('۱ از ۳ اجباری'), findsOneWidget);
   });
 
   testWidgets('each available incomplete step exposes an explicit server verification action', (tester) async {
