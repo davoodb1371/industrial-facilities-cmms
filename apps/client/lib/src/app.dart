@@ -390,6 +390,21 @@ class _AppHomePageState extends State<AppHomePage> {
   bool get _guidedSetupComplete => _onboardingLoaded &&
       _requiredSetupSteps.every((step) => _setupCompletion[step] == true);
 
+  Widget _guidedSetupPage(BuildContext context) => GuidedSetupPage(
+        requiredSteps: _requiredSetupSteps,
+        completion: _setupCompletion,
+        canManageSettings: _canManageOnboarding,
+        onOpenSettings: () => _openSetupStep(
+          context,
+          const OnboardingSettingsPage(),
+        ),
+        onOpenStep: (step) => _openSetupStep(
+          context,
+          _pageForSetupStep(step),
+        ),
+        onRefresh: _loading ? () {} : _loadDashboard,
+      );
+
   Widget _pageForSetupStep(String step) {
     switch (step) {
       case 'workflowGuide':
@@ -583,20 +598,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   );
                 }
                 if (!_guidedSetupComplete) {
-                  return GuidedSetupPage(
-                    requiredSteps: _requiredSetupSteps,
-                    completion: _setupCompletion,
-                    canManageSettings: _canManageOnboarding,
-                    onOpenSettings: () => _openSetupStep(
-                      context,
-                      const OnboardingSettingsPage(),
-                    ),
-                    onOpenStep: (step) => _openSetupStep(
-                      context,
-                      _pageForSetupStep(step),
-                    ),
-                    onRefresh: _loading ? () {} : _loadDashboard,
-                  );
+                  return _guidedSetupPage(context);
                 }
                 final isWide = constraints.maxWidth >= 900;
                 final workspace = _workspaceForDestination(context);
@@ -646,6 +648,7 @@ class _AppHomePageState extends State<AppHomePage> {
           duePlans: _duePlans,
           onDataChanged: _loadDashboard,
           onOpen: (page) => _open(context, page),
+          onOpenSetupChecklist: () => _open(context, _guidedSetupPage(context)),
           onSignOut: _signOut,
         );
       default:
