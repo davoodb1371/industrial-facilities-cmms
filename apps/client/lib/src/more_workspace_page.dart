@@ -19,6 +19,7 @@ class MoreWorkspacePage extends StatelessWidget {
     required this.duePlans,
     required this.onDataChanged,
     required this.onOpen,
+    required this.onOpenSetupChecklist,
     required this.onSignOut,
   });
 
@@ -28,6 +29,7 @@ class MoreWorkspacePage extends StatelessWidget {
   final List<Map<String, dynamic>> duePlans;
   final Future<void> Function() onDataChanged;
   final ValueChanged<Widget> onOpen;
+  final VoidCallback onOpenSetupChecklist;
   final Future<void> Function() onSignOut;
 
   @override
@@ -44,6 +46,31 @@ class MoreWorkspacePage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
               children: [
+                const Text(
+                  'راه‌اندازی و تکمیل اطلاعات',
+                  style: TextStyle(
+                    color: Color(0xFF173E4A),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'فهرست ۱۱ گام اولیه سازمان؛ وضعیت مراحل اجباری و اختیاری را ببینید و هر زمان لازم شد ادامه دهید.',
+                  style: TextStyle(
+                    color: Color(0xFF718790),
+                    fontSize: 11,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _MoreActionTile(
+                  icon: Icons.checklist_rounded,
+                  title: 'مراحل اولیه سازمان (۱۱ گام)',
+                  subtitle: 'شروع، بازبینی و تأیید وضعیت هر مرحله',
+                  onTap: onOpenSetupChecklist,
+                ),
+                const SizedBox(height: 26),
                 const Text(
                   'برنامه‌ریزی و مستندات',
                   style: TextStyle(
