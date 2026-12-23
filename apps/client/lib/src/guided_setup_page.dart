@@ -190,7 +190,7 @@ class GuidedSetupPage extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            '\${_fa(completedRequired)} از \${_fa(requiredTotal)} اجباری',
+                            '${_fa(completedRequired)} از ${_fa(requiredTotal)} اجباری',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -201,7 +201,7 @@ class GuidedSetupPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '\${_fa(steps.length)} مرحله در کل • \${_fa(requiredTotal)} مرحله اجباری',
+                        '${_fa(steps.length)} مرحله در کل • ${_fa(requiredTotal)} مرحله اجباری',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: .78),
                           fontSize: 11,
@@ -249,8 +249,8 @@ class GuidedSetupPage extends StatelessWidget {
                 for (var index = 0; index < steps.length; index++) ...[
                   _SetupStepCard(
                     number: index + 1,
-                    title: _definitions[steps[index]]!.\$1,
-                    description: _definitions[steps[index]]!.\$2,
+                    title: _definitions[steps[index]]!.$1,
+                    description: _definitions[steps[index]]!.$2,
                     complete: completion[steps[index]] == true,
                     requiredStep: required.contains(steps[index]),
                     current: steps[index] == currentStep,
