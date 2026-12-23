@@ -60,7 +60,9 @@ void main() {
     expect(find.text('تکمیل BOM تجهیز'), findsOneWidget);
     expect(find.text('در انتظار گام قبلی'), findsWidgets);
 
-    await tester.tap(find.text('ثبت تجهیز'));
+    final startAsset = find.text('ثبت تجهیز');
+    await tester.ensureVisible(startAsset);
+    await tester.tap(startAsset);
     await tester.pump();
     expect(opened, ['asset']);
 
