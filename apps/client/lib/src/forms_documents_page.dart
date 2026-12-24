@@ -303,10 +303,10 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           margin: const EdgeInsets.only(top: 10),
                           padding: const EdgeInsets.all(13),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0F6F6),
+                            color: const Color(0xFF1B3437),
                             borderRadius: BorderRadius.circular(15),
                             border: Border.all(
-                              color: const Color(0xFFDCE9E9),
+                              color: const Color(0xFF30494E),
                             ),
                           ),
                           child: Column(
@@ -324,7 +324,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                     child: Text(
                                       'خلاصه الگوی مهندسی انتخاب‌شده',
                                       style: TextStyle(
-                                        color: Color(0xFF17434D),
+                                        color: Color(0xFFE7EFF3),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
                                       ),
@@ -845,7 +845,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     child: Container(
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5F8F9),
+                        color: const Color(0xFF1B2A34),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Column(
@@ -931,8 +931,8 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFFF6F8F9),
-            border: Border.all(color: const Color(0xFFE2E8EA)),
+            color: const Color(0xFF1B2A34),
+            border: Border.all(color: const Color(0xFF344A55)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
@@ -952,7 +952,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               Text(
                 label,
                 style: const TextStyle(
-                  color: Color(0xFF687C84),
+                  color: Color(0xFFA8BBC3),
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1503,7 +1503,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       child: Card(
-        color: const Color(0xFFFFF4DE),
+        color: const Color(0xFF3B321F),
         margin: EdgeInsets.zero,
         child: ListTile(
           dense: true,
@@ -1527,7 +1527,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
   }
 
   Widget _offlineCacheBanner() => const Card(
-        color: Color(0xFFFFF3CD),
+        color: Color(0xFF3B321F),
         child: ListTile(
           dense: true,
           leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),
@@ -2343,8 +2343,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
               selectedColor: option == 'نامطلوب'
                   ? const Color(0xFFFFE8E5)
                   : option == 'مطلوب'
-                      ? const Color(0xFFE2F3EC)
-                      : const Color(0xFFEAF0F2),
+                      ? const Color(0xFF203B33)
+                      : const Color(0xFF20333D),
               onSelected: (selected) => setState(
                 () => _values[code] = selected ? option : null,
               ),
@@ -2414,8 +2414,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: isInspectionPoint
-              ? const Color(0xFFDCE8E9)
-              : const Color(0xFFE8EEF1),
+              ? const Color(0xFF30494E)
+              : const Color(0xFF2C414B),
         ),
         boxShadow: const [
           BoxShadow(
@@ -2591,9 +2591,9 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F6F6),
+        color: const Color(0xFF1B3437),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDCE9E9)),
+        border: Border.all(color: const Color(0xFF30494E)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2601,7 +2601,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
           const Text(
             'این گزارش به همان دستورکار متصل خواهد شد',
             style: TextStyle(
-              color: Color(0xFF17434D),
+              color: Color(0xFFE7EFF3),
               fontSize: 11,
               fontWeight: FontWeight.w900,
             ),
@@ -2673,7 +2673,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFE7F3F1), Color(0xFFF4F8FA)],
+                      colors: [Color(0xFF1C3B3D), Color(0xFF172A34)],
                     ),
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -2684,7 +2684,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                         children: [
                           const Icon(
                             Icons.fact_check_rounded,
-                            color: Color(0xFF0F7778),
+                            color: Color(0xFF58C4BE),
                           ),
                           const SizedBox(width: 7),
                           Expanded(
@@ -2708,7 +2708,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                                   .toString() +
                                   '٪',
                               style: const TextStyle(
-                                color: Color(0xFF0F7778),
+                                color: Color(0xFF58C4BE),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -2723,7 +2723,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                               : _completedRequiredCount / _requiredCount,
                           minHeight: 7,
                           backgroundColor: Colors.white,
-                          color: const Color(0xFF0F7778),
+                          color: const Color(0xFF58C4BE),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -2866,7 +2866,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                           width: 5,
                           height: 22,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0F7778),
+                            color: const Color(0xFF58C4BE),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
