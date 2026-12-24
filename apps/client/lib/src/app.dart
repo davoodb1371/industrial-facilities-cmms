@@ -897,13 +897,17 @@ class _AppHomePageState extends State<AppHomePage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'DABERIA  /  OPERATIONS CONTROL',
-                      style: TextStyle(
-                        color: Color(0xFF73858D),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .9,
+                    const Flexible(
+                      child: Text(
+                        'DABERIA  /  OPERATIONS CONTROL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Color(0xFF73858D),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: .9,
+                        ),
                       ),
                     ),
                   ],
