@@ -202,44 +202,6 @@ class GuidedSetupPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),                const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(20),
-                              child: LinearProgressIndicator(
-                                value: progress,
-                                minHeight: 8,
-                                backgroundColor: Colors.white.withValues(alpha: .22),
-                                valueColor: const AlwaysStoppedAnimation<Color>(
-                                  Color(0xFFB4E7D7),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            '${_fa(completedRequired)} از ${_fa(requiredTotal)} اجباری',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${_fa(steps.length)} مرحله در کل • ${_fa(requiredTotal)} مرحله اجباری',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .78),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 20),
                 const Text(
                   'فهرست کامل مراحل راه‌اندازی',
