@@ -200,7 +200,7 @@ class _AppHomePageState extends State<AppHomePage> {
                           width: 66,
                           height: 66,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE4ECEE),
+                            color: const Color(0xFF203B43),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: const Color(0xFF344A55)),
                           ),
@@ -1312,18 +1312,18 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget _footer() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFE8EFF2),
+          color: const Color(0xFF1B2A34),
           borderRadius: BorderRadius.circular(16),
         ),
         child: const Row(
           children: [
-            Icon(Icons.shield_outlined, color: Color(0xFF47717E), size: 18),
+            Icon(Icons.shield_outlined, color: Color(0xFF58C4BE), size: 18),
             SizedBox(width: 9),
             Expanded(
               child: Text(
                 'DABERIA  •  دابریا | مهندسی دارایی و نگهداری',
                 style: TextStyle(
-                  color: Color(0xFF607D88),
+                  color: Color(0xFFAFC0C8),
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
