@@ -110,10 +110,10 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F5F6),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
             title: const Text('گزارش‌های مدیریتی'),
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFF152630),
             surfaceTintColor: Colors.transparent,
             actions: [
               IconButton(
@@ -155,7 +155,7 @@ class _ReportsPageState extends State<ReportsPage> {
                             ],
                             if (DemoApiSession.offlineReadOnlyMode) ...[
                               const Card(
-                                color: Color(0xFFFFF3CD),
+                                color: Color(0xFF3B321F),
                                 child: ListTile(
                                   dense: true,
                                   leading: Icon(
@@ -240,7 +240,7 @@ class _ReportsPageState extends State<ReportsPage> {
                             Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE8EFF2),
+                                color: const Color(0xFF263B45),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(
