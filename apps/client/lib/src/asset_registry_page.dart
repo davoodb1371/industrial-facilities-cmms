@@ -1173,7 +1173,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                       ),
                     if (selectedIdentity != null)
                       const Card(
-                        color: Color(0xFFFFF7E8),
+                        color: Color(0xFF3B321F),
                         child: Padding(
                           padding: EdgeInsets.all(12),
                           child: Text(
@@ -1671,7 +1671,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF2F3),
+                          color: const Color(0xFF203B43),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFD8E5E8)),
                         ),
@@ -2161,7 +2161,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           Text(
             value.toString(),
             style: const TextStyle(
-              color: Color(0xFF172F3A),
+              color: Color(0xFFE7EFF3),
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
@@ -2293,8 +2293,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 7),
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: const Color(0xFFDCE4E7)),
+                    color: const Color(0xFF172A34),
+                    border: Border.all(color: const Color(0xFF344A55)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -2359,12 +2359,12 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                 return Padding(
                                   padding: EdgeInsetsDirectional.only(start: depth * 18.0),
                                   child: Card(
-                                    color: Colors.white,
+                                    color: const Color(0xFF172A34),
                                     elevation: 0,
                                     shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(11),
-                                      side: const BorderSide(color: Color(0xFFDCE4E7)),
+                                      side: const BorderSide(color: Color(0xFF344A55)),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
@@ -2458,7 +2458,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   }
 
   Widget _offlineCacheBanner() => const Card(
-        color: Color(0xFFFFF3CD),
+        color: Color(0xFF3B321F),
         child: ListTile(
           dense: true,
           leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),
