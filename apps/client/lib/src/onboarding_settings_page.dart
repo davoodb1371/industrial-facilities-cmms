@@ -120,7 +120,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                     Container(
                       padding: const EdgeInsets.all(19),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: const Color(0xFF172A34),
                         border: Border.all(color: const Color(0xFF344A55)),
                         borderRadius: BorderRadius.circular(11),
                       ),
