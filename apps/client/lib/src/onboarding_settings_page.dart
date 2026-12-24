@@ -98,10 +98,10 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFFF3F5F6),
           appBar: AppBar(
             title: const Text('تنظیم مراحل اجباری ورود اولیه'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: Colors.white,
             actions: [
               IconButton(
                 tooltip: 'بازخوانی تنظیمات',
@@ -120,8 +120,9 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                     Container(
                       padding: const EdgeInsets.all(19),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF123F4C),
-                        borderRadius: BorderRadius.circular(20),
+                        color: Colors.white,
+                        border: Border.all(color: const Color(0xFFDCE4E7)),
+                        borderRadius: BorderRadius.circular(11),
                       ),
                       child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,8 +130,8 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                           Text(
                             'شما تعیین می‌کنید کاربر قبل از ورود به داشبورد چه کارهایی را انجام دهد.',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
+                              color: Color(0xFF172F3A),
+                              fontSize: 16,
                               fontWeight: FontWeight.w900,
                               height: 1.6,
                             ),
@@ -139,7 +140,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                           Text(
                             'دابریا ۱۱ گام راه‌اندازی دارد. راهنمای آشنایی همیشه اجباری و اولین گام است؛ از ۱۰ گام عملیاتی دیگر فقط مواردی را که واقعاً برای کارخانه لازم‌اند اجباری کنید. موارد بدون تیک در فهرست مراحل به‌صورت اختیاری باقی می‌مانند و بعداً هم قابل انجام‌اند.',
                             style: TextStyle(
-                              color: Color(0xFFD5E5E8),
+                              color: Color(0xFF687C84),
                               fontSize: 11,
                               height: 1.8,
                             ),

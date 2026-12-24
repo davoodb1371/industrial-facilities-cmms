@@ -181,11 +181,9 @@ class _AppHomePageState extends State<AppHomePage> {
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
+                borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: const Color(0xFFDCE6EA)),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x12132D3A), blurRadius: 28, offset: Offset(0, 12)),
-                ],
+                boxShadow: const [],
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -194,11 +192,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(25, 28, 25, 26),
                     decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF173946), Color(0xFF0F7778)],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      ),
+                      color: const Color(0xFFF2F5F6),
                     ),
                     child: Column(
                       children: [
@@ -206,17 +200,17 @@ class _AppHomePageState extends State<AppHomePage> {
                           width: 66,
                           height: 66,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                            color: const Color(0xFFE4ECEE),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFD6E1E4)),
                           ),
-                          child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 34),
+                          child: const Icon(Icons.factory_outlined, color: Color(0xFF245965), size: 32),
                         ),
                         const SizedBox(height: 13),
                         const Text(
                           'ورود به DABERIA',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFF172F3A),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
@@ -224,7 +218,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 5),
                         const Text(
                           'سامانه مهندسی دارایی و نگهداری',
-                          style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 11),
+                          style: TextStyle(color: Color(0xFF687C84), fontSize: 11),
                         ),
                       ],
                     ),

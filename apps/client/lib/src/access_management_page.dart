@@ -166,7 +166,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFFF3F5F6),
           appBar: AppBar(
             title: const Text('مدیریت کاربران و سطح دسترسی'),
             actions: [
