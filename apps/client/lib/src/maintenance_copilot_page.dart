@@ -252,7 +252,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0F5F6),
+                        color: const Color(0xFF20333D),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
@@ -492,9 +492,9 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF4F6F8),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFF152630),
             foregroundColor: _ink,
             elevation: 0,
             titleSpacing: 4,
@@ -503,7 +503,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
                 Container(
                   width: 37,
                   height: 37,
-                  decoration: BoxDecoration(color: const Color(0xFFE5F3F0), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: const Color(0xFF203B43), borderRadius: BorderRadius.circular(12)),
                   child: const Icon(Icons.auto_awesome_rounded, color: _teal, size: 20),
                 ),
                 const SizedBox(width: 10),
@@ -591,16 +591,16 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
         padding: const EdgeInsetsDirectional.only(end: 7),
         child: ActionChip(
           label: Text(prompt, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700)),
-          backgroundColor: const Color(0xFFF2F7F7),
-          side: const BorderSide(color: Color(0xFFDCE9E8)),
+          backgroundColor: const Color(0xFF203B43),
+          side: const BorderSide(color: Color(0xFF30494E)),
           onPressed: _sending ? null : () => _send(prompt),
         ),
       );
 
   Widget _messageBubble(_CopilotMessage message) {
     final alignment = message.isUser ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd;
-    final background = message.isUser ? const Color(0xFFE5F0F2) : Colors.white;
-    final border = message.isUser ? const Color(0xFFD8E5E8) : const Color(0xFFE6ECEF);
+    final background = message.isUser ? const Color(0xFF21474B) : const Color(0xFF172A34);
+    final border = message.isUser ? const Color(0xFF3B6668) : const Color(0xFF344A55);
     const foreground = _ink;
     return Align(
       alignment: alignment,
@@ -643,7 +643,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE6ECEF))),
+          decoration: BoxDecoration(color: const Color(0xFF172A34), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF344A55))),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -657,7 +657,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
 
   Widget _composer() => Container(
         padding: EdgeInsets.fromLTRB(13, 12, 13, 12 + MediaQuery.of(context).viewInsets.bottom),
-        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE3EAED)))),
+        decoration: const BoxDecoration(color: Color(0xFF152630), border: Border(top: BorderSide(color: Color(0xFF344A55)))),
         child: SafeArea(
           top: false,
           child: Row(
@@ -672,9 +672,9 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
                     hintText: 'مثلاً: اولویت تعمیرات امروز را مشخص کن...',
-                    hintStyle: const TextStyle(fontSize: 10, color: Color(0xFF9AABB2)),
+                    hintStyle: const TextStyle(fontSize: 10, color: Color(0xFFA8BBC3)),
                     filled: true,
-                    fillColor: const Color(0xFFF5F8F9),
+                    fillColor: const Color(0xFF20333D),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
                     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
