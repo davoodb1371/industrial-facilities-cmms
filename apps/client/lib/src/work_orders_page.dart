@@ -1366,17 +1366,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     final overdue = _orders.where(_isOverdue).length;
 
     return Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF173946), Color(0xFF0F7778)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(color: Color(0x20132D3A), blurRadius: 19, offset: Offset(0, 8)),
-        ],
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFDCE4E7)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1384,58 +1378,96 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
           Row(
             children: [
               Container(
-                width: 43,
-                height: 43,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withValues(alpha: .15)),
+                  color: const Color(0xFFF0F4F5),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFFFFC46B), size: 23),
+                child: const Icon(
+                  Icons.assignment_outlined,
+                  color: Color(0xFF245965),
+                  size: 21,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'میز کنترل دستورکارها',
-                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
+                      'کنترل اجرای دستورکار',
+                      style: TextStyle(
+                        color: Color(0xFF172F3A),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 3),
                     Text(
-                      'از صدور و ارجاع تا اجرا، چاپ و ثبت نتیجه',
-                      style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 10, height: 1.5),
+                      'صدور، ارجاع، اجرا، چاپ برگه و ثبت نتیجه',
+                      style: TextStyle(
+                        color: Color(0xFF73858D),
+                        fontSize: 10,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(13),
+                  color: const Color(0xFFF2F5F6),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE1E7E9)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       visibleCount.toString(),
-                      style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
+                      style: const TextStyle(
+                        color: Color(0xFF172F3A),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        height: 1.1,
+                      ),
                     ),
-                    const Text('در فیلتر', style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 9)),
+                    const Text(
+                      'نمایش',
+                      style: TextStyle(color: Color(0xFF73858D), fontSize: 9),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 13),
           Row(
             children: [
-              Expanded(child: _workOrderHeroMetric('در حال اجرا', running, const Color(0xFF91D8C1))),
-              const SizedBox(width: 8),
-              Expanded(child: _workOrderHeroMetric('ارجاع‌شده', assigned, const Color(0xFFFFD18A))),
-              const SizedBox(width: 8),
-              Expanded(child: _workOrderHeroMetric('عقب‌افتاده', overdue, const Color(0xFFFFA59C))),
+              Expanded(
+                child: _workOrderHeroMetric(
+                  'در حال اجرا',
+                  running,
+                  const Color(0xFF287A5A),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _workOrderHeroMetric(
+                  'ارجاع‌شده',
+                  assigned,
+                  const Color(0xFFB97822),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _workOrderHeroMetric(
+                  'عقب‌افتاده',
+                  overdue,
+                  const Color(0xFFB95048),
+                ),
+              ),
             ],
           ),
         ],
@@ -1446,24 +1478,43 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Widget _workOrderHeroMetric(String label, int value, Color accent) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .09),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+          color: const Color(0xFFF7F9FA),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFE3E9EB)),
         ),
         child: Row(
           children: [
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+            Container(
+              width: 3,
+              height: 28,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(width: 7),
             Expanded(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFFD4E4E4), fontSize: 9, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: Color(0xFF687C84),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
               ),
             ),
             const SizedBox(width: 4),
-            Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+            Text(
+              value.toString(),
+              style: TextStyle(
+                color: accent,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
           ],
         ),
       );

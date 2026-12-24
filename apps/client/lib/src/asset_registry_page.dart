@@ -2156,6 +2156,28 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
+  Widget _registryCount(String label, int value) => Row(
+        children: [
+          Text(
+            value.toString(),
+            style: const TextStyle(
+              color: Color(0xFF172F3A),
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFF73858D),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final apiConnected = _api != null;
@@ -2267,24 +2289,24 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
               if (_loading) const LinearProgressIndicator(),
               if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
               if (apiConnected)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 7),
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFDCE4E7)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              'تجهیزات: ' + _assets.length.toString(),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          Text('سایت‌ها: ' + _sites.length.toString()),
-                          const SizedBox(width: 12),
-                          Text('خانواده‌ها: ' + _families.length.toString()),
+                          Expanded(child: _registryCount('تجهیز', _assets.length)),
+                          Expanded(child: _registryCount('سایت', _sites.length)),
+                          Expanded(child: _registryCount('خانواده', _families.length)),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _searchController,
                         decoration: InputDecoration(
@@ -2297,6 +2319,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                   icon: const Icon(Icons.clear),
                                 ),
                           border: const OutlineInputBorder(),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
                         ),
                       ),
                     ],
@@ -2334,22 +2360,22 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                   padding: EdgeInsetsDirectional.only(start: depth * 18.0),
                                   child: Card(
                                     color: Colors.white,
-                                    elevation: .7,
-                                    shadowColor: const Color(0x120D3142),
+                                    elevation: 0,
+                                    shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(17),
-                                      side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                      borderRadius: BorderRadius.circular(11),
+                                      side: const BorderSide(color: Color(0xFFDCE4E7)),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => _showAssetDetails(asset),
                                       child: Padding(
-                                        padding: const EdgeInsets.all(13),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                                         child: Row(
                                           children: [
                                             Container(
-                                              width: 48,
-                                              height: 48,
+                                              width: 40,
+                                              height: 40,
                                               decoration: BoxDecoration(
                                                 color: accent.withValues(alpha: .10),
                                                 borderRadius: BorderRadius.circular(15),

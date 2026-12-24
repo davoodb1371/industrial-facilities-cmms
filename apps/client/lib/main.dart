@@ -14,7 +14,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const navy = Color(0xFF132D3A);
     const teal = Color(0xFF0F7778);
-    const canvas = Color(0xFFF2F5F7);
+    const canvas = Color(0xFFF3F5F6);
 
     final scheme = ColorScheme.fromSeed(
       seedColor: teal,
@@ -47,7 +47,7 @@ class IndustrialFacilitiesApp extends StatelessWidget {
           displayColor: navy,
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: canvas,
+          backgroundColor: Colors.white,
           foregroundColor: navy,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
@@ -60,36 +60,36 @@ class IndustrialFacilitiesApp extends StatelessWidget {
           ),
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          height: 72,
+          height: 64,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           indicatorColor: const Color(0xFFDCEFED),
-          elevation: 5,
-          shadowColor: const Color(0x14132D3A),
+          elevation: 0,
+          shadowColor: Colors.transparent,
         ),
         navigationRailTheme: const NavigationRailThemeData(
           backgroundColor: Colors.white,
           indicatorColor: Color(0xFFDCEFED),
-          minWidth: 76,
+          minWidth: 82,
           useIndicator: true,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFDDE7EA)),
+            borderRadius: BorderRadius.circular(11),
+            borderSide: const BorderSide(color: Color(0xFFD7E0E3)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFDDE7EA)),
+            borderRadius: BorderRadius.circular(11),
+            borderSide: const BorderSide(color: Color(0xFFD7E0E3)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: teal, width: 1.7),
+            borderRadius: BorderRadius.circular(11),
+            borderSide: const BorderSide(color: teal, width: 1.6),
           ),
           errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(11),
             borderSide: const BorderSide(color: Color(0xFFB95048)),
           ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
@@ -104,8 +104,8 @@ class IndustrialFacilitiesApp extends StatelessWidget {
             foregroundColor: Colors.white,
             disabledBackgroundColor: const Color(0xFFDCE5E8),
             disabledForegroundColor: const Color(0xFF82949C),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             textStyle: const TextStyle(fontWeight: FontWeight.w800),
           ),
         ),
@@ -113,20 +113,20 @@ class IndustrialFacilitiesApp extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: const Color(0xFF24515C),
             side: const BorderSide(color: Color(0xFFD6E2E6)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
         cardTheme: CardThemeData(
           color: Colors.white,
           surfaceTintColor: Colors.transparent,
-          elevation: 1,
-          shadowColor: const Color(0x10132D3A),
-          margin: const EdgeInsets.symmetric(vertical: 6),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          margin: const EdgeInsets.symmetric(vertical: 4),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFFE2EAED)),
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0xFFDCE4E7)),
           ),
         ),
         listTileTheme: ListTileThemeData(

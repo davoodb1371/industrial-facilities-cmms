@@ -866,216 +866,128 @@ class _AppHomePageState extends State<AppHomePage> {
     final statusLabel = _connected
         ? 'متصل به سرور سازمان'
         : (DemoApiSession.offlineReadOnlyMode ? 'حالت آفلاین' : 'اتصال بررسی شود');
+    final statusColor = _connected
+        ? const Color(0xFF287A5A)
+        : const Color(0xFFB97822);
 
     return Container(
-      padding: EdgeInsets.all(isWide ? 27 : 18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF102E3B), Color(0xFF0D5961), Color(0xFF117C76)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x24102E3B),
-            blurRadius: 28,
-            offset: Offset(0, 13),
-          ),
-        ],
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 22 : 15,
+        vertical: isWide ? 20 : 15,
       ),
-      child: Stack(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFDCE4E7)),
+      ),
+      child: Row(
         children: [
-          Positioned(
-            left: -48,
-            top: -72,
-            child: Container(
-              width: 210,
-              height: 210,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: .07), width: 1.2),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 18,
-            bottom: -96,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: .035),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(color: Colors.white.withValues(alpha: .16)),
-                          ),
-                          child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 19),
-                        ),
-                        const SizedBox(width: 10),
-                        const Flexible(
-                          child: Text(
-                            'DABERIA  /  OPERATIONS CONTROL',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Color(0xFFB7D7D5),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.05,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 19),
-                    Text(
-                      'مرکز فرماندهی نگهداری',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: isWide ? 29 : 22,
-                        fontWeight: FontWeight.w900,
-                        height: 1.25,
+                    Container(
+                      width: 4,
+                      height: 15,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF176B72),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(width: 8),
                     const Text(
-                      'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
+                      'DABERIA  /  OPERATIONS CONTROL',
                       style: TextStyle(
-                        color: Color(0xFFD0E2E2),
-                        fontSize: 12,
-                        height: 1.8,
-                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF73858D),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .9,
                       ),
-                    ),
-                    const SizedBox(height: 17),
-                    Wrap(
-                      spacing: 9,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: Colors.white.withValues(alpha: .15)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _connected ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
-                                color: _connected ? const Color(0xFF8BE0B5) : const Color(0xFFFFD18A),
-                                size: 14,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                statusLabel,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          _updatedLabel,
-                          style: const TextStyle(color: Color(0xFFB7D0D1), fontSize: 10),
-                        ),
-                      ],
                     ),
                   ],
                 ),
-              ),
-              SizedBox(width: isWide ? 20 : 8),
-              _heroEquipmentGraphic(compact: !isWide),
-            ],
+                const SizedBox(height: 11),
+                Text(
+                  'مرکز کنترل نگهداری و دارایی',
+                  style: TextStyle(
+                    color: const Color(0xFF172F3A),
+                    fontSize: isWide ? 25 : 19,
+                    fontWeight: FontWeight.w900,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
+                  style: TextStyle(
+                    color: Color(0xFF687C84),
+                    fontSize: 11,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 7,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: .08),
+                        border: Border.all(color: statusColor.withValues(alpha: .2)),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _connected ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+                            color: statusColor,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            statusLabel,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      _updatedLabel,
+                      style: const TextStyle(color: Color(0xFF87969C), fontSize: 10),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _heroEquipmentGraphic({required bool compact}) {
-    final size = compact ? 76.0 : 142.0;
-    return SizedBox(
-      width: compact ? 78 : 164,
-      height: compact ? 86 : 158,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
+          const SizedBox(width: 12),
           Container(
-            width: size,
-            height: size,
+            width: isWide ? 70 : 48,
+            height: isWide ? 70 : 48,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: .075),
-              border: Border.all(color: Colors.white.withValues(alpha: .17), width: 1.2),
+              color: const Color(0xFFF0F4F5),
+              border: Border.all(color: const Color(0xFFE0E7E9)),
+              borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(
-              Icons.precision_manufacturing_rounded,
-              color: const Color(0xFFFFC46B),
-              size: compact ? 38 : 70,
+              Icons.precision_manufacturing_outlined,
+              color: const Color(0xFF245965),
+              size: isWide ? 36 : 25,
             ),
           ),
-          if (!compact) ...[
-            Positioned(
-              top: 0,
-              right: 2,
-              child: _heroOrbitIcon(Icons.monitor_heart_rounded),
-            ),
-            Positioned(
-              bottom: 1,
-              left: 0,
-              child: _heroOrbitIcon(Icons.settings_suggest_rounded),
-            ),
-            Positioned(
-              top: 47,
-              right: -1,
-              child: Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(color: Color(0xFF8BE0B5), shape: BoxShape.circle),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
-
-  Widget _heroOrbitIcon(IconData icon) => Container(
-        width: 37,
-        height: 37,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1C6970),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: .22)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33102E3B), blurRadius: 12, offset: Offset(0, 4)),
-          ],
-        ),
-        child: Icon(icon, color: Colors.white, size: 18),
-      );
 
   Widget _dashboardMetrics() => LayoutBuilder(
         builder: (context, constraints) {

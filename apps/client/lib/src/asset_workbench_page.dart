@@ -1295,80 +1295,100 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   Widget _assetHeader() {
     final criticality = widget.asset['criticality']?.toString() ?? 'medium';
     final color = criticality == 'critical' || criticality == 'high'
-        ? const Color(0xFFB95C52)
-        : const Color(0xFF4779B9);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Row(
-          children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE7F2F1),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(Icons.precision_manufacturing_rounded, color: Color(0xFF0D7778), size: 28),
+        ? const Color(0xFFB95048)
+        : const Color(0xFF287A5A);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 7),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFDCE4E7)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 45,
+            height: 45,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F4F5),
+              borderRadius: BorderRadius.circular(9),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.asset['name'].toString(),
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF173F4B)),
+            child: const Icon(
+              Icons.precision_manufacturing_outlined,
+              color: Color(0xFF245965),
+              size: 25,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.asset['name'].toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF172F3A),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'کد ' + widget.asset['code'].toString() +
-                        '  •  تگ ' + (widget.asset['tagNumber'] ?? '—').toString(),
-                    style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'کد ' + widget.asset['code'].toString() +
+                      '  •  تگ ' + (widget.asset['tagNumber'] ?? '—').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF73858D)),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _pill('بحرانیّت: ' + criticality, color),
+                    _pill(
+                      'مدل: ' + (widget.asset['model'] ?? 'ثبت نشده').toString(),
+                      const Color(0xFF607D8B),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'چاپ برچسب QR',
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('شناسه QR تجهیز'),
+                content: SizedBox(
+                  width: 240,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _pill('بحرانیّت: ' + criticality, color),
-                      _pill('مدل: ' + (widget.asset['model'] ?? 'ثبت نشده').toString(), const Color(0xFF607D8B)),
+                      QrImageView(
+                        data: 'IFCMMS:ASSET:' + _assetId,
+                        version: QrVersions.auto,
+                        size: 190,
+                      ),
+                      SelectableText('IFCMMS:ASSET:' + _assetId),
                     ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('بستن'),
                   ),
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'چاپ برچسب QR',
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('شناسه QR تجهیز'),
-                  content: SizedBox(
-                    width: 240,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        QrImageView(
-                          data: 'IFCMMS:ASSET:' + _assetId,
-                          version: QrVersions.auto,
-                          size: 190,
-                        ),
-                        SelectableText('IFCMMS:ASSET:' + _assetId),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن')),
-                  ],
-                ),
-              ),
-              icon: const Icon(Icons.qr_code_2_rounded),
-            ),
-          ],
-        ),
+            icon: const Icon(Icons.qr_code_2_rounded),
+          ),
+        ],
       ),
     );
   }
