@@ -32,10 +32,10 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
             title: const Text('آشنایی با گردش‌کار دابریا'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF0B141B),
           ),
           body: SafeArea(
             child: Center(
@@ -115,7 +115,7 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
                     ),
                     const SizedBox(height: 8),
                     const Card(
-                      color: Color(0xFFFFF5E5),
+                      color: Color(0xFF3B321F),
                       child: Padding(
                         padding: EdgeInsets.all(14),
                         child: Text(
@@ -173,7 +173,7 @@ class _GuideCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2F3),
+                  color: const Color(0xFF203B43),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(icon, color: const Color(0xFF176D70)),
