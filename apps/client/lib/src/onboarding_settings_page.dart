@@ -98,10 +98,10 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F5F6),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
             title: const Text('تنظیم مراحل اجباری ورود اولیه'),
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFF152630),
             actions: [
               IconButton(
                 tooltip: 'بازخوانی تنظیمات',
@@ -121,7 +121,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                       padding: const EdgeInsets.all(19),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        border: Border.all(color: const Color(0xFFDCE4E7)),
+                        border: Border.all(color: const Color(0xFF344A55)),
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: const Column(
@@ -152,7 +152,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                     if (_loading && !_loaded) const LinearProgressIndicator(),
                     if (_error != null)
                       Card(
-                        color: const Color(0xFFFFF0ED),
+                        color: const Color(0xFF422B2B),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
@@ -212,7 +212,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                                   ? 'همیشه اجباری است و پیش از سایر مراحل اجرا می‌شود.'
                                   : step['description'].toString(),
                               style: const TextStyle(
-                                color: Color(0xFF718790),
+                                color: Color(0xFFA8BBC3),
                                 fontSize: 11,
                                 height: 1.6,
                               ),
@@ -224,7 +224,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                       }),
                       const SizedBox(height: 8),
                       const Card(
-                        color: Color(0xFFEAF2F3),
+                        color: Color(0xFF203B43),
                         child: const Padding(
                           padding: EdgeInsets.all(13),
                           child: Text(
