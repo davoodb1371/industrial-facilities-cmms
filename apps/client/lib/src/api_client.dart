@@ -687,6 +687,9 @@ class PreventiveMaintenanceApiClient {
   Future<List<Map<String, dynamic>>> listAssetTypes(String familyId) =>
       _getList('/api/v1/asset-families/' + familyId + '/types');
 
+  Future<List<Map<String, dynamic>>> listAllAssetTypes() =>
+      _getList('/api/v1/asset-types');
+
   Future<Map<String, dynamic>> createAssetType(
     String familyId,
     Map<String, dynamic> body,
