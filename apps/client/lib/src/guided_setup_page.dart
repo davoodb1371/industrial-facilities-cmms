@@ -154,7 +154,14 @@ class GuidedSetupPage extends StatelessWidget {
                               children: [
                                 Text('راه‌اندازی سازمان', style: TextStyle(color: Color(0xFF73858D), fontSize: 10, fontWeight: FontWeight.w800)),
                                 SizedBox(height: 3),
-                                Text('۱۱ گام تا آماده‌سازی محیط کاری', style: TextStyle(color: Color(0xFF172F3A), fontSize: 19, fontWeight: FontWeight.w900)),
+                                Text(
+                                  'هر ۱۱ مرحله را ببینید و قدم‌به‌قدم پیش بروید',
+                                  style: TextStyle(
+                                    color: Color(0xFF172F3A),
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -167,7 +174,7 @@ class GuidedSetupPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 13),
                       const Text(
-                        'مدیر سازمان مشخص می‌کند کدام مراحل پیش‌نیاز باشند. مراحل اختیاری را می‌توان بعداً انجام داد؛ ورود به داشبورد هم از دکمهٔ پایین صفحه امکان‌پذیر است.',
+                        'مدیر سازمان تعیین می‌کند کدام مرحله‌ها پیش‌نیاز ورود به داشبورد باشند. مرحله‌های اختیاری بعداً هم قابل انجام‌اند؛ با دکمهٔ پایان راه‌اندازی می‌توانید وارد محیط عملیاتی شوید.',
                         style: TextStyle(color: Color(0xFF687C84), fontSize: 11, height: 1.8),
                       ),
                       const SizedBox(height: 15),
@@ -184,12 +191,25 @@ class GuidedSetupPage extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Text('${_fa(completedRequired)} / ${_fa(requiredTotal)}', style: const TextStyle(color: Color(0xFF172F3A), fontSize: 13, fontWeight: FontWeight.w900)),
-                          const SizedBox(width: 5),
-                          const Text('اجباری', style: TextStyle(color: Color(0xFF73858D), fontSize: 10)),
+                          Text(
+                            '${_fa(completedRequired)} از ${_fa(requiredTotal)} اجباری',
+                            style: const TextStyle(
+                              color: Color(0xFF172F3A),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${_fa(steps.length)} مرحله در کل • ${_fa(requiredTotal)} مرحله اجباری',
+                        style: const TextStyle(
+                          color: Color(0xFF73858D),
+                          fontSize: 10,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
                       Row(
                         children: [
                           _setupLegend(const Color(0xFF287A5A), 'تکمیل‌شده'),
