@@ -20,10 +20,10 @@ class ExecutiveCommandPage extends StatefulWidget {
 }
 
 class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
-  static const _ink = Color(0xFF132D3A);
-  static const _muted = Color(0xFF718590);
-  static const _line = Color(0xFFE5EBEF);
-  static const _canvas = Color(0xFFF4F6F8);
+  static const _ink = Color(0xFFE7EFF3);
+  static const _muted = Color(0xFFA8BBC3);
+  static const _line = Color(0xFF344A55);
+  static const _canvas = Color(0xFF0B141B);
 
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
@@ -230,7 +230,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         height: 74,
         padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 18),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF152630),
           border: Border(bottom: BorderSide(color: _line)),
         ),
         child: Row(
@@ -286,7 +286,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               FilledButton.tonalIcon(
                 onPressed: () => _open(const WorkOrdersPage()),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE6F1F1),
+                  backgroundColor: const Color(0xFF203B43),
                   foregroundColor: const Color(0xFF176B70),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
@@ -302,7 +302,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               onPressed: _loading ? null : _loadDashboard,
               tooltip: 'همگام‌سازی داده‌ها',
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFEAF2F3),
+                backgroundColor: const Color(0xFF203B43),
                 foregroundColor: const Color(0xFF176B70),
               ),
               icon: _loading
@@ -472,7 +472,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _bottomNavigation() => NavigationBar(
         height: 68,
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF152630),
         indicatorColor: const Color(0xFFE3F2EF),
         selectedIndex: _activeSection <= _ordersSection ? _activeSection : 4,
         onDestinationSelected: (index) {
@@ -494,7 +494,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Future<void> _showMoreMenu() async {
     final section = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF152630),
       showDragHandle: true,
       builder: (sheetContext) => Directionality(
         textDirection: TextDirection.rtl,
@@ -866,7 +866,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF5F8F9), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: const Color(0xFF1B2A34), borderRadius: BorderRadius.circular(12)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -905,7 +905,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           child: LinearProgressIndicator(
             minHeight: 8,
             value: progress,
-            backgroundColor: const Color(0xFFF0F3F5),
+            backgroundColor: const Color(0xFF2A3D47),
             valueColor: AlwaysStoppedAnimation(color),
           ),
         ),
@@ -996,7 +996,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         child: Container(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: const Color(0xFFFAFBFC),
+            color: const Color(0xFF1B2A34),
             border: Border.all(color: _line),
             borderRadius: BorderRadius.circular(13),
           ),
@@ -1044,7 +1044,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: const Color(0xFFFAFBFC),
+        color: const Color(0xFF1B2A34),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () => _showRiskDetails(risk),
@@ -1091,7 +1091,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         textDirection: TextDirection.rtl,
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          decoration: const BoxDecoration(color: Color(0xFF152630), borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
           child: SafeArea(
             top: false,
             child: Column(
@@ -1276,7 +1276,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: const Color(0xFFFAFBFC),
+        color: const Color(0xFF1B2A34),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () => _open(const WorkOrdersPage()),
@@ -1359,9 +1359,9 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _assistantBanner(MaintenanceInsightSnapshot insights) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFE9F4F2), Color(0xFFF4F8FA)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+          gradient: const LinearGradient(colors: [Color(0xFF183D43), Color(0xFF142833)], begin: Alignment.topRight, end: Alignment.bottomLeft),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFD8EAE6)),
+          border: Border.all(color: const Color(0xFF345E5B)),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -1462,7 +1462,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _workflowStep(String number, String title, String detail, IconData icon, VoidCallback action) =>
       Material(
-        color: const Color(0xFFF7F9FA),
+        color: const Color(0xFF1D303A),
         borderRadius: BorderRadius.circular(13),
         child: InkWell(
           onTap: action,
@@ -1538,7 +1538,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFFE7F3F1), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.cloud_off_rounded, color: Color(0xFF167A78), size: 28)),
+                Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFF203B43), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.cloud_off_rounded, color: Color(0xFF167A78), size: 28)),
                 const SizedBox(height: 16),
                 const Text('اتصال به محیط کاری برقرار نیست', style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
