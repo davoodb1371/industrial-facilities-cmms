@@ -475,7 +475,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
           if (_loading) const LinearProgressIndicator(),
           if (DemoApiSession.offlineReadOnlyMode)
             const Card(
-              color: Color(0xFFFFF3CD),
+              color: Color(0xFF3B321F),
               child: ListTile(
                 dense: true,
                 leading: Icon(Icons.cloud_off_outlined),
@@ -590,10 +590,10 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 '\nتولید خودکار دستورکار: ' + (plan['autoGenerateWorkOrder'] == true ? 'فعال' : 'خاموش') +
                 (plan['isActive'] == true ? '' : ' | غیرفعال');
             final accent = isDue
-                ? const Color(0xFFD18B32)
+                ? const Color(0xFFE6A34A)
                 : const Color(0xFF4779B9);
             return Card(
-              color: Colors.white,
+              color: const Color(0xFF172A34),
               elevation: .7,
               shadowColor: const Color(0x120D3142),
               shape: RoundedRectangleBorder(
@@ -618,7 +618,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 title: Text(
                   title,
                   style: const TextStyle(
-                    color: Color(0xFF214653),
+                    color: Color(0xFFE7EFF3),
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
                   ),
