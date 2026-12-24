@@ -137,8 +137,8 @@ class GuidedSetupPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: const Color(0xFFDCE4E7)),
+                    color: const Color(0xFF172A34),
+                    border: Border.all(color: const Color(0xFF344A55)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -146,7 +146,7 @@ class GuidedSetupPage extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Container(width: 4, height: 34, decoration: BoxDecoration(color: const Color(0xFF176B72), borderRadius: BorderRadius.circular(2))),
+                          Container(width: 4, height: 34, decoration: BoxDecoration(color: const Color(0xFF58C4BE), borderRadius: BorderRadius.circular(2))),
                           const SizedBox(width: 11),
                           const Expanded(
                             child: Column(
@@ -157,7 +157,7 @@ class GuidedSetupPage extends StatelessWidget {
                                 Text(
                                   'هر ۱۱ مرحله را ببینید و قدم‌به‌قدم پیش بروید',
                                   style: TextStyle(
-                                    color: Color(0xFF172F3A),
+                                    color: Color(0xFFE7EFF3),
                                     fontSize: 17,
                                     fontWeight: FontWeight.w900,
                                   ),
@@ -167,15 +167,15 @@ class GuidedSetupPage extends StatelessWidget {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                            decoration: BoxDecoration(color: const Color(0xFFF2F5F6), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFE0E7E9))),
-                            child: Text('${_fa(steps.length)} مرحله', style: const TextStyle(color: Color(0xFF526D78), fontSize: 10, fontWeight: FontWeight.w800)),
+                            decoration: BoxDecoration(color: const Color(0xFF1D303A), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF334852))),
+                            child: Text('${_fa(steps.length)} مرحله', style: const TextStyle(color: Color(0xFFB7C7CF), fontSize: 10, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),
                       const SizedBox(height: 13),
                       const Text(
                         'مدیر سازمان تعیین می‌کند کدام مرحله‌ها پیش‌نیاز ورود به داشبورد باشند. مرحله‌های اختیاری بعداً هم قابل انجام‌اند؛ با دکمهٔ پایان راه‌اندازی می‌توانید وارد محیط عملیاتی شوید.',
-                        style: TextStyle(color: Color(0xFF687C84), fontSize: 11, height: 1.8),
+                        style: TextStyle(color: Color(0xFFA8BBC3), fontSize: 11, height: 1.8),
                       ),
                       const SizedBox(height: 15),
                       Row(
@@ -185,8 +185,8 @@ class GuidedSetupPage extends StatelessWidget {
                               borderRadius: BorderRadius.circular(3),
                               child: LinearProgressIndicator(
                                 value: progress, minHeight: 6,
-                                backgroundColor: const Color(0xFFE8EEF0),
-                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF176B72)),
+                                backgroundColor: const Color(0xFF29404A),
+                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF58C4BE)),
                               ),
                             ),
                           ),
@@ -194,7 +194,7 @@ class GuidedSetupPage extends StatelessWidget {
                           Text(
                             '${_fa(completedRequired)} از ${_fa(requiredTotal)} اجباری',
                             style: const TextStyle(
-                              color: Color(0xFF172F3A),
+                              color: Color(0xFFE7EFF3),
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                             ),
@@ -214,7 +214,7 @@ class GuidedSetupPage extends StatelessWidget {
                         children: [
                           _setupLegend(const Color(0xFF287A5A), 'تکمیل‌شده'),
                           const SizedBox(width: 14),
-                          _setupLegend(const Color(0xFF176B72), 'گام بعدی'),
+                          _setupLegend(const Color(0xFF58C4BE), 'گام بعدی'),
                           const SizedBox(width: 14),
                           _setupLegend(const Color(0xFFB97822), 'اختیاری'),
                         ],
@@ -235,7 +235,7 @@ class GuidedSetupPage extends StatelessWidget {
                 const Text(
                   'برای هر مرحله، «شروع» را بزنید. پس از ثبت اطلاعات، «بررسی و تأیید» را انتخاب کنید تا دابریا وضعیت واقعی را دوباره از سرور بخواند.',
                   style: TextStyle(
-                    color: Color(0xFF718790),
+                    color: Color(0xFFA8BBC3),
                     fontSize: 11,
                     height: 1.8,
                   ),
@@ -243,7 +243,7 @@ class GuidedSetupPage extends StatelessWidget {
                 const SizedBox(height: 14),
                 if (currentStep == null)
                   Card(
-                    color: const Color(0xFFEAF4EF),
+                    color: const Color(0xFF203B33),
                     child: Padding(
                       padding: const EdgeInsets.all(15),
                       child: Text(
@@ -291,9 +291,9 @@ class GuidedSetupPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5F7F8),
+                    color: const Color(0xFF1B2A34),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFDCE4E7)),
+                    border: Border.all(color: const Color(0xFF344A55)),
                   ),
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,7 +329,7 @@ class GuidedSetupPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: const Color(0xFF172A34),
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(color: const Color(0xFFB7CFD2)),
                   ),
@@ -419,7 +419,7 @@ class _SetupStepCard extends StatelessWidget {
   Color get _statusColor {
     if (complete) return const Color(0xFF287A5A);
     if (locked) return const Color(0xFF87969C);
-    if (current) return const Color(0xFF176B72);
+    if (current) return const Color(0xFF58C4BE);
     return const Color(0xFFB97822);
   }
 
@@ -427,10 +427,10 @@ class _SetupStepCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF172A34),
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: current ? const Color(0xFF79B6B7) : complete ? const Color(0xFFB9D7C8) : const Color(0xFFDCE4E7),
+            color: current ? const Color(0xFF79B6B7) : complete ? const Color(0xFFB9D7C8) : const Color(0xFF344A55),
             width: current ? 1.4 : 1,
           ),
         ),
@@ -440,14 +440,14 @@ class _SetupStepCard extends StatelessWidget {
             Container(
               width: 34, height: 34, alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: complete ? const Color(0xFFE9F3ED) : locked ? const Color(0xFFF1F4F5) : const Color(0xFFEAF2F3),
+                color: complete ? const Color(0xFFE9F3ED) : locked ? const Color(0xFF22343E) : const Color(0xFF203B43),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: complete
                   ? const Icon(Icons.check_rounded, color: Color(0xFF287A5A), size: 19)
                   : locked
                       ? const Icon(Icons.lock_outline_rounded, color: Color(0xFF87969C), size: 17)
-                      : Text(number.toString(), style: const TextStyle(color: Color(0xFF176B72), fontWeight: FontWeight.w900, fontSize: 12)),
+                      : Text(number.toString(), style: const TextStyle(color: Color(0xFF58C4BE), fontWeight: FontWeight.w900, fontSize: 12)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -458,7 +458,7 @@ class _SetupStepCard extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 7, runSpacing: 5,
                     children: [
-                      Text(title, style: const TextStyle(color: Color(0xFF172F3A), fontSize: 12, fontWeight: FontWeight.w900)),
+                      Text(title, style: const TextStyle(color: Color(0xFFE7EFF3), fontSize: 12, fontWeight: FontWeight.w900)),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
@@ -471,7 +471,7 @@ class _SetupStepCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 5),
-                  Text(description, style: const TextStyle(color: Color(0xFF687C84), fontSize: 10, height: 1.65)),
+                  Text(description, style: const TextStyle(color: Color(0xFFA8BBC3), fontSize: 10, height: 1.65)),
                   if (locked) ...[
                     const SizedBox(height: 5),
                     const Text('پس از تکمیل گام اجباری قبلی فعال می‌شود.', style: TextStyle(color: Color(0xFF87969C), fontSize: 9)),
@@ -490,7 +490,7 @@ class _SetupStepCard extends StatelessWidget {
                           onPressed: onVerify,
                           icon: const Icon(Icons.verified_outlined, size: 16),
                           label: const Text('ثبت شد؛ بررسی و تأیید'),
-                          style: TextButton.styleFrom(foregroundColor: const Color(0xFF176B72), visualDensity: VisualDensity.compact),
+                          style: TextButton.styleFrom(foregroundColor: const Color(0xFF58C4BE), visualDensity: VisualDensity.compact),
                         ),
                     ],
                   ),
