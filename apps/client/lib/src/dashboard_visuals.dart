@@ -22,7 +22,7 @@ class DashboardMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         borderRadius: BorderRadius.circular(11),
         child: InkWell(
           onTap: onTap,
@@ -31,7 +31,7 @@ class DashboardMetricCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: const Color(0xFFDCE4E7)),
+              border: Border.all(color: const Color(0xFF344A55)),
             ),
             child: Row(
               children: [
@@ -172,9 +172,9 @@ class DashboardChartPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF172A34),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFDCE4E7)),
+          border: Border.all(color: const Color(0xFF344A55)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,7 +325,7 @@ class _DonutPainter extends CustomPainter {
     final rect = Offset(stroke / 2, stroke / 2) &
         Size(size.width - stroke, size.height - stroke);
     final background = Paint()
-      ..color = const Color(0xFFEAF0F3)
+      ..color = const Color(0xFF2A3D47)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
     canvas.drawArc(rect, 0, math.pi * 2, false, background);
@@ -396,7 +396,7 @@ class DashboardBarChart extends StatelessWidget {
                         children: [
                           Container(
                             height: 11,
-                            color: const Color(0xFFF0F4F6),
+                            color: const Color(0xFF263B45),
                           ),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 650),
