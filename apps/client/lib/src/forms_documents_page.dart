@@ -1778,7 +1778,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
       constraints: const BoxConstraints(minHeight: 76),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: rowIndex.isEven ? const Color(0xFFF7F8FA) : Colors.white,
+        color: rowIndex.isEven ? const Color(0xFF20333D) : Colors.white,
         border: Border.all(color: const Color(0xFFCCD2D8), width: 0.6),
       ),
       child: Row(
@@ -1812,7 +1812,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
               padding: const EdgeInsetsDirectional.only(start: 9),
               decoration: const BoxDecoration(
                 border: BorderDirectional(
-                  start: BorderSide(color: Color(0xFFD8E0E4)),
+                  start: BorderSide(color: Color(0xFF344A55)),
                 ),
               ),
               child: Text(
