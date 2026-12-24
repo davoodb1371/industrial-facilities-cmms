@@ -1301,9 +1301,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       margin: const EdgeInsets.fromLTRB(14, 12, 14, 7),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFDCE4E7)),
+        border: Border.all(color: const Color(0xFF344A55)),
       ),
       child: Row(
         children: [
@@ -1311,12 +1311,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             width: 45,
             height: 45,
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F4F5),
+              color: const Color(0xFF20333D),
               borderRadius: BorderRadius.circular(9),
             ),
             child: const Icon(
               Icons.precision_manufacturing_outlined,
-              color: Color(0xFF245965),
+              color: Color(0xFF58C4BE),
               size: 25,
             ),
           ),
@@ -1332,7 +1332,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF172F3A),
+                    color: Color(0xFFE7EFF3),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1395,7 +1395,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
 
   Widget _processGuide() => const Card(
         margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-        color: const Color(0xFFF0F6F7),
+        color: const Color(0xFF1B343B),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -1498,7 +1498,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     final dueDate = DateTime.tryParse(plan['nextDueOn']?.toString() ?? '');
     final isOverdue = dueDate != null && dueDate.isBefore(DateTime.now()) && active;
     return Card(
-      color: Colors.white,
+      color: const Color(0xFF172A34),
       elevation: .6,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -1615,7 +1615,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       orElse: () => null,
     );
     return Card(
-      color: Colors.white,
+      color: const Color(0xFF172A34),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         leading: CircleAvatar(
@@ -1675,7 +1675,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             ),
           for (final template in _assetTemplates)
             Card(
-              color: Colors.white,
+              color: const Color(0xFF172A34),
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
                 title: Text(template['title'].toString()),
@@ -1709,7 +1709,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             ),
           for (final item in _submissions)
             Card(
-              color: Colors.white,
+              color: const Color(0xFF172A34),
               child: ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: Text(item['templateTitle'].toString()),
@@ -2076,7 +2076,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   child: ListView(
                     children: [
                       const Card(
-                        color: Color(0xFFFFF5E5),
+                        color: Color(0xFF3B321F),
                         child: Padding(
                           padding: EdgeInsets.all(12),
                           child: Text(
@@ -2247,9 +2247,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: const Color(0xFF172A34),
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: const Color(0xFFDCE4E7)),
+              border: Border.all(color: const Color(0xFF344A55)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2260,7 +2260,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       width: 3,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF176B72),
+                        color: const Color(0xFF58C4BE),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -2272,7 +2272,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           const Text(
                             'ساختار قطعات و مجموعه‌ها',
                             style: TextStyle(
-                              color: Color(0xFF172F3A),
+                              color: Color(0xFFE7EFF3),
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
                             ),
@@ -2291,14 +2291,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF2F5F6),
+                        color: const Color(0xFF1D303A),
                         borderRadius: BorderRadius.circular(7),
-                        border: Border.all(color: const Color(0xFFE0E7E9)),
+                        border: Border.all(color: const Color(0xFF334852)),
                       ),
                       child: Text(
                         _bomItems.length.toString(),
                         style: const TextStyle(
-                          color: Color(0xFF245965),
+                          color: Color(0xFF58C4BE),
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
                         ),
@@ -2351,16 +2351,16 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         margin: const EdgeInsets.only(bottom: 9),
                         padding: const EdgeInsets.all(11),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F7F8),
+                          color: const Color(0xFF1B2A34),
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: const Color(0xFFDCE4E7)),
+                          border: Border.all(color: const Color(0xFF344A55)),
                         ),
                         child: const Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.info_outline_rounded,
-                              color: Color(0xFF526D78),
+                              color: Color(0xFFB7C7CF),
                               size: 17,
                             ),
                             SizedBox(width: 8),
@@ -2370,7 +2370,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   height: 1.7,
-                                  color: Color(0xFF526D78),
+                                  color: Color(0xFFB7C7CF),
                                 ),
                               ),
                             ),
@@ -2432,14 +2432,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           quantityLabel,
           quantity == null
               ? const Color(0xFFB97822)
-              : const Color(0xFF526D78),
+              : const Color(0xFFB7C7CF),
         ),
         if (item['isConsumable'] == true)
           _bomMetaTag('مصرفی', const Color(0xFF4779B9)),
         if (linked != null)
           _bomMetaTag(
             'زیرتجهیز: ${linked['code']}',
-            const Color(0xFF176B72),
+            const Color(0xFF58C4BE),
           ),
         if (needsReview)
           _bomMetaTag(
@@ -2456,12 +2456,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: const Color(0xFF172A34),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: critical
                     ? const Color(0xFFE5C8C5)
-                    : const Color(0xFFDCE4E7),
+                    : const Color(0xFF344A55),
               ),
             ),
             child: Row(
@@ -2473,7 +2473,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   decoration: BoxDecoration(
                     color: critical
                         ? const Color(0xFFB95048)
-                        : const Color(0xFF176B72),
+                        : const Color(0xFF58C4BE),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -2483,8 +2483,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   height: 34,
                   decoration: BoxDecoration(
                     color: critical
-                        ? const Color(0xFFFFF1EF)
-                        : const Color(0xFFF0F4F5),
+                        ? const Color(0xFF422B2B)
+                        : const Color(0xFF20333D),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -2493,7 +2493,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         : Icons.settings_outlined,
                     color: critical
                         ? const Color(0xFFB95048)
-                        : const Color(0xFF245965),
+                        : const Color(0xFF58C4BE),
                     size: 19,
                   ),
                 ),
@@ -2518,7 +2518,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF172F3A),
+                          color: Color(0xFFE7EFF3),
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
@@ -2588,12 +2588,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         Container(
           margin: const EdgeInsets.only(bottom: 5),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: const Color(0xFF172A34),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isCurrent
                   ? const Color(0xFF8BBABB)
-                  : const Color(0xFFDCE4E7),
+                  : const Color(0xFF344A55),
               width: isCurrent ? 1.3 : 1,
             ),
           ),
@@ -2617,7 +2617,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       color: isCritical
                           ? const Color(0xFFB95048)
                           : isCurrent
-                              ? const Color(0xFF176B72)
+                              ? const Color(0xFF58C4BE)
                               : const Color(0xFFB8C6CB),
                       borderRadius: BorderRadius.circular(2),
                     ),
@@ -2628,8 +2628,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     height: 34,
                     decoration: BoxDecoration(
                       color: isCritical
-                          ? const Color(0xFFFFF1EF)
-                          : const Color(0xFFF0F4F5),
+                          ? const Color(0xFF422B2B)
+                          : const Color(0xFF20333D),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -2638,7 +2638,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           : Icons.precision_manufacturing_outlined,
                       color: isCritical
                           ? const Color(0xFFB95048)
-                          : const Color(0xFF245965),
+                          : const Color(0xFF58C4BE),
                       size: 19,
                     ),
                   ),
@@ -2663,7 +2663,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFF172F3A),
+                            color: Color(0xFFE7EFF3),
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                           ),
@@ -2689,7 +2689,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                               if (children.isNotEmpty)
                                 _bomMetaTag(
                                   '${children.length} زیرتجهیز',
-                                  const Color(0xFF176B72),
+                                  const Color(0xFF58C4BE),
                                 ),
                             ],
                           ),
@@ -2701,7 +2701,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   isCurrent
                       ? const Icon(
                           Icons.radio_button_checked_rounded,
-                          color: Color(0xFF176B72),
+                          color: Color(0xFF58C4BE),
                           size: 18,
                         )
                       : const Icon(
@@ -2979,8 +2979,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: const Color(0xFFDCE4E7)),
+            color: const Color(0xFF172A34),
+            border: Border.all(color: const Color(0xFF344A55)),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Column(
@@ -2992,12 +2992,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0F4F5),
+                      color: const Color(0xFF20333D),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.auto_awesome_outlined,
-                      color: Color(0xFF245965),
+                      color: Color(0xFF58C4BE),
                       size: 19,
                     ),
                   ),
@@ -3006,7 +3006,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     child: Text(
                       'پیشنهاد مهندسی درخت و BOM',
                       style: TextStyle(
-                        color: Color(0xFF172F3A),
+                        color: Color(0xFFE7EFF3),
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                       ),
@@ -3015,7 +3015,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   const Text(
                     'AI',
                     style: TextStyle(
-                      color: Color(0xFF176B72),
+                      color: Color(0xFF58C4BE),
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
                     ),
@@ -3028,7 +3028,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 style: TextStyle(
                   fontSize: 10,
                   height: 1.7,
-                  color: Color(0xFF687C84),
+                  color: Color(0xFFA8BBC3),
                 ),
               ),
               const SizedBox(height: 10),
@@ -3049,16 +3049,16 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         Container(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F7F8),
+            color: const Color(0xFF1B2A34),
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: const Color(0xFFDCE4E7)),
+            border: Border.all(color: const Color(0xFF344A55)),
           ),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 Icons.account_tree_outlined,
-                color: Color(0xFF526D78),
+                color: Color(0xFFB7C7CF),
                 size: 17,
               ),
               SizedBox(width: 8),
@@ -3068,7 +3068,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   style: TextStyle(
                     fontSize: 10,
                     height: 1.8,
-                    color: Color(0xFF526D78),
+                    color: Color(0xFFB7C7CF),
                   ),
                 ),
               ),
@@ -3080,7 +3080,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: const Color(0xFF172A34),
               borderRadius: BorderRadius.circular(9),
               border: Border.all(color: const Color(0xFFE5D4AF)),
             ),
@@ -3098,7 +3098,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     style: TextStyle(
                       fontSize: 10,
                       height: 1.7,
-                      color: Color(0xFF687C84),
+                      color: Color(0xFFA8BBC3),
                     ),
                   ),
                 ),
@@ -3171,7 +3171,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF0F1B23),
           appBar: AppBar(
             title: const Text('پرونده تجهیز و گردش‌کار'),
             actions: [
