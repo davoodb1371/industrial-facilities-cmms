@@ -793,7 +793,10 @@ public static class AssetRegistryEndpoints
     private static AssetFamilyResponse ToResponse(AssetFamily family) =>
         new(family.Id, family.Code, family.Name, family.Description, family.IsActive, family.Version);
 
-    private static AssetTypeResponse ToResponse(AssetType assetType, string? familyCode = null) =>
+    private static AssetTypeResponse ToResponse(AssetType assetType) =>
+        ToResponse(assetType, null);
+
+    private static AssetTypeResponse ToResponse(AssetType assetType, string? familyCode) =>
         new(assetType.Id, assetType.AssetFamilyId, assetType.Code, assetType.Name,
             assetType.Description, ParseJson(assetType.SpecificationSchemaJson), assetType.IsActive,
             assetType.Version, familyCode);
