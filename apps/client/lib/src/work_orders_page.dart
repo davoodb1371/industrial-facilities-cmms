@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
@@ -52,12 +54,19 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
-      var syncSummary = const OfflineSyncSummary();
-      try {
-        syncSummary = await api.syncPendingOfflineOperations();
-      } catch (_) {
-        // Keep cached work orders visible when the secure outbox cannot be read.
-      }
+      // Queue synchronization can involve several network operations. Start it
+      // now, but do not make the user wait for it before loading the workspace.
+      final syncFuture = api.syncPendingOfflineOperations().catchError(
+        (_) => const OfflineSyncSummary(),
+      );
+      final assigneesFuture = api.listWorkOrderAssignees().catchError(
+        (error) {
+          if (error is ApiException && error.statusCode == 403) {
+            return <Map<String, dynamic>>[];
+          }
+          throw error;
+        },
+      );
       final results = await Future.wait([
         api.listWorkOrders(
           assetId: _assetFilterId,
@@ -67,10 +76,13 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         api.listSites(),
         api.listAssetRegistry(),
         api.listFormTemplates(includeInactive: true),
+        api.listAssetFamilies(),
+        assigneesFuture,
       ]);
+
       var assetTypes = <Map<String, dynamic>>[];
       try {
-        final families = await api.listAssetFamilies();
+        final families = results[4];
         final typeLists = await Future.wait(
           families.map((family) => api.listAssetTypes(family['id'].toString())),
         );
@@ -82,12 +94,6 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       } catch (_) {
         // Equipment-scoped forms remain protected by server validation when type lookup fails.
       }
-      List<Map<String, dynamic>> assignees = [];
-      try {
-        assignees = await api.listWorkOrderAssignees();
-      } on ApiException catch (error) {
-        if (error.statusCode != 403) rethrow;
-      }
       if (!mounted) return;
       setState(() {
         _orders = results[0];
@@ -95,14 +101,43 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         _assets = results[2];
         _templates = results[3];
         _assetTypes = assetTypes;
-        _assignees = assignees;
-        _offlinePendingCount = syncSummary.pendingCount;
-        _offlineBlockedCount = syncSummary.blockedCount;
+        _assignees = results[5];
       });
+
+      // The background sync updates the banner after the initial workspace is ready.
+      unawaited(_refreshOfflineStatus(syncFuture, api));
     } catch (error) {
       _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshOfflineStatus(
+    Future<OfflineSyncSummary> syncFuture,
+    PreventiveMaintenanceApiClient api,
+  ) async {
+    try {
+      final summary = await syncFuture;
+      if (!mounted) return;
+      setState(() {
+        _offlinePendingCount = summary.pendingCount;
+        _offlineBlockedCount = summary.blockedCount;
+      });
+
+      // A successful queued transition may have changed order status on the
+      // server, so refresh just the visible order list after sync completes.
+      if (summary.syncedCount > 0) {
+        final refreshedOrders = await api.listWorkOrders(
+          assetId: _assetFilterId,
+          assignedToMe: _assignedToMe,
+          includeClosed: _statusFilter == 'closed' || _statusFilter == 'all',
+        );
+        if (!mounted) return;
+        setState(() => _orders = refreshedOrders);
+      }
+    } catch (_) {
+      // Initial data is already available; the next sync attempt can retry.
     }
   }
 

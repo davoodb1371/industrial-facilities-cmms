@@ -30,6 +30,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _families = [];
   List<Map<String, dynamic>> _locations = [];
+  final Set<String> _loadedLocationSiteIds = <String>{};
   List<Map<String, dynamic>>? _referenceEquipmentCandidates;
   bool _loading = false;
   String _search = '';
@@ -93,33 +94,50 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
+      // Functional locations are requested only when the user enters a form
+      // that needs them; loading the registry no longer fans out per site.
       final results = await Future.wait([
         api.listAssetRegistry(),
         api.listSites(),
         api.listAssetFamilies(),
       ]);
-      final sites = results[1];
-      final locationLists = await Future.wait(
-        sites.map((site) => api.listFunctionalLocations(site['id'].toString())),
-      );
-      final locations = <Map<String, dynamic>>[];
-      for (var index = 0; index < locationLists.length; index++) {
-        for (final location in locationLists[index]) {
-          locations.add({...location, 'siteId': sites[index]['id']});
-        }
-      }
       if (!mounted) return;
       setState(() {
         _assets = results[0];
-        _sites = sites;
+        _sites = results[1];
         _families = results[2];
-        _locations = locations;
       });
     } catch (error) {
       _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadLocationsForSite(
+    PreventiveMaintenanceApiClient api,
+    String siteId,
+  ) async {
+    if (_loadedLocationSiteIds.contains(siteId)) {
+      return _locations
+          .where((location) => location['siteId'].toString() == siteId)
+          .toList();
+    }
+
+    final fetched = await api.listFunctionalLocations(siteId);
+    final siteLocations = fetched
+        .map((location) => {...location, 'siteId': siteId})
+        .toList(growable: false);
+    _loadedLocationSiteIds.add(siteId);
+    if (mounted) {
+      setState(() {
+        _locations.removeWhere(
+          (location) => location['siteId'].toString() == siteId,
+        );
+        _locations.addAll(siteLocations);
+      });
+    }
+    return siteLocations;
   }
 
   Future<void> _createFamily() async {
@@ -616,6 +634,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final name = TextEditingController();
     final description = TextEditingController();
     var siteId = _sites.first['id'].toString();
+    try {
+      await _loadLocationsForSite(api, siteId);
+    } catch (error) {
+      _message(_errorText(error));
+      return;
+    }
+    if (!mounted) return;
     String? parentLocationId;
 
     final body = await showDialog<Map<String, dynamic>>(
@@ -645,12 +670,19 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                 child: Text(item['name'].toString()),
                               ))
                           .toList(),
-                      onChanged: (value) => setDialogState(() {
-                        if (value != null) {
-                          siteId = value;
-                          parentLocationId = null;
+                      onChanged: (value) async {
+                        if (value == null) return;
+                        try {
+                          await _loadLocationsForSite(api, value);
+                          if (!dialogContext.mounted) return;
+                          setDialogState(() {
+                            siteId = value;
+                            parentLocationId = null;
+                          });
+                        } catch (error) {
+                          _message(_errorText(error));
                         }
-                      }),
+                      },
                     ),
                     TextField(
                       controller: code,
@@ -727,9 +759,14 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (body == null || !mounted) return;
     setState(() => _loading = true);
     try {
+      final createdSiteId = body['siteId'].toString();
       await api.createFunctionalLocation(
-        body['siteId'].toString(),
+        createdSiteId,
         Map<String, dynamic>.from(body['body'] as Map),
+      );
+      _loadedLocationSiteIds.remove(createdSiteId);
+      _locations.removeWhere(
+        (location) => location['siteId'].toString() == createdSiteId,
       );
       await _load();
       _message('مکان عملکردی در درخت سایت ثبت شد.');
@@ -1585,9 +1622,14 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       _message('سایت تجهیز والد پیدا نشد. ابتدا اطلاعات سایت را بازخوانی کنید.');
       return;
     }
-    var locations = _locations
-        .where((location) => location['siteId'].toString() == siteId)
-        .toList();
+    List<Map<String, dynamic>> locations;
+    try {
+      locations = await _loadLocationsForSite(api, siteId);
+    } catch (error) {
+      _message(_errorText(error));
+      return;
+    }
+    if (!mounted) return;
     String? functionalLocationId = initialParent?['functionalLocationId']?.toString();
     String? parentAssetId = initialParentAssetId;
     var criticality = 'medium';
@@ -1711,17 +1753,20 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                               ))
                           .toList(),
                       onChanged: initialParent == null
-                          ? (value) {
-                              if (value != null) {
+                          ? (value) async {
+                              if (value == null) return;
+                              try {
+                                final siteLocations =
+                                    await _loadLocationsForSite(api, value);
+                                if (!dialogContext.mounted) return;
                                 setDialogState(() {
                                   siteId = value;
-                                  locations = _locations
-                                      .where((location) =>
-                                          location['siteId'].toString() == siteId)
-                                      .toList();
+                                  locations = siteLocations;
                                   functionalLocationId = null;
                                   parentAssetId = null;
                                 });
+                              } catch (error) {
+                                _message(_errorText(error));
                               }
                             }
                           : null,

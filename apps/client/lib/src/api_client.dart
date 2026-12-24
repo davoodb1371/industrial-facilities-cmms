@@ -538,6 +538,16 @@ class DemoApiSession {
 }
 
 class PreventiveMaintenanceApiClient {
+  // Reuse keep-alive connections across API calls instead of opening and
+  // force-closing a new socket for every request.
+  static final HttpClient _httpClient = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..idleTimeout = const Duration(seconds: 30)
+    ..maxConnectionsPerHost = 8;
+
+  // The encrypted secure-storage copy remains the durable offline fallback;
+  // this process-local copy avoids a platform-channel read on repeat failures.
+  static final Map<String, String> _memoryListCache = {};
   static final OfflineOperationQueue _offlineQueue = OfflineOperationQueue();
   static const Duration _idempotencyRetention = Duration(days: 30);
   PreventiveMaintenanceApiClient({
@@ -1213,19 +1223,39 @@ class PreventiveMaintenanceApiClient {
       final items = value
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
-      try {
-        await const FlutterSecureStorage().write(key: cacheKey, value: jsonEncode(items));
-      } catch (_) {
-        // A cache write failure must not make a successful online read fail.
+      final encodedItems = jsonEncode(items);
+      _memoryListCache[cacheKey] = encodedItems;
+      if (_memoryListCache.length > 64) {
+        _memoryListCache.remove(_memoryListCache.keys.first);
       }
+      // Do not block the UI on encrypted platform storage after a successful
+      // online read. Persist in the background for offline use after restart.
+      unawaited(_persistListCache(cacheKey, encodedItems));
       return items;
     } catch (error) {
       if (error is ApiException) rethrow;
+
+      final memoryJson = _memoryListCache[cacheKey];
+      if (memoryJson != null) {
+        try {
+          final cached = jsonDecode(memoryJson);
+          if (cached is List) {
+            DemoApiSession.offlineReadOnlyMode = true;
+            return cached
+                .map((item) => Map<String, dynamic>.from(item as Map))
+                .toList();
+          }
+        } catch (_) {
+          // Fall through to the durable encrypted copy.
+        }
+      }
+
       try {
         final cachedJson = await const FlutterSecureStorage().read(key: cacheKey);
         if (cachedJson != null) {
           final cached = jsonDecode(cachedJson);
           if (cached is List) {
+            _memoryListCache[cacheKey] = cachedJson;
             DemoApiSession.offlineReadOnlyMode = true;
             return cached
                 .map((item) => Map<String, dynamic>.from(item as Map))
@@ -1239,6 +1269,16 @@ class PreventiveMaintenanceApiClient {
     }
   }
 
+  Future<void> _persistListCache(String cacheKey, String encodedItems) async {
+    try {
+      await const FlutterSecureStorage().write(
+        key: cacheKey,
+        value: encodedItems,
+      );
+    } catch (_) {
+      // A cache write failure must not make a successful online read fail.
+    }
+  }
 
   String _newIdempotencyKey() {
     final random = math.Random.secure();
@@ -1276,8 +1316,7 @@ class PreventiveMaintenanceApiClient {
       throw const FormatException('توکن دسترسی وارد نشده است.');
     }
 
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
+    final client = _httpClient;
     try {
       final request = await client
           .openUrl(method, uri)
@@ -1390,8 +1429,6 @@ class PreventiveMaintenanceApiClient {
         );
       }
       rethrow;
-    } finally {
-      client.close(force: true);
     }
   }
 }
