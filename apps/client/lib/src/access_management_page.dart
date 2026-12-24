@@ -166,7 +166,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F5F6),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
             title: const Text('مدیریت کاربران و سطح دسترسی'),
             actions: [
@@ -268,7 +268,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                           Row(
                             children: [
                               CircleAvatar(
-                                backgroundColor: active ? const Color(0xFFE2F1EE) : const Color(0xFFE9ECEF),
+                                backgroundColor: active ? const Color(0xFF203B43) : const Color(0xFF263B45),
                                 child: Icon(Icons.person_outline_rounded, color: active ? const Color(0xFF176F70) : Colors.grey),
                               ),
                               const SizedBox(width: 10),
@@ -294,7 +294,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                               )),
                               Chip(
                                 label: Text(active ? 'فعال' : 'لغوشده', style: const TextStyle(fontSize: 9)),
-                                backgroundColor: active ? const Color(0xFFE5F4EF) : const Color(0xFFF1EEEE),
+                                backgroundColor: active ? const Color(0xFF203B33) : const Color(0xFF3A2C30),
                                 visualDensity: VisualDensity.compact,
                               ),
                             ],
