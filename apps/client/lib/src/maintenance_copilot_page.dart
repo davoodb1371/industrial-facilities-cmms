@@ -560,7 +560,7 @@ class _MaintenanceCopilotPageState extends State<MaintenanceCopilotPage> {
 
   Widget _capabilityPanel() => Container(
         width: double.infinity,
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         padding: const EdgeInsets.fromLTRB(15, 5, 15, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
