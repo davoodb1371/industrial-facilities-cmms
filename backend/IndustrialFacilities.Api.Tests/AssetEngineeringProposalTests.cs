@@ -153,10 +153,15 @@ public sealed class AssetEngineeringProposalTests : IClassFixture<ApiFactory>, I
         Assert.Equal(bomKeys.Length,
             applied.RootElement.GetProperty("createdBomItems").GetArrayLength());
 
-        using var treeResponse = await _client.GetAsync($"/api/v1/assets/{assetId}/children");
+        using var treeResponse = await _client.GetAsync(
+            $"/api/v1/assets?siteId={ApiFactory.SiteA}&limit=200");
         Assert.Equal(HttpStatusCode.OK, treeResponse.StatusCode);
-        using var tree = JsonDocument.Parse(await treeResponse.Content.ReadAsStringAsync());
-        Assert.Equal(childKeys.Length, tree.RootElement.GetArrayLength());
+        using var allAssets = JsonDocument.Parse(await treeResponse.Content.ReadAsStringAsync());
+        var childCount = allAssets.RootElement.EnumerateArray()
+            .Count(asset => asset.TryGetProperty("parentAssetId", out var parentId) &&
+                            parentId.ValueKind == JsonValueKind.String &&
+                            parentId.GetGuid() == assetId);
+        Assert.Equal(childKeys.Length, childCount);
 
         using var bomResponse = await _client.GetAsync($"/api/v1/assets/{assetId}/bom");
         Assert.Equal(HttpStatusCode.OK, bomResponse.StatusCode);
