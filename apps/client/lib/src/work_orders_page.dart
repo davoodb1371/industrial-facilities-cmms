@@ -59,6 +59,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       final syncFuture = api.syncPendingOfflineOperations().catchError(
         (_) => const OfflineSyncSummary(),
       );
+      final assetTypesFuture = api.listAllAssetTypes().catchError(
+        (_) => <Map<String, dynamic>>[],
+      );
       final assigneesFuture = api.listWorkOrderAssignees().catchError(
         (error) {
           if (error is ApiException && error.statusCode == 403) {
@@ -76,31 +79,18 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         api.listSites(),
         api.listAssetRegistry(),
         api.listFormTemplates(includeInactive: true),
-        api.listAssetFamilies(),
+        assetTypesFuture,
         assigneesFuture,
       ]);
 
-      var assetTypes = <Map<String, dynamic>>[];
-      try {
-        final families = results[4];
-        final typeLists = await Future.wait(
-          families.map((family) => api.listAssetTypes(family['id'].toString())),
-        );
-        for (var index = 0; index < typeLists.length; index++) {
-          assetTypes.addAll(typeLists[index].map(
-            (assetType) => {...assetType, 'familyCode': families[index]['code']},
-          ));
-        }
-      } catch (_) {
-        // Equipment-scoped forms remain protected by server validation when type lookup fails.
-      }
+      // Types and their family codes are returned together by one tenant-scoped query.
       if (!mounted) return;
       setState(() {
         _orders = results[0];
         _sites = results[1];
         _assets = results[2];
         _templates = results[3];
-        _assetTypes = assetTypes;
+        _assetTypes = results[4];
         _assignees = results[5];
       });
 
