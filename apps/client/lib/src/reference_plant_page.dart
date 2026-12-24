@@ -254,7 +254,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _siteCard() => Card(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -281,7 +281,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _familyCard() => Card(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -335,7 +335,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _optionsCard() => Card(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -386,7 +386,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _resultCard(Map<String, dynamic> result) => Card(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         child: Padding(
           padding: const EdgeInsets.all(17),
           child: Column(
