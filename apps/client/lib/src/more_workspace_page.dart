@@ -36,10 +36,10 @@ class MoreWorkspacePage extends StatelessWidget {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFFF3F5F6),
           appBar: AppBar(
             title: const Text('بخش‌های تکمیلی'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
           ),
           body: SafeArea(
@@ -198,24 +198,24 @@ class _MoreActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(color: const Color(0xFFE3EAED)),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFDCE4E7)),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 43,
-                  height: 43,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: const Color(0xFFEAF2F3),
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(icon, color: const Color(0xFF176D70)),
                 ),
@@ -228,7 +228,7 @@ class _MoreActionTile extends StatelessWidget {
                         title,
                         style: const TextStyle(
                           color: Color(0xFF214653),
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
                       ),

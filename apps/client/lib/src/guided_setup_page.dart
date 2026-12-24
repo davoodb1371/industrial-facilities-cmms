@@ -103,6 +103,15 @@ class GuidedSetupPage extends StatelessWidget {
       .map((digit) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(digit)])
       .join();
 
+  Widget _setupLegend(Color color, String label) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text(label, style: const TextStyle(color: Color(0xFF73858D), fontSize: 9, fontWeight: FontWeight.w700)),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final steps = _stepOrder.where(_definitions.containsKey).toList(growable: false);
@@ -126,57 +135,74 @@ class GuidedSetupPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF103C4A),
-                        Color(0xFF0A6268),
-                        Color(0xFF13847B),
-                      ],
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                    ),
-                    borderRadius: BorderRadius.circular(26),
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFDCE4E7)),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .13),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: const Text(
-                          'راه‌اندازی سازمان',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                      Row(
+                        children: [
+                          Container(width: 4, height: 34, decoration: BoxDecoration(color: const Color(0xFF176B72), borderRadius: BorderRadius.circular(2))),
+                          const SizedBox(width: 11),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('راه‌اندازی سازمان', style: TextStyle(color: Color(0xFF73858D), fontSize: 10, fontWeight: FontWeight.w800)),
+                                SizedBox(height: 3),
+                                Text('۱۱ گام تا آماده‌سازی محیط کاری', style: TextStyle(color: Color(0xFF172F3A), fontSize: 19, fontWeight: FontWeight.w900)),
+                              ],
+                            ),
                           ),
-                        ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(color: const Color(0xFFF2F5F6), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFE0E7E9))),
+                            child: Text('${_fa(steps.length)} مرحله', style: const TextStyle(color: Color(0xFF526D78), fontSize: 10, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 17),
+                      const SizedBox(height: 13),
                       const Text(
-                        'هر ۱۱ مرحله را ببینید و قدم‌به‌قدم پیش بروید',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 23,
-                          height: 1.4,
-                          fontWeight: FontWeight.w900,
-                        ),
+                        'مدیر سازمان مشخص می‌کند کدام مراحل پیش‌نیاز باشند. مراحل اختیاری را می‌توان بعداً انجام داد؛ ورود به داشبورد هم از دکمهٔ پایین صفحه امکان‌پذیر است.',
+                        style: TextStyle(color: Color(0xFF687C84), fontSize: 11, height: 1.8),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'همه مراحل در همین فهرست نمایش داده می‌شوند. مدیر سازمان تعیین می‌کند کدام مرحله پیش‌نیاز ورود به داشبورد باشد؛ مراحل انتخاب‌نشده اختیاری‌اند و می‌توان آن‌ها را به بعد موکول کرد.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .84),
-                          fontSize: 12,
-                          height: 1.9,
-                        ),
+                      const SizedBox(height: 15),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                value: progress, minHeight: 6,
+                                backgroundColor: const Color(0xFFE8EEF0),
+                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF176B72)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text('${_fa(completedRequired)} / ${_fa(requiredTotal)}', style: const TextStyle(color: Color(0xFF172F3A), fontSize: 13, fontWeight: FontWeight.w900)),
+                          const SizedBox(width: 5),
+                          const Text('اجباری', style: TextStyle(color: Color(0xFF73858D), fontSize: 10)),
+                        ],
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _setupLegend(const Color(0xFF287A5A), 'تکمیل‌شده'),
+                          const SizedBox(width: 14),
+                          _setupLegend(const Color(0xFF176B72), 'گام بعدی'),
+                          const SizedBox(width: 14),
+                          _setupLegend(const Color(0xFFB97822), 'اختیاری'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),                const SizedBox(height: 20),
                       Row(
                         children: [
                           Expanded(
@@ -283,9 +309,9 @@ class GuidedSetupPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF2F3),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFD8E5E8)),
+                    color: const Color(0xFFF5F7F8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFDCE4E7)),
                   ),
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -321,9 +347,9 @@ class GuidedSetupPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF4EF),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFC9E2D6)),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: const Color(0xFFB7CFD2)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,16 +410,9 @@ class GuidedSetupPage extends StatelessWidget {
 
 class _SetupStepCard extends StatelessWidget {
   const _SetupStepCard({
-    required this.number,
-    required this.title,
-    required this.description,
-    required this.complete,
-    required this.requiredStep,
-    required this.current,
-    required this.locked,
-    required this.actionLabel,
-    required this.onPressed,
-    required this.onVerify,
+    required this.number, required this.title, required this.description,
+    required this.complete, required this.requiredStep, required this.current,
+    required this.locked, required this.actionLabel, required this.onPressed, required this.onVerify,
   });
 
   final int number;
@@ -416,140 +435,80 @@ class _SetupStepCard extends StatelessWidget {
   }
 
   Color get _statusColor {
-    if (complete) return const Color(0xFF267A58);
-    if (locked) return const Color(0xFF788B92);
-    if (current) return const Color(0xFF0C7775);
-    return const Color(0xFF9A6A20);
+    if (complete) return const Color(0xFF287A5A);
+    if (locked) return const Color(0xFF87969C);
+    if (current) return const Color(0xFF176B72);
+    return const Color(0xFFB97822);
   }
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: complete
-                ? const Color(0xFFB9DCCF)
-                : current
-                    ? const Color(0xFF83C7BE)
-                    : const Color(0xFFE2EAED),
-            width: current ? 1.5 : 1,
+            color: current ? const Color(0xFF79B6B7) : complete ? const Color(0xFFB9D7C8) : const Color(0xFFDCE4E7),
+            width: current ? 1.4 : 1,
           ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x060D3142),
-              blurRadius: 14,
-              offset: Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
+              width: 34, height: 34, alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: complete
-                    ? const Color(0xFFE3F3EB)
-                    : locked
-                        ? const Color(0xFFF0F3F4)
-                        : const Color(0xFFEAF2F4),
-                borderRadius: BorderRadius.circular(13),
+                color: complete ? const Color(0xFFE9F3ED) : locked ? const Color(0xFFF1F4F5) : const Color(0xFFEAF2F3),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: complete
-                  ? const Icon(Icons.check_rounded, color: Color(0xFF2C8A62))
+                  ? const Icon(Icons.check_rounded, color: Color(0xFF287A5A), size: 19)
                   : locked
-                      ? const Icon(Icons.lock_outline_rounded, color: Color(0xFF87989E))
-                      : Text(
-                          number.toString(),
-                          style: const TextStyle(
-                            color: Color(0xFF176D70),
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
+                      ? const Icon(Icons.lock_outline_rounded, color: Color(0xFF87969C), size: 17)
+                      : Text(number.toString(), style: const TextStyle(color: Color(0xFF176B72), fontWeight: FontWeight.w900, fontSize: 12)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 5,
+                    spacing: 7, runSpacing: 5,
                     children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Color(0xFF214653),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                      Text(title, style: const TextStyle(color: Color(0xFF172F3A), fontSize: 12, fontWeight: FontWeight.w900)),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: _statusColor.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(20),
+                          color: _statusColor.withValues(alpha: .08),
+                          border: Border.all(color: _statusColor.withValues(alpha: .18)),
+                          borderRadius: BorderRadius.circular(5),
                         ),
-                        child: Text(
-                          _statusLabel,
-                          style: TextStyle(
-                            color: _statusColor,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                        child: Text(_statusLabel, style: TextStyle(color: _statusColor, fontSize: 9, fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    description,
-                    style: const TextStyle(
-                      color: Color(0xFF718790),
-                      fontSize: 11,
-                      height: 1.8,
-                    ),
-                  ),
+                  const SizedBox(height: 5),
+                  Text(description, style: const TextStyle(color: Color(0xFF687C84), fontSize: 10, height: 1.65)),
                   if (locked) ...[
-                    const SizedBox(height: 6),
-                    const Text(
-                      'پس از تکمیل گام اجباری قبلی، این مرحله فعال می‌شود.',
-                      style: TextStyle(
-                        color: Color(0xFF788B92),
-                        fontSize: 10,
-                        height: 1.6,
-                      ),
-                    ),
+                    const SizedBox(height: 5),
+                    const Text('پس از تکمیل گام اجباری قبلی فعال می‌شود.', style: TextStyle(color: Color(0xFF87969C), fontSize: 9)),
                   ],
-                  const SizedBox(height: 11),
+                  const SizedBox(height: 9),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 7,
+                    spacing: 7, runSpacing: 6,
                     children: [
                       OutlinedButton.icon(
                         onPressed: onPressed,
-                        icon: Icon(
-                          complete
-                              ? Icons.visibility_outlined
-                              : locked
-                                  ? Icons.lock_outline_rounded
-                                  : Icons.play_arrow_rounded,
-                        ),
+                        icon: Icon(complete ? Icons.visibility_outlined : locked ? Icons.lock_outline_rounded : Icons.play_arrow_rounded, size: 16),
                         label: Text(actionLabel),
                       ),
                       if (onVerify != null)
                         TextButton.icon(
                           onPressed: onVerify,
-                          icon: const Icon(Icons.verified_outlined, size: 18),
+                          icon: const Icon(Icons.verified_outlined, size: 16),
                           label: const Text('ثبت شد؛ بررسی و تأیید'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF176D70),
-                          ),
+                          style: TextButton.styleFrom(foregroundColor: const Color(0xFF176B72), visualDensity: VisualDensity.compact),
                         ),
                     ],
                   ),
