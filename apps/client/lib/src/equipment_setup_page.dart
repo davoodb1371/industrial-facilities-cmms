@@ -159,10 +159,10 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
             title: Text(widget.title),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF0B141B),
             actions: [
               IconButton(
                 tooltip: 'بازخوانی تجهیزات',
@@ -247,7 +247,7 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                                 color: Colors.white,
                                 child: ListTile(
                                   leading: const CircleAvatar(
-                                    backgroundColor: Color(0xFFEAF2F3),
+                                    backgroundColor: Color(0xFF203B43),
                                     child: Icon(
                                       Icons.precision_manufacturing_rounded,
                                       color: Color(0xFF176D70),
