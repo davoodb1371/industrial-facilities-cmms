@@ -131,6 +131,42 @@ public sealed class AssetEngineeringProposalTests : IClassFixture<ApiFactory>, I
             Assert.Equal(JsonValueKind.Null, item.GetProperty("installedQuantity").ValueKind);
             Assert.Equal("NeedsReview", item.GetProperty("verificationStatus").GetString());
         });
+
+        var childKeys = proposal.GetProperty("subassemblies").EnumerateArray()
+            .Select(child => child.GetProperty("key").GetString()!)
+            .ToArray();
+        var bomKeys = proposal.GetProperty("bomItems").EnumerateArray()
+            .Select(item => item.GetProperty("key").GetString()!)
+            .ToArray();
+        using var applyResponse = await _client.PostAsJsonAsync(
+            $"/api/v1/assets/{assetId}/engineering-proposal/apply",
+            new
+            {
+                expectedParentVersion = 1,
+                confirmedSubassemblyKeys = childKeys,
+                bomItemCodes = bomKeys
+            });
+        Assert.Equal(HttpStatusCode.OK, applyResponse.StatusCode);
+        using var applied = JsonDocument.Parse(await applyResponse.Content.ReadAsStringAsync());
+        Assert.Equal(childKeys.Length,
+            applied.RootElement.GetProperty("createdSubassemblies").GetArrayLength());
+        Assert.Equal(bomKeys.Length,
+            applied.RootElement.GetProperty("createdBomItems").GetArrayLength());
+
+        using var treeResponse = await _client.GetAsync($"/api/v1/assets/{assetId}/children");
+        Assert.Equal(HttpStatusCode.OK, treeResponse.StatusCode);
+        using var tree = JsonDocument.Parse(await treeResponse.Content.ReadAsStringAsync());
+        Assert.Equal(childKeys.Length, tree.RootElement.GetArrayLength());
+
+        using var bomResponse = await _client.GetAsync($"/api/v1/assets/{assetId}/bom");
+        Assert.Equal(HttpStatusCode.OK, bomResponse.StatusCode);
+        using var bom = JsonDocument.Parse(await bomResponse.Content.ReadAsStringAsync());
+        Assert.Equal(bomKeys.Length, bom.RootElement.GetArrayLength());
+        Assert.All(bom.RootElement.EnumerateArray(), item =>
+        {
+            Assert.Equal(JsonValueKind.Null, item.GetProperty("quantity").ValueKind);
+            Assert.Equal("NeedsReview", item.GetProperty("verificationStatus").GetString());
+        });
     }
 
     private Task<Guid> CreateScrewCompressorAsync() =>
