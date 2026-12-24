@@ -927,22 +927,23 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
       }
     }
 
-    Widget metric(String value, String label, IconData icon) => Container(
+    Widget metric(String value, String label, IconData icon, Color accent) =>
+        Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: Colors.white.withValues(alpha: .13)),
+            color: const Color(0xFFF6F8F9),
+            border: Border.all(color: const Color(0xFFE2E8EA)),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: const Color(0xFF9BE5D8)),
-              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: accent),
+              const SizedBox(width: 7),
               Text(
                 value,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: accent,
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
                 ),
@@ -951,9 +952,9 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               Text(
                 label,
                 style: const TextStyle(
-                  color: Color(0xFFD6E8E8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF687C84),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -961,41 +962,26 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         );
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF123441), Color(0xFF0F7778)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1C123441),
-            blurRadius: 22,
-            offset: Offset(0, 9),
-          ),
-        ],
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFDCE4E7)),
+        borderRadius: BorderRadius.circular(11),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
-                width: 43,
-                height: 43,
+                width: 3,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.fact_check_rounded,
-                  color: Color(0xFFA5E6DA),
-                  size: 24,
+                  color: const Color(0xFF176B72),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1003,18 +989,17 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     Text(
                       'مرکز کنترل بازرسی و فرم‌های اجرایی',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
+                        color: Color(0xFF172F3A),
+                        fontSize: 14,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 3),
                     Text(
-                      'چک‌لیست مهندسی، اندازه‌گیری، عدم‌انطباق و سوابق نسخه‌دار',
+                      'قالب‌های اجرایی، اندازه‌گیری و سوابق نسخه‌دار',
                       style: TextStyle(
-                        color: Color(0xFFD0E4E4),
+                        color: Color(0xFF73858D),
                         fontSize: 10,
-                        height: 1.6,
                       ),
                     ),
                   ],
@@ -1022,18 +1007,37 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 13),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 7,
+            runSpacing: 7,
             children: [
-              metric(_templates.length.toString(), 'قالب فعال', Icons.library_books_outlined),
-              metric(pointCount.toString(), 'قلم بازرسی', Icons.checklist_rounded),
-              metric(measurementCount.toString(), 'فیلد اندازه‌گیری', Icons.speed_rounded),
-              metric(criticalCount.toString(), 'کنترل بحرانی', Icons.warning_amber_rounded),
+              metric(
+                _templates.length.toString(),
+                'قالب',
+                Icons.library_books_outlined,
+                const Color(0xFF245965),
+              ),
+              metric(
+                pointCount.toString(),
+                'قلم بازرسی',
+                Icons.checklist_outlined,
+                const Color(0xFF176B72),
+              ),
+              metric(
+                measurementCount.toString(),
+                'اندازه‌گیری',
+                Icons.speed_outlined,
+                const Color(0xFF4779B9),
+              ),
+              metric(
+                criticalCount.toString(),
+                'کنترل بحرانی',
+                Icons.warning_amber_outlined,
+                const Color(0xFFB95048),
+              ),
             ],
           ),
-          const SizedBox(height: 13),
         ],
       ),
     );
@@ -1315,10 +1319,10 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     final accent = _formCategoryColor(template['category']);
     return Card(
       color: Colors.white,
-      elevation: .7,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(17),
-        side: const BorderSide(color: Color(0xFFE5ECF0)),
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: Color(0xFFDCE4E7)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1332,7 +1336,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   height: 43,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: .11),
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(_formCategoryIcon(template['category']), color: accent),
                 ),
