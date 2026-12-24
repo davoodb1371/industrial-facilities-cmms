@@ -2298,21 +2298,89 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
 
   Widget _bomTab() => Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-            child: Row(
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: const Color(0xFFDCE4E7)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: Text('BOM مهندسی (${_bomItems.length} قلم)', style: const TextStyle(fontWeight: FontWeight.w900))),
-                OutlinedButton.icon(
-                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _offerReferenceBom,
-                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                  label: const Text('پیشنهاد BOM مرجع'),
+                Row(
+                  children: [
+                    Container(
+                      width: 3,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF176B72),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'ساختار قطعات و مجموعه‌ها',
+                            style: TextStyle(
+                              color: Color(0xFF172F3A),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${_bomItems.length} قلم در BOM مهندسی این تجهیز',
+                            style: const TextStyle(
+                              color: Color(0xFF73858D),
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF2F5F6),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: const Color(0xFFE0E7E9)),
+                      ),
+                      child: Text(
+                        _bomItems.length.toString(),
+                        style: const TextStyle(
+                          color: Color(0xFF245965),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                OutlinedButton.icon(
-                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('افزودن'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null
+                          : _offerReferenceBom,
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                      label: const Text('پیشنهاد BOM مرجع'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null
+                          : () => _editBomItem(),
+                      icon: const Icon(Icons.add, size: 17),
+                      label: const Text('افزودن قلم'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -2324,22 +2392,44 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     'BOM این تجهیز ثبت نشده است',
                     'شماره فنی، تعداد نصب‌شده و زیرمجموعه‌های قطعات را ثبت کنید. موجودی قابل مصرف در ماژول انبار مدیریت می‌شود.',
                     action: OutlinedButton.icon(
-                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(),
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null
+                          : () => _editBomItem(),
                       icon: const Icon(Icons.add),
                       label: const Text('تعریف اولین قلم BOM'),
                     ),
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 18),
                     children: [
-                      const Card(
-                        color: Color(0xFFEAF2F3),
-                        child: Padding(
-                          padding: EdgeInsets.all(12),
-                          child: Text(
-                            'BOM، ساختار مهندسی قطعات و مجموعه‌های نصب‌شده است؛ این اطلاعات به‌تنهایی موجودی انبار یا رزرو قطعه ایجاد نمی‌کند.',
-                            style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF47636D)),
-                          ),
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F7F8),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: const Color(0xFFDCE4E7)),
+                        ),
+                        child: const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              color: Color(0xFF526D78),
+                              size: 17,
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'BOM، ساختار مهندسی قطعات و مجموعه‌های نصب‌شده است؛ این اطلاعات به‌تنهایی موجودی انبار یا رزرو قطعه ایجاد نمی‌کند.',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  height: 1.7,
+                                  color: Color(0xFF526D78),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       ..._bomChildren(null, 0, <String>{}),
@@ -2348,6 +2438,189 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           ),
         ],
       );
+
+  Widget _bomMetaTag(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .07),
+          border: Border.all(color: color.withValues(alpha: .18)),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+
+  List<Widget> _bomChildren(String? parentId, int depth, Set<String> visited) {
+    final items = _bomItems
+        .where((x) => x['parentItemId']?.toString() == parentId)
+        .toList()
+      ..sort(
+        (a, b) => ((a['sortOrder'] as num?)?.toInt() ?? 0)
+            .compareTo((b['sortOrder'] as num?)?.toInt() ?? 0),
+      );
+    final result = <Widget>[];
+    for (final item in items) {
+      final id = item['id'].toString();
+      if (!visited.add(id)) continue;
+      Map<String, dynamic>? linked;
+      for (final asset in _assetRegistry) {
+        if (asset['id'].toString() == item['linkedAssetId']?.toString()) {
+          linked = asset;
+          break;
+        }
+      }
+      final needsReview = item['verificationStatus'] == 'NeedsReview';
+      final critical = item['isCritical'] == true;
+      final quantity = item['quantity'];
+      final unit = (item['unit'] ?? '').toString();
+      final quantityLabel = quantity == null
+          ? 'تعداد نصب‌شده: نامشخص'
+          : 'تعداد نصب‌شده: $quantity $unit'.trim();
+      final tags = <Widget>[
+        _bomMetaTag(
+          quantityLabel,
+          quantity == null
+              ? const Color(0xFFB97822)
+              : const Color(0xFF526D78),
+        ),
+        if (item['isConsumable'] == true)
+          _bomMetaTag('مصرفی', const Color(0xFF4779B9)),
+        if (linked != null)
+          _bomMetaTag(
+            'زیرتجهیز: ${linked['code']}',
+            const Color(0xFF176B72),
+          ),
+        if (needsReview)
+          _bomMetaTag(
+            'نیازمند تطبیق مهندسی / OEM',
+            const Color(0xFFB97822),
+          ),
+      ];
+      result.add(
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: depth * 17.0,
+            bottom: 6,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: critical
+                    ? const Color(0xFFE5C8C5)
+                    : const Color(0xFFDCE4E7),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 3,
+                  height: 47,
+                  decoration: BoxDecoration(
+                    color: critical
+                        ? const Color(0xFFB95048)
+                        : const Color(0xFF176B72),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: critical
+                        ? const Color(0xFFFFF1EF)
+                        : const Color(0xFFF0F4F5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    critical
+                        ? Icons.warning_amber_outlined
+                        : Icons.settings_outlined,
+                    color: critical
+                        ? const Color(0xFFB95048)
+                        : const Color(0xFF245965),
+                    size: 19,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item['partNumber'].toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF73858D),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        item['name'].toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF172F3A),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 5,
+                        children: tags,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Column(
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'ویرایش قلم',
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null
+                          : () => _editBomItem(existing: item),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'حذف قلم',
+                      onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                          ? null
+                          : () => _deleteBomItem(item),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: Color(0xFFB95048),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      result.addAll(_bomChildren(id, depth + 1, Set<String>.from(visited)));
+    }
+    return result;
+  }
 
   Widget _assetNode(
     Map<String, dynamic> asset,
@@ -2360,34 +2633,140 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     final children = _assetRegistry
         .where((item) => item['parentAssetId']?.toString() == id)
         .toList(growable: false);
+    final isCurrent = id == _assetId;
+    final isCritical = asset['criticality'] == 'critical' ||
+        asset['criticality'] == 'high';
     final nodeContent = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: ListTile(
-            leading: Icon(
-              depth == 0 ? Icons.account_tree_rounded : Icons.precision_manufacturing_rounded,
-              color: const Color(0xFF176D70),
+        Container(
+          margin: const EdgeInsets.only(bottom: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isCurrent
+                  ? const Color(0xFF8BBABB)
+                  : const Color(0xFFDCE4E7),
+              width: isCurrent ? 1.3 : 1,
             ),
-            title: Text(
-              asset['code'].toString() + ' — ' + asset['name'].toString(),
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text([
-              if ((asset['model'] ?? '').toString().isNotEmpty) 'مدل: ${asset['model']}',
-              if ((asset['serialNumber'] ?? '').toString().isNotEmpty) 'سریال: ${asset['serialNumber']}',
-            ].join(' • ')),
-            trailing: id == _assetId
-                ? const Icon(Icons.circle, size: 9, color: Color(0xFF16877F))
-                : const Icon(Icons.open_in_new_rounded, size: 16),
-            onTap: id == _assetId
+          ),
+          child: InkWell(
+            onTap: isCurrent
                 ? null
                 : () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
                         builder: (_) => AssetWorkbenchPage(asset: asset),
                       ),
                     ),
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                children: [
+                  Container(
+                    width: 3,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      color: isCritical
+                          ? const Color(0xFFB95048)
+                          : isCurrent
+                              ? const Color(0xFF176B72)
+                              : const Color(0xFFB8C6CB),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: isCritical
+                          ? const Color(0xFFFFF1EF)
+                          : const Color(0xFFF0F4F5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      depth == 0
+                          ? Icons.account_tree_outlined
+                          : Icons.precision_manufacturing_outlined,
+                      color: isCritical
+                          ? const Color(0xFFB95048)
+                          : const Color(0xFF245965),
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          asset['code'].toString(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF73858D),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          asset['name'].toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF172F3A),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if ((asset['model'] ?? '').toString().isNotEmpty ||
+                            (asset['serialNumber'] ?? '').toString().isNotEmpty ||
+                            children.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 5,
+                            runSpacing: 4,
+                            children: [
+                              if ((asset['model'] ?? '').toString().isNotEmpty)
+                                _bomMetaTag(
+                                  'مدل: ${asset['model']}',
+                                  const Color(0xFF607D8B),
+                                ),
+                              if ((asset['serialNumber'] ?? '').toString().isNotEmpty)
+                                _bomMetaTag(
+                                  'سریال: ${asset['serialNumber']}',
+                                  const Color(0xFF607D8B),
+                                ),
+                              if (children.isNotEmpty)
+                                _bomMetaTag(
+                                  '${children.length} زیرتجهیز',
+                                  const Color(0xFF176B72),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  isCurrent
+                      ? const Icon(
+                          Icons.radio_button_checked_rounded,
+                          color: Color(0xFF176B72),
+                          size: 18,
+                        )
+                      : const Icon(
+                          Icons.open_in_new_rounded,
+                          color: Color(0xFF87969C),
+                          size: 16,
+                        ),
+                ],
+              ),
+            ),
           ),
         ),
         for (var index = 0; index < children.length; index++)
@@ -2615,7 +2994,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
 
   Widget _treeTab() {
     var root = widget.asset;
-    final byId = {for (final asset in _assetRegistry) asset['id'].toString(): asset};
+    final byId = {
+      for (final asset in _assetRegistry) asset['id'].toString(): asset,
+    };
     var parentId = root['parentAssetId']?.toString();
     final visited = <String>{_assetId};
     while (parentId != null && parentId.isNotEmpty && visited.add(parentId)) {
@@ -2629,7 +3010,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         .toList(growable: false);
 
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       children: [
         EquipmentTreeActionCard(
           parentCode: widget.asset['code']?.toString() ?? '',
@@ -2639,56 +3020,134 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               ? null
               : _addChildAsset,
         ),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('ساختار پیشنهادی هوشمند', style: TextStyle(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 5),
-                const Text(
-                  'برای کمپرسور اسکرو، زیرتجهیزات و فهرست قطعات اولیه را از الگوی مهندسی دابریا پیشنهاد بگیر؛ سپس موارد واقعی را تأیید کن.',
-                  style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF647C85)),
-                ),
-                const SizedBox(height: 9),
-                FilledButton.icon(
-                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : _generateEngineeringProposal,
-                  icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('تولید خودکار ساختار و BOM'),
-                ),
-              ],
-            ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFFDCE4E7)),
+            borderRadius: BorderRadius.circular(11),
           ),
-        ),
-        const SizedBox(height: 10),
-        const Card(
-          color: Color(0xFFEAF2F3),
-          child: Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'درخت تجهیز، ارتباط فیزیکی والد و زیرتجهیز است؛ مثلاً کمپرسور ← الکتروموتور و فیلتر. برای تعریف ناحیه و خط تولید از «مکان عملکردی» و برای قطعات یدکی از «BOM قطعات» استفاده کنید. برای تکمیل این مرحله، حداقل یک زیرتجهیز واقعی ثبت کنید.',
-              style: TextStyle(fontSize: 11, height: 1.8, color: Color(0xFF47636D)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (directChildren.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(14),
-              child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, color: Color(0xFFB27A29)),
-                  SizedBox(width: 10),
-                  Expanded(
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F4F5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_outlined,
+                      color: Color(0xFF245965),
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  const Expanded(
                     child: Text(
-                      'برای این تجهیز هنوز زیرتجهیزی ثبت نشده است. از دکمه بالا استفاده کنید؛ سایت و والد از قبل انتخاب می‌شوند.',
-                      style: TextStyle(fontSize: 11, height: 1.7),
+                      'پیشنهاد مهندسی درخت و BOM',
+                      style: TextStyle(
+                        color: Color(0xFF172F3A),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'AI',
+                    style: TextStyle(
+                      color: Color(0xFF176B72),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'دابریا بر اساس نوع تجهیز و الگوهای مرجع، زیرمجموعه‌ها و قطعات اولیه را پیشنهاد می‌دهد. پیش از ثبت، سازگاری پیشنهاد را با مشخصات واقعی و مدارک سازنده بررسی کنید.',
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.7,
+                  color: Color(0xFF687C84),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _loading || DemoApiSession.offlineReadOnlyMode
+                      ? null
+                      : _generateEngineeringProposal,
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: const Text('تولید خودکار ساختار و BOM'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5F7F8),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: const Color(0xFFDCE4E7)),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.account_tree_outlined,
+                color: Color(0xFF526D78),
+                size: 17,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'درخت تجهیز، ارتباط فیزیکی والد و زیرتجهیز است؛ مثلاً کمپرسور ← الکتروموتور و فیلتر. برای تعریف ناحیه و خط تولید از «مکان عملکردی» و برای قطعات یدکی از «BOM قطعات» استفاده کنید. برای تکمیل این مرحله، حداقل یک زیرتجهیز واقعی ثبت کنید.',
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.8,
+                    color: Color(0xFF526D78),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (directChildren.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFFE5D4AF)),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: Color(0xFFB97822),
+                  size: 18,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'برای این تجهیز هنوز زیرتجهیزی ثبت نشده است. از دکمه بالا استفاده کنید؛ سایت و والد از قبل انتخاب می‌شوند.',
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.7,
+                      color: Color(0xFF687C84),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         _assetNode(root, 0, <String>{}),
