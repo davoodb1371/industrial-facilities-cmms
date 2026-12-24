@@ -2767,8 +2767,16 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       final bomItems = (proposal['bomItems'] as List? ?? const [])
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
-      final selectedSubassemblies = <String>{};
-      final selectedBomItems = bomItems.map((item) => item['key'].toString()).toSet();
+      // Start with the complete curated structure. The user only removes items
+      // that are not physically present on this particular machine.
+      final selectedSubassemblies = subassemblies
+          .where((item) => item['alreadyRegistered'] != true)
+          .map((item) => item['key'].toString())
+          .toSet();
+      final selectedBomItems = bomItems
+          .where((item) => item['alreadyRegistered'] != true)
+          .map((item) => item['key'].toString())
+          .toSet();
 
       final selection = await showDialog<Map<String, dynamic>>(
         context: context,
@@ -2782,13 +2790,13 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 height: 580,
                 child: ListView(
                   children: [
-                    const Card(
-                      color: Color(0xFFFFF5E5),
+                    Card(
+                      color: const Color(0xFF3B321F),
                       child: Padding(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(12),
                         child: Text(
-                          'این الگو برای کمپرسور اسکرو عمومی است و با سازنده/مدل OEM تطبیق داده نشده. فقط زیرتجهیزهایی را انتخاب کنید که واقعاً مستقل و نصب‌شده هستند؛ قطعات BOM با وضعیت «نیازمند تأیید» ثبت می‌شوند.',
-                          style: TextStyle(fontSize: 11, height: 1.7),
+                          'الگوی ' + (proposal['equipmentName'] ?? 'تجهیز').toString() + ' عمومی و نقطه شروع مهندسی دابریاست؛ با کاتالوگ OEM سازنده/مدل تطبیق نشده. همه پیشنهادهای جدید از ابتدا انتخاب شده‌اند؛ مواردی را که واقعاً روی دستگاه وجود ندارند بردارید. مقدار نصب‌شده و شماره فنی OEM تا زمان تأیید خالی می‌ماند.',
+                          style: const TextStyle(fontSize: 11, height: 1.7, color: Color(0xFFF0E6D2)),
                         ),
                       ),
                     ),
@@ -2871,34 +2879,36 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       );
 
       var maintenanceSummary = '';
-      if (selectedSubassemblyKeys.contains('ELECTRIC-MOTOR')) {
-        Map<String, dynamic>? motorAsset;
+      final maintenanceChildren = subassemblies.where((item) =>
+          selectedSubassemblyKeys.contains(item['key'].toString()) &&
+          item['maintenancePackageAvailable'] == true);
+      for (final item in maintenanceChildren) {
+        final typeCode = item['assetTypeCode']?.toString();
+        Map<String, dynamic>? maintenanceAsset;
         for (final value in (result['selectedSubassemblies'] as List? ?? const [])) {
           final child = Map<String, dynamic>.from(value as Map);
-          if (child['assetTypeCode'] == 'ELECTRIC-MOTOR') {
-            motorAsset = child;
+          if (child['assetTypeCode'] == typeCode) {
+            maintenanceAsset = child;
             break;
           }
         }
-        if (motorAsset != null) {
-          final motorId = motorAsset['id'].toString();
-          try {
-            final options = await api.getReferenceMaintenanceOptions(motorId);
-            final activities = (options['activities'] as List? ?? const []);
-            if (activities.isNotEmpty) {
-              final maintenance = await api.installStandardMaintenanceForAsset(motorId);
-              final plansCreated = (maintenance['plansCreated'] as num?)?.toInt() ?? 0;
-              final formsCreated = (maintenance['formsCreated'] as num?)?.toInt() ?? 0;
-              maintenanceSummary =
-                  '؛ بسته PM مرجع موتور: $plansCreated فعالیت و $formsCreated قالب ثبت شد';
-            } else {
-              maintenanceSummary = '؛ برای موتور بسته PM مرجع موجود نبود';
-            }
-          } catch (error) {
-            maintenanceSummary =
-                '؛ زیرتجهیز و BOM ثبت شدند، اما نصب بسته PM موتور انجام نشد: ' +
-                _errorText(error);
+        if (maintenanceAsset == null) continue;
+        final childId = maintenanceAsset['id'].toString();
+        try {
+          final options = await api.getReferenceMaintenanceOptions(childId);
+          final activities = (options['activities'] as List? ?? const []);
+          if (activities.isNotEmpty) {
+            final maintenance = await api.installStandardMaintenanceForAsset(childId);
+            final plansCreated = (maintenance['plansCreated'] as num?)?.toInt() ?? 0;
+            final formsCreated = (maintenance['formsCreated'] as num?)?.toInt() ?? 0;
+            maintenanceSummary +=
+                '؛ بسته PM مرجع ' + item['name'].toString() + ': ' +
+                plansCreated.toString() + ' فعالیت و ' + formsCreated.toString() + ' قالب ثبت شد';
           }
+        } catch (error) {
+          maintenanceSummary +=
+              '؛ ثبت ساختار ' + item['name'].toString() + ' انجام شد، اما بررسی بسته PM کامل نشد: ' +
+              _errorText(error);
         }
       }
       await _load();
