@@ -40,7 +40,7 @@ public sealed class TenantMembershipAuthorizationHandler(
                         membership.RevokedAtUtc == null),
                 role => role.MembershipId,
                 membership => membership.Id,
-                (_, _) => true)
+                (role, membership) => membership.Id)
             .AnyAsync(cancellationToken);
 
         if (hasRequiredRole)
