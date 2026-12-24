@@ -145,10 +145,10 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF0B141B),
           appBar: AppBar(
             title: const Text('راه‌اندازی کارخانه مرجع'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF152630),
             actions: [
               IconButton(
                 tooltip: 'بازخوانی سایت‌ها',
@@ -322,8 +322,8 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
                             }
                           }),
                   secondary: CircleAvatar(
-                    backgroundColor: const Color(0xFFE5F0F0),
-                    child: Icon(family.icon, color: const Color(0xFF16787A), size: 20),
+                    backgroundColor: const Color(0xFF203B43),
+                    child: Icon(family.icon, color: const Color(0xFF58C4BE), size: 20),
                   ),
                   title: Text(family.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(family.description),
@@ -362,7 +362,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _warningCard() => const Card(
-        color: const Color(0xFFFFF8E8),
+        color: const Color(0xFF3B321F),
         child: const Padding(
           padding: EdgeInsets.all(16),
           child: Column(
@@ -370,7 +370,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, color: Color(0xFF986B21)),
+                  Icon(Icons.info_outline_rounded, color: Color(0xFFE6A34A)),
                   SizedBox(width: 8),
                   Text('نکته مهم قبل از نصب', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF77551E))),
                 ],
@@ -378,7 +378,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
               const SizedBox(height: 8),
               Text(
                 'این‌ها دارایی‌های نمونه هستند، نه شناسنامه تجهیزات واقعی شما. شماره پلاک، مدل، سازنده، سریال، ظرفیت و حدود مجاز باید از روی تجهیز و مدارک اصلی تکمیل شود. برنامه‌ها با تولید خودکار دستورکار خاموش ثبت می‌شوند؛ تناوب هر تجهیز باید با OEM، ریسک، ساعت کارکرد و مقررات جاری تطبیق و توسط مسئول فنی تأیید شود. بازرسی قانونی دیگ، مخزن، برق و بالابر از PM داخلی جداست.',
-                style: TextStyle(color: Color(0xFF6D5D42), fontSize: 11, height: 1.8),
+                style: TextStyle(color: Color(0xFFE6CFA6), fontSize: 11, height: 1.8),
               ),
             ],
           ),
@@ -431,10 +431,10 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isError ? const Color(0xFFFFEEEE) : const Color(0xFFE8F5EE),
+          color: isError ? const Color(0xFF422B2B) : const Color(0xFF203B33),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(message, style: TextStyle(color: isError ? const Color(0xFF9A3434) : const Color(0xFF28694B))),
+        child: Text(message, style: TextStyle(color: isError ? const Color(0xFFF07870) : const Color(0xFF72C9A6))),
       );
 }
 
