@@ -421,6 +421,23 @@ public sealed class AssetRegistryTests : IClassFixture<ApiFactory>, IAsyncLifeti
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Combined_asset_type_lookup_returns_family_code_and_is_tenant_scoped()
+    {
+        await CreatePumpTypeAsync();
+
+        using var response = await _client.GetAsync("/api/v1/asset-types");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var types = await ReadJsonAsync<List<AssetTypeResponse>>(response);
+        var pumpType = types.Single(item => item.Code == "CENTRIFUGAL");
+        Assert.Equal("PUMP", pumpType.FamilyCode);
+
+        using var otherTenant = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var otherResponse = await otherTenant.GetAsync("/api/v1/asset-types");
+        Assert.Equal(HttpStatusCode.OK, otherResponse.StatusCode);
+        Assert.Empty(await ReadJsonAsync<List<AssetTypeResponse>>(otherResponse));
+    }
+
     private async Task<Guid> CreatePumpTypeAsync()
     {
         using var familyResponse = await _client.PostAsJsonAsync(
