@@ -473,7 +473,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _bottomNavigation() => NavigationBar(
         height: 68,
         backgroundColor: const Color(0xFF152630),
-        indicatorColor: const Color(0xFFE3F2EF),
+        indicatorColor: const Color(0xFF24524F),
         selectedIndex: _activeSection <= _ordersSection ? _activeSection : 4,
         onDestinationSelected: (index) {
           if (index == 4) {
@@ -743,7 +743,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   Widget _metricCard(_Metric metric) => Material(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: metric.onTap,
@@ -801,7 +801,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _panel({required String title, required String subtitle, required Widget child, Widget? trailing}) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF172A34),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: _line),
           boxShadow: const [BoxShadow(color: Color(0x060B2632), blurRadius: 16, offset: Offset(0, 5))],
@@ -1403,7 +1403,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _workflowGuide() => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF172A34),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: _line),
         ),
@@ -1476,7 +1476,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE4F1EF),
+                    color: const Color(0xFF203B43),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(icon, size: 18, color: const Color(0xFF176F70)),
@@ -1501,11 +1501,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _engineeringNote() => Container(
         padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: const Color(0xFFEAF0F2), borderRadius: BorderRadius.circular(13)),
+        decoration: BoxDecoration(color: const Color(0xFF1B2A34), borderRadius: BorderRadius.circular(13)),
         child: const Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.science_outlined, color: Color(0xFF52747E), size: 17),
+            Icon(Icons.science_outlined, color: Color(0xFFA8BBC3), size: 17),
             SizedBox(width: 9),
             Expanded(
               child: Text(
@@ -1534,7 +1534,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 470),
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
+            decoration: BoxDecoration(color: const Color(0xFF172A34), borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
