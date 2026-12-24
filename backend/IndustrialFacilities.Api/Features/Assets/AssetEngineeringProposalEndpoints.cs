@@ -287,7 +287,7 @@ public static class AssetEngineeringProposalEndpoints
             [TemplateKey("FIRE-AND-SAFETY", "FIRE-PUMP")] = T("FIRE-FIRE-PUMP-GEN-V1", "پمپ آتش‌نشانی",
                 [
                     C("PUMP-END", "PMP", "ROT", "تجهیزات دوار", "FIRE-PUMP-END", "مجموعه هیدرولیکی پمپ", "Fire Pump Hydraulic End", "پمپ افقی/عمودی و آرایش مکش/دهش تأیید شود."),
-                    C("DRIVER", "DRV", "FIRE-AND-SAFETY", "آتش‌نشانی و ایمنی", "FIRE-PUMP-DRIVER", "محرک پمپ", "Pump Driver", "الکتروموتور یا موتور دیزل بودن محرک تأیید شود.", true),
+                    C("DRIVER", "DRV", "FIRE-AND-SAFETY", "آتش‌نشانی و ایمنی", "FIRE-PUMP-DRIVER", "محرک پمپ", "Pump Driver", "الکتروموتور یا موتور دیزل بودن محرک تأیید شود."),
                     C("JOCKEY-PUMP", "JOK", "FIRE-AND-SAFETY", "آتش‌نشانی و ایمنی", "FIRE-JOCKEY-PUMP", "پمپ جوکی", "Jockey Pump", "وجود پمپ جوکی و مستقل بودن آن بررسی شود."),
                     C("CONTROLLER", "CTL", "ELECTRICAL", "تجهیزات برق", "FIRE-PUMP-CONTROLLER", "تابلو کنترل پمپ", "Fire Pump Controller", "استاندارد، حالت راه‌اندازی و آلارم‌ها با مدارک تأیید شود."),
                     C("TEST-HEADER", "TST", "FIRE-AND-SAFETY", "آتش‌نشانی و ایمنی", "FIRE-PUMP-TEST-HEADER", "کلکتور/هدر تست", "Test Header", "وجود و آرایش خروجی‌های تست بازدید شود.")
