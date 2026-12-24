@@ -19,6 +19,8 @@ public static class AssetRegistryEndpoints
         endpoints.MapGet("/api/v1/asset-families", ListAssetFamilies).RequireAuthorization("AssetRead");
         endpoints.MapPost("/api/v1/asset-families", CreateAssetFamily).RequireAuthorization("AssetWrite");
 
+        endpoints.MapGet("/api/v1/asset-types", ListAllAssetTypes)
+            .RequireAuthorization("AssetRead");
         endpoints.MapGet("/api/v1/asset-families/{familyId:guid}/types", ListAssetTypes)
             .RequireAuthorization("AssetRead");
         endpoints.MapPost("/api/v1/asset-families/{familyId:guid}/types", CreateAssetType)
@@ -184,6 +186,25 @@ public static class AssetRegistryEndpoints
         return Results.Created(
             $"/api/v1/asset-families/{family.Id}",
             ToResponse(family));
+    }
+
+    private static async Task<IResult> ListAllAssetTypes(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var types = await (
+            from assetType in db.AssetTypes.AsNoTracking()
+            join family in db.AssetFamilies.AsNoTracking()
+                on new { assetType.AssetFamilyId, assetType.TenantId }
+                equals new { AssetFamilyId = family.Id, family.TenantId }
+            where assetType.TenantId == actor.TenantId && assetType.IsActive
+            orderby assetType.Name
+            select new { AssetType = assetType, FamilyCode = family.Code }
+        ).ToListAsync(cancellationToken);
+
+        return Results.Ok(types.Select(item =>
+            ToResponse(item.AssetType, item.FamilyCode)));
     }
 
     private static async Task<IResult> ListAssetTypes(
@@ -772,9 +793,10 @@ public static class AssetRegistryEndpoints
     private static AssetFamilyResponse ToResponse(AssetFamily family) =>
         new(family.Id, family.Code, family.Name, family.Description, family.IsActive, family.Version);
 
-    private static AssetTypeResponse ToResponse(AssetType assetType) =>
+    private static AssetTypeResponse ToResponse(AssetType assetType, string? familyCode = null) =>
         new(assetType.Id, assetType.AssetFamilyId, assetType.Code, assetType.Name,
-            assetType.Description, ParseJson(assetType.SpecificationSchemaJson), assetType.IsActive, assetType.Version);
+            assetType.Description, ParseJson(assetType.SpecificationSchemaJson), assetType.IsActive,
+            assetType.Version, familyCode);
 
     private static FunctionalLocationResponse ToResponse(FunctionalLocation location) =>
         new(location.Id, location.SiteId, location.ParentLocationId, location.Code,
