@@ -334,9 +334,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF5F0),
+                        color: const Color(0xFF422B2B),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFF0D7C8)),
+                        border: Border.all(color: const Color(0xFF725143)),
                       ),
                       child: const Text(
                         'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
@@ -1251,7 +1251,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                   shadowColor: const Color(0x140D3142),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(18),
-                                    side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                    side: const BorderSide(color: Color(0xFF344A55)),
                                   ),
                                   clipBehavior: Clip.antiAlias,
                                   child: IntrinsicHeight(
@@ -1480,7 +1480,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         decoration: BoxDecoration(
           color: const Color(0xFF1A2B35),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE3E9EB)),
+          border: Border.all(color: const Color(0xFF344A55)),
         ),
         child: Row(
           children: [
@@ -1677,7 +1677,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       child: Card(
-        color: const Color(0xFFFFF4DE),
+        color: const Color(0xFF3B321F),
         margin: EdgeInsets.zero,
         child: ListTile(
           dense: true,
