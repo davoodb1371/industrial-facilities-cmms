@@ -123,7 +123,7 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                 children: [
                   Text(
                     widget.title,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                    style: const TextStyle(color: const Color(0xFF172A34), fontSize: 15, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 5),
                   Text(
