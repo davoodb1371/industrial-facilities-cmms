@@ -1982,61 +1982,6 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     }
   }
 
-  List<Widget> _bomChildren(String? parentId, int depth, Set<String> visited) {
-    final items = _bomItems.where((x) => x['parentItemId']?.toString() == parentId).toList()
-      ..sort((a, b) => ((a['sortOrder'] as num?)?.toInt() ?? 0).compareTo((b['sortOrder'] as num?)?.toInt() ?? 0));
-    final result = <Widget>[];
-    for (final item in items) {
-      final id = item['id'].toString();
-      if (!visited.add(id)) continue;
-      Map<String, dynamic>? linked;
-      for (final asset in _assetRegistry) {
-        if (asset['id'].toString() == item['linkedAssetId']?.toString()) {
-          linked = asset;
-          break;
-        }
-      }
-      result.add(
-        Padding(
-          padding: EdgeInsetsDirectional.only(start: depth * 18.0),
-          child: Card(
-            margin: const EdgeInsets.only(bottom: 7),
-            child: ListTile(
-              leading: Icon(
-                item['isCritical'] == true ? Icons.warning_amber_rounded : Icons.settings_outlined,
-                color: item['isCritical'] == true ? const Color(0xFFB95C52) : const Color(0xFF447A85),
-              ),
-              title: Text(item['partNumber'].toString() + ' — ' + item['name'].toString()),
-              subtitle: Text(
-                '${item['quantity'] == null ? 'مقدار نصب‌شده: نامشخص' : '${item['quantity']} ${item['unit']}'}'
-                '${item['isConsumable'] == true ? ' • مصرفی' : ''}'
-                '${linked == null ? '' : ' • زیرتجهیز: ${linked['code']}'}'
-                '${item['verificationStatus'] == 'NeedsReview' ? ' • نیازمند تطبیق مهندسی/OEM' : ''}',
-              ),
-              trailing: Wrap(
-                spacing: 0,
-                children: [
-                  IconButton(
-                    tooltip: 'ویرایش',
-                    onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _editBomItem(existing: item),
-                    icon: const Icon(Icons.edit_outlined, size: 19),
-                  ),
-                  IconButton(
-                    tooltip: 'حذف',
-                    onPressed: _loading || DemoApiSession.offlineReadOnlyMode ? null : () => _deleteBomItem(item),
-                    icon: const Icon(Icons.delete_outline, size: 19, color: Color(0xFFB95C52)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      result.addAll(_bomChildren(id, depth + 1, Set<String>.from(visited)));
-    }
-    return result;
-  }
-
   Future<void> _offerReferenceBom() async {
     final api = _api;
     if (api == null || DemoApiSession.offlineReadOnlyMode) return;
