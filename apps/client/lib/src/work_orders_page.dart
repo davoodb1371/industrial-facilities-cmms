@@ -271,9 +271,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0F6F6),
+                        color: const Color(0xFF1B3437),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFDCE9E9)),
+                        border: Border.all(color: const Color(0xFF30494E)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1246,7 +1246,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 final statusColor = _workOrderStatusColor(status);
                                 final priorityColor = _workOrderPriorityColor(order['priority']);
                                 return Card(
-                                  color: Colors.white,
+                                  color: const Color(0xFF172A34),
                                   elevation: 1,
                                   shadowColor: const Color(0x140D3142),
                                   shape: RoundedRectangleBorder(
@@ -1368,8 +1368,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFDCE4E7)),
+        color: const Color(0xFF172A34),
+        border: Border.all(color: const Color(0xFF344A55)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -1381,12 +1381,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F4F5),
+                  color: const Color(0xFF20333D),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
                   Icons.assignment_outlined,
-                  color: Color(0xFF245965),
+                  color: Color(0xFF58C4BE),
                   size: 21,
                 ),
               ),
@@ -1398,7 +1398,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Text(
                       'کنترل اجرای دستورکار',
                       style: TextStyle(
-                        color: Color(0xFF172F3A),
+                        color: Color(0xFFE7EFF3),
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1418,16 +1418,16 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF2F5F6),
+                  color: const Color(0xFF1D303A),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE1E7E9)),
+                  border: Border.all(color: const Color(0xFF314651)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       visibleCount.toString(),
                       style: const TextStyle(
-                        color: Color(0xFF172F3A),
+                        color: Color(0xFFE7EFF3),
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                         height: 1.1,
@@ -1478,7 +1478,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Widget _workOrderHeroMetric(String label, int value, Color accent) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7F9FA),
+          color: const Color(0xFF1A2B35),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: const Color(0xFFE3E9EB)),
         ),
@@ -1499,7 +1499,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: Color(0xFF687C84),
+                  color: Color(0xFFA8BBC3),
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                   height: 1.3,
@@ -1701,7 +1701,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   }
 
   Widget _offlineCacheBanner() => const Card(
-        color: Color(0xFFFFF3CD),
+        color: Color(0xFF3B321F),
         child: ListTile(
           dense: true,
           leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),
