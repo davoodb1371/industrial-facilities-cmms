@@ -388,11 +388,46 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 
   bool get _guidedSetupComplete => _onboardingLoaded &&
-      _requiredSetupSteps.every((step) => _setupCompletion[step] == true);
+      (_onboarding['hasContinuedToWorkspace'] == true ||
+          _requiredSetupSteps.every((step) => _setupCompletion[step] == true));
+
+  Future<void> _continueToWorkspace(BuildContext context) async {
+    if (_loading || !_sessionAvailable) return;
+    setState(() => _loading = true);
+    try {
+      await DemoApiSession.client.continueToWorkspace();
+      if (!mounted) return;
+      await _loadDashboard();
+      if (!mounted) return;
+
+      if (_onboardingLoaded && _onboarding['hasContinuedToWorkspace'] == true) {
+        setState(() {
+          _selectedDestination = 0;
+          _activeWorkspace = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('راه‌اندازی پایان یافت؛ به محیط عملیاتی وارد شدی.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ثبت ادامه از سرور تأیید نشد؛ اتصال را بررسی و دوباره تلاش کن.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ثبت پایان راه‌اندازی انجام نشد: $error')),
+      );
+    } finally {
+      if (mounted && _loading) setState(() => _loading = false);
+    }
+  }
 
   Widget _guidedSetupPage(BuildContext context) => GuidedSetupPage(
         requiredSteps: _requiredSetupSteps,
         completion: _setupCompletion,
+        hasContinuedToWorkspace: _onboarding['hasContinuedToWorkspace'] == true,
+        onContinueToWorkspace: _loading ? null : () => _continueToWorkspace(context),
         canManageSettings: _canManageOnboarding,
         onOpenSettings: () => _openSetupStep(
           context,

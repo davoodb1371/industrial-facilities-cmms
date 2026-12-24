@@ -166,4 +166,48 @@ void main() {
     await tester.pump();
     expect(settingsOpened, 1);
   });
+  testWidgets('member can finish guided setup and enter the workspace explicitly', (tester) async {
+    var continueCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GuidedSetupPage(
+          requiredSteps: const ['asset', 'workOrder'],
+          completion: const {'asset': false, 'workOrder': false},
+          onOpenStep: (_) {},
+          onRefresh: () {},
+          canManageSettings: false,
+          onOpenSettings: () {},
+          hasContinuedToWorkspace: false,
+          onContinueToWorkspace: () => continueCount++,
+        ),
+      ),
+    );
+
+    final finish = find.text('پایان راه‌اندازی و ورود به داشبورد');
+    await tester.ensureVisible(finish);
+    await tester.tap(finish);
+    await tester.pump();
+
+    expect(continueCount, 1);
+  });
+
+  testWidgets('continued member sees a direct return-to-dashboard action', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GuidedSetupPage(
+          requiredSteps: const [],
+          completion: const {},
+          onOpenStep: (_) {},
+          onRefresh: () {},
+          canManageSettings: false,
+          onOpenSettings: () {},
+          hasContinuedToWorkspace: true,
+          onContinueToWorkspace: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('بازگشت به داشبورد'), findsOneWidget);
+  });
+
 }

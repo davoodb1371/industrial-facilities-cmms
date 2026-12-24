@@ -38,6 +38,9 @@ public static class OnboardingEndpoints
         endpoints.MapPost("/api/v1/onboarding/acknowledge-workflow-guide", AcknowledgeWorkflowGuide)
             .RequireAuthorization(AuthenticationPolicies.AssetRead)
             .WithName("AcknowledgeWorkflowGuide");
+        endpoints.MapPost("/api/v1/onboarding/continue-to-workspace", ContinueToWorkspace)
+            .RequireAuthorization(AuthenticationPolicies.AssetRead)
+            .WithName("ContinueToWorkspace");
         return endpoints;
     }
 
@@ -130,6 +133,7 @@ public static class OnboardingEndpoints
 
         return Results.Ok(new
         {
+            hasContinuedToWorkspace = memberProgress?.HasContinuedToWorkspace == true,
             requiredSteps,
             canManageSettings,
             completion,
@@ -177,6 +181,44 @@ public static class OnboardingEndpoints
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        return await GetSetup(db, actor, cancellationToken);
+    }
+
+    private static async Task<IResult> ContinueToWorkspace(
+        FacilitiesDbContext db,
+        RequestActor actor,
+        CancellationToken cancellationToken)
+    {
+        var progress = await db.TenantUserOnboardingProgress
+            .SingleOrDefaultAsync(
+                x => x.TenantId == actor.TenantId && x.UserId == actor.UserId,
+                cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
+        if (progress is null)
+        {
+            progress = new TenantUserOnboardingProgress
+            {
+                TenantId = actor.TenantId,
+                UserId = actor.UserId,
+                CompletedStepsJson = "[]",
+                HasContinuedToWorkspace = true,
+                UpdatedAtUtc = now,
+                Version = 1
+            };
+            db.TenantUserOnboardingProgress.Add(progress);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else if (!progress.HasContinuedToWorkspace)
+        {
+            progress.HasContinuedToWorkspace = true;
+            progress.UpdatedAtUtc = now;
+            progress.Version++;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        // This records the member's choice to enter the workspace. It does not
+        // change the server-derived completion state of any operational step.
         return await GetSetup(db, actor, cancellationToken);
     }
 

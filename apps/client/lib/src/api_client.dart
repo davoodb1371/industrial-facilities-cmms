@@ -591,6 +591,10 @@ class PreventiveMaintenanceApiClient {
     await _request('POST', '/api/v1/onboarding/acknowledge-workflow-guide');
   }
 
+  Future<void> continueToWorkspace() async {
+    await _request('POST', '/api/v1/onboarding/continue-to-workspace');
+  }
+
   Future<Map<String, dynamic>> getAssetEngineeringProposal(String assetId) async =>
       _asMap(await _request(
         'GET',

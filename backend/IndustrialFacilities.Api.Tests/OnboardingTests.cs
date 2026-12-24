@@ -37,6 +37,7 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.Equal(
             new[] { "workflowGuide" },
             root.GetProperty("requiredSteps").EnumerateArray().Select(x => x.GetString()).ToArray());
+        Assert.False(root.GetProperty("hasContinuedToWorkspace").GetBoolean());
         var completion = root.GetProperty("completion");
         Assert.False(completion.GetProperty("workflowGuide").GetBoolean());
         Assert.True(completion.GetProperty("site").GetBoolean());
@@ -296,6 +297,41 @@ public sealed class OnboardingTests : IClassFixture<ApiFactory>, IAsyncLifetime
         Assert.False(
             otherDocument.RootElement.GetProperty("completion")
                 .GetProperty("workflowGuide").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Member_can_continue_to_workspace_without_falsely_completing_operational_steps()
+    {
+        using var before = await _client.GetAsync("/api/v1/onboarding/setup");
+        using var beforeDocument = JsonDocument.Parse(await before.Content.ReadAsStringAsync());
+        Assert.False(beforeDocument.RootElement.GetProperty("hasContinuedToWorkspace").GetBoolean());
+
+        using var continueResponse = await _client.PostAsync(
+            "/api/v1/onboarding/continue-to-workspace",
+            content: null);
+        Assert.Equal(HttpStatusCode.OK, continueResponse.StatusCode);
+        using var continuedDocument = JsonDocument.Parse(await continueResponse.Content.ReadAsStringAsync());
+        var root = continuedDocument.RootElement;
+        Assert.True(root.GetProperty("hasContinuedToWorkspace").GetBoolean());
+
+        var completion = root.GetProperty("completion");
+        Assert.False(completion.GetProperty("workflowGuide").GetBoolean());
+        Assert.False(completion.GetProperty("asset").GetBoolean());
+        Assert.False(completion.GetProperty("assetTree").GetBoolean());
+        Assert.False(completion.GetProperty("bom").GetBoolean());
+        Assert.False(completion.GetProperty("workOrder").GetBoolean());
+
+        using var otherTenant = _factory.CreateAuthenticatedClient(ApiFactory.TenantB);
+        using var otherSetup = await otherTenant.GetAsync("/api/v1/onboarding/setup");
+        using var otherDocument = JsonDocument.Parse(await otherSetup.Content.ReadAsStringAsync());
+        Assert.False(otherDocument.RootElement.GetProperty("hasContinuedToWorkspace").GetBoolean());
+
+        using var repeat = await _client.PostAsync(
+            "/api/v1/onboarding/continue-to-workspace",
+            content: null);
+        Assert.Equal(HttpStatusCode.OK, repeat.StatusCode);
+        using var repeatDocument = JsonDocument.Parse(await repeat.Content.ReadAsStringAsync());
+        Assert.True(repeatDocument.RootElement.GetProperty("hasContinuedToWorkspace").GetBoolean());
     }
 
 }

@@ -9,6 +9,8 @@ class GuidedSetupPage extends StatelessWidget {
     required this.onRefresh,
     required this.canManageSettings,
     required this.onOpenSettings,
+    this.hasContinuedToWorkspace = false,
+    this.onContinueToWorkspace,
   });
 
   final List<String> requiredSteps;
@@ -17,6 +19,8 @@ class GuidedSetupPage extends StatelessWidget {
   final VoidCallback onRefresh;
   final bool canManageSettings;
   final VoidCallback onOpenSettings;
+  final bool hasContinuedToWorkspace;
+  final VoidCallback? onContinueToWorkspace;
 
   static const _stepOrder = <String>[
     'workflowGuide',
@@ -314,6 +318,52 @@ class GuidedSetupPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF4EF),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFC9E2D6)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        hasContinuedToWorkspace
+                            ? 'ورود به محیط عملیاتی برای حساب شما ثبت شده است. مراحل باقی‌مانده همچنان از بخش «بیشتر» قابل بازبینی و تکمیل‌اند.'
+                            : 'وقتی مراحل موردنیاز را بررسی کردی، از این دکمه وارد محیط عملیاتی شو. این انتخاب وضعیت فنی مراحل را تغییر نمی‌دهد؛ مراحل باقی‌مانده بعداً از بخش «بیشتر» در دسترس‌اند.',
+                        style: const TextStyle(
+                          color: Color(0xFF356552),
+                          fontSize: 11,
+                          height: 1.8,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: onContinueToWorkspace,
+                          icon: Icon(
+                            hasContinuedToWorkspace
+                                ? Icons.arrow_forward_rounded
+                                : Icons.task_alt_rounded,
+                          ),
+                          label: Text(
+                            hasContinuedToWorkspace
+                                ? 'بازگشت به داشبورد'
+                                : 'پایان راه‌اندازی و ورود به داشبورد',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF176D70),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: onRefresh,
                   icon: const Icon(Icons.sync_rounded),
