@@ -3013,7 +3013,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     ),
                   ),
                   const Text(
-                    'AI',
+'مرجع',
                     style: TextStyle(
                       color: Color(0xFF58C4BE),
                       fontSize: 10,
