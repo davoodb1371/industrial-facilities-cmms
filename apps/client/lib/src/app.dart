@@ -180,9 +180,9 @@ class _AppHomePageState extends State<AppHomePage> {
             constraints: const BoxConstraints(maxWidth: 470),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFF172A34),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0xFFDCE6EA)),
+                border: Border.all(color: const Color(0xFF344A55)),
                 boxShadow: const [],
               ),
               clipBehavior: Clip.antiAlias,
@@ -192,7 +192,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(25, 28, 25, 26),
                     decoration: const BoxDecoration(
-                      color: const Color(0xFFF2F5F6),
+                      color: const Color(0xFF1D303A),
                     ),
                     child: Column(
                       children: [
@@ -202,15 +202,15 @@ class _AppHomePageState extends State<AppHomePage> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFE4ECEE),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFD6E1E4)),
+                            border: Border.all(color: const Color(0xFF344A55)),
                           ),
-                          child: const Icon(Icons.factory_outlined, color: Color(0xFF245965), size: 32),
+                          child: const Icon(Icons.factory_outlined, color: Color(0xFF58C4BE), size: 32),
                         ),
                         const SizedBox(height: 13),
                         const Text(
                           'ورود به DABERIA',
                           style: TextStyle(
-                            color: Color(0xFF172F3A),
+                            color: Color(0xFFE7EFF3),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
@@ -218,7 +218,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 5),
                         const Text(
                           'سامانه مهندسی دارایی و نگهداری',
-                          style: TextStyle(color: Color(0xFF687C84), fontSize: 11),
+                          style: TextStyle(color: Color(0xFFA8BBC3), fontSize: 11),
                         ),
                       ],
                     ),
@@ -232,7 +232,7 @@ class _AppHomePageState extends State<AppHomePage> {
                           'اتصال به سامانه سازمان',
                           textAlign: TextAlign.right,
                           style: TextStyle(
-                            color: Color(0xFF183B48),
+                            color: Color(0xFFE7EFF3),
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
                           ),
@@ -240,7 +240,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 7),
                         const Text(
                           'برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.',
-                          style: TextStyle(color: Color(0xFF718790), fontSize: 11, height: 1.7),
+                          style: TextStyle(color: Color(0xFFA8BBC3), fontSize: 11, height: 1.7),
                         ),
                         const SizedBox(height: 20),
                         TextField(
@@ -258,9 +258,9 @@ class _AppHomePageState extends State<AppHomePage> {
                           Container(
                             padding: const EdgeInsets.all(11),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFF0EE),
+                              color: const Color(0xFF422B2B),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFF2D3CF)),
+                              border: Border.all(color: const Color(0xFF725143)),
                             ),
                             child: Text(
                               _authError!,
@@ -527,13 +527,13 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF0F1B23),
           appBar: (!_sessionAvailable ||
                   !_onboardingLoaded ||
                   !_guidedSetupComplete ||
                   (_selectedDestination == 0 && _activeWorkspace == null))
               ? AppBar(
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF0F1B23),
             surfaceTintColor: Colors.transparent,
             titleSpacing: 20,
             title: Row(
@@ -608,7 +608,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFF718790)),
+                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFFA8BBC3)),
                           const SizedBox(height: 12),
                           Text(
                             _onboardingError ?? 'در حال دریافت تنظیمات راه‌اندازی سازمان...',
@@ -635,7 +635,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 return Row(
                   children: [
                     _navigationRail(),
-                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE2EAED)),
+                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF314651)),
                     Expanded(child: workspace),
                   ],
                 );
@@ -699,17 +699,17 @@ class _AppHomePageState extends State<AppHomePage> {
         selectedIndex: _selectedDestination,
         onDestinationSelected: _selectDestination,
         labelType: NavigationRailLabelType.all,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDCEFED),
+        backgroundColor: const Color(0xFF172A34),
+        indicatorColor: const Color(0xFF24524F),
         selectedIconTheme: const IconThemeData(color: Color(0xFF126A6B)),
-        unselectedIconTheme: const IconThemeData(color: Color(0xFF718790)),
+        unselectedIconTheme: const IconThemeData(color: Color(0xFFA8BBC3)),
         selectedLabelTextStyle: const TextStyle(
           color: Color(0xFF165D62),
           fontSize: 11,
           fontWeight: FontWeight.w900,
         ),
         unselectedLabelTextStyle: const TextStyle(
-          color: Color(0xFF718790),
+          color: Color(0xFFA8BBC3),
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ),
@@ -783,8 +783,8 @@ class _AppHomePageState extends State<AppHomePage> {
   NavigationBar _mobileNavigationBar() => NavigationBar(
         selectedIndex: _selectedDestination,
         onDestinationSelected: _selectDestination,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDCEFED),
+        backgroundColor: const Color(0xFF172A34),
+        indicatorColor: const Color(0xFF24524F),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         height: 66,
         destinations: const [
@@ -870,9 +870,9 @@ class _AppHomePageState extends State<AppHomePage> {
         vertical: isWide ? 20 : 15,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFFDCE4E7)),
+        border: Border.all(color: const Color(0xFF344A55)),
       ),
       child: Row(
         children: [
@@ -886,7 +886,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       width: 4,
                       height: 15,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF176B72),
+                        color: const Color(0xFF58C4BE),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -910,7 +910,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 Text(
                   'مرکز کنترل نگهداری و دارایی',
                   style: TextStyle(
-                    color: const Color(0xFF172F3A),
+                    color: const Color(0xFFE7EFF3),
                     fontSize: isWide ? 25 : 19,
                     fontWeight: FontWeight.w900,
                     height: 1.25,
@@ -920,7 +920,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 const Text(
                   'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
                   style: TextStyle(
-                    color: Color(0xFF687C84),
+                    color: Color(0xFFA8BBC3),
                     fontSize: 11,
                     height: 1.7,
                   ),
@@ -972,13 +972,13 @@ class _AppHomePageState extends State<AppHomePage> {
             width: isWide ? 70 : 48,
             height: isWide ? 70 : 48,
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F4F5),
-              border: Border.all(color: const Color(0xFFE0E7E9)),
+              color: const Color(0xFF20333D),
+              border: Border.all(color: const Color(0xFF334852)),
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(
               Icons.precision_manufacturing_outlined,
-              color: const Color(0xFF245965),
+              color: const Color(0xFF58C4BE),
               size: isWide ? 36 : 25,
             ),
           ),
@@ -1039,7 +1039,7 @@ class _AppHomePageState extends State<AppHomePage> {
         width: width,
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF172A34),
           borderRadius: BorderRadius.circular(19),
           border: Border.all(color: accent.withValues(alpha: .16)),
           boxShadow: const [
@@ -1153,7 +1153,7 @@ class _AppHomePageState extends State<AppHomePage> {
     required VoidCallback onTap,
   }) =>
       Material(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
@@ -1163,7 +1163,7 @@ class _AppHomePageState extends State<AppHomePage> {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE5ECEF)),
+              border: Border.all(color: const Color(0xFF2C414B)),
             ),
             child: Row(
               children: [
@@ -1220,7 +1220,7 @@ class _AppHomePageState extends State<AppHomePage> {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF3DF),
+            color: const Color(0xFF3B321F),
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Icon(
@@ -1248,7 +1248,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ? 'در حال حاضر دستورکار بازی برای پیگیری ندارید.'
                     : '$_openOrders دستورکار باز برای پیگیری و اجرا وجود دارد.',
                 style: const TextStyle(
-                  color: Color(0xFF718790),
+                  color: Color(0xFFA8BBC3),
                   fontSize: 11,
                   height: 1.5,
                 ),
@@ -1272,9 +1272,9 @@ class _AppHomePageState extends State<AppHomePage> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF172A34),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE3EAED)),
+        border: Border.all(color: const Color(0xFF314651)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0B173E4A),
