@@ -22,86 +22,100 @@ class DashboardMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: const Color(0xFF202B3B),
-        borderRadius: BorderRadius.circular(11),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: const Color(0xFF3D4B62)),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF28384F), Color(0xFF202B3B)],
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 49,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF40516A)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .18),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: const Color(0xFFB8C2D3),
-                              fontWeight: FontWeight.w700,
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: const Color(0xFFB8C2D3),
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              value,
+                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFFF2F5FB),
+                                    height: 1,
+                                  ),
                             ),
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            value,
-                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFFF2F5FB),
-                                  height: 1,
-                                ),
-                          ),
-                          if (caption != null) ...[
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(
-                                caption!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF9DAAC0),
-                                  fontSize: 9,
+                            if (caption != null) ...[
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  caption!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF9DAAC0),
+                                    fontSize: 9,
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: accent.withValues(alpha: .22)),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: .15),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: accent.withValues(alpha: .28)),
+                    ),
+                    child: Icon(icon, color: accent, size: 22),
                   ),
-                  child: Icon(icon, color: accent, size: 21),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -130,8 +144,8 @@ class DashboardSectionTitle extends StatelessWidget {
               width: 3,
               height: subtitle == null ? 23 : 34,
               decoration: BoxDecoration(
-                color: const Color(0xFF4AD6C8),
-                borderRadius: BorderRadius.circular(2),
+                color: const Color(0xFF6F91FF),
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
             const SizedBox(width: 10),
@@ -179,11 +193,22 @@ class DashboardChartPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFF202B3B),
-          borderRadius: BorderRadius.circular(16),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF243349), Color(0xFF1E2938)],
+          ),
+          borderRadius: BorderRadius.circular(17),
           border: Border.all(color: const Color(0xFF3D4B62)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .15),
+              blurRadius: 18,
+              offset: const Offset(0, 7),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
