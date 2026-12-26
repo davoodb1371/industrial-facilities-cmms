@@ -166,7 +166,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: const Text('مدیریت کاربران و سطح دسترسی'),
             actions: [
@@ -190,14 +190,14 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Row(children: [
-                          Icon(Icons.admin_panel_settings_outlined, color: Color(0xFF176B70)),
+                          Icon(Icons.admin_panel_settings_outlined, color: Color(0xFF6F91FF)),
                           SizedBox(width: 8),
                           Text('کنترل دسترسی در محدوده سازمان', style: TextStyle(fontWeight: FontWeight.w900)),
                         ]),
                         const SizedBox(height: 8),
                         const Text(
                           'برای عضو جدید، ایمیل و نقش را ثبت کنید. پیوند یک‌بارمصرف به ایمیل ارسال می‌شود؛ حساب ورود و عضویت سازمانی پس از پذیرش دعوت ساخته می‌شود.',
-                          style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF617780)),
+                          style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFFB8C2D3)),
                         ),
                         const SizedBox(height: 10),
                         Align(
@@ -227,7 +227,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: Text('دعوت‌های در انتظار پذیرش (${_invitations.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF214653)))),
+                    Expanded(child: Text('دعوت‌های در انتظار پذیرش (${_invitations.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF35445D)))),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -248,7 +248,7 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(child: Text('اعضای ثبت‌شده (${_members.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF214653)))),
+                    Expanded(child: Text('اعضای ثبت‌شده (${_members.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF35445D)))),
                     Text(_members.where((x) => x['isActive'] == true).length.toString() + ' فعال', style: const TextStyle(fontSize: 11, color: Color(0xFF16836D))),
                   ],
                 ),
@@ -268,8 +268,8 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                           Row(
                             children: [
                               CircleAvatar(
-                                backgroundColor: active ? const Color(0xFFE2F1EE) : const Color(0xFFE9ECEF),
-                                child: Icon(Icons.person_outline_rounded, color: active ? const Color(0xFF176F70) : Colors.grey),
+                                backgroundColor: active ? const Color(0xFF2D3C55) : const Color(0xFF344258),
+                                child: Icon(Icons.person_outline_rounded, color: active ? const Color(0xFF4AD6C8) : Colors.grey),
                               ),
                               const SizedBox(width: 10),
                               Expanded(child: Column(
@@ -288,13 +288,13 @@ class _AccessManagementPageState extends State<AccessManagementPage> {
                                       if ((member['email'] ?? '').toString().trim().isNotEmpty)
                                         member['email'].toString().trim(),
                                     ].join(' • '),
-                                    style: const TextStyle(fontSize: 9, color: Color(0xFF82949B)),
+                                    style: const TextStyle(fontSize: 9, color: Color(0xFF9DAAC0)),
                                   ),
                                 ],
                               )),
                               Chip(
                                 label: Text(active ? 'فعال' : 'لغوشده', style: const TextStyle(fontSize: 9)),
-                                backgroundColor: active ? const Color(0xFFE5F4EF) : const Color(0xFFF1EEEE),
+                                backgroundColor: active ? const Color(0xFF203B33) : const Color(0xFF3A2C30),
                                 visualDensity: VisualDensity.compact,
                               ),
                             ],

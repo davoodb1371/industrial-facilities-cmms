@@ -26,27 +26,22 @@ public sealed class TenantMembershipAuthorizationHandler(
         var cancellationToken = httpContextAccessor.HttpContext?.RequestAborted
             ?? CancellationToken.None;
 
-        var membershipId = await db.TenantMemberships
-            .AsNoTracking()
-            .Where(m => m.TenantId == tenantId &&
-                        m.UserId == userId &&
-                        m.IsActive &&
-                        m.RevokedAtUtc == null)
-            .Select(m => m.Id)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        if (membershipId == Guid.Empty)
-        {
-            return;
-        }
-
         var allowedRoleCodes = requirement.AllowedRoleCodes.ToArray();
         var hasRequiredRole = await db.TenantMembershipRoles
             .AsNoTracking()
-            .AnyAsync(
-                role => role.MembershipId == membershipId &&
-                        allowedRoleCodes.Contains(role.RoleCode),
-                cancellationToken);
+            .Where(role => allowedRoleCodes.Contains(role.RoleCode))
+            .Join(
+                db.TenantMemberships
+                    .AsNoTracking()
+                    .Where(membership =>
+                        membership.TenantId == tenantId &&
+                        membership.UserId == userId &&
+                        membership.IsActive &&
+                        membership.RevokedAtUtc == null),
+                role => role.MembershipId,
+                membership => membership.Id,
+                (role, membership) => membership.Id)
+            .AnyAsync(cancellationToken);
 
         if (hasRequiredRole)
         {

@@ -20,10 +20,10 @@ class ExecutiveCommandPage extends StatefulWidget {
 }
 
 class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
-  static const _ink = Color(0xFF132D3A);
-  static const _muted = Color(0xFF718590);
-  static const _line = Color(0xFFE5EBEF);
-  static const _canvas = Color(0xFFF4F6F8);
+  static const _ink = Color(0xFFF2F5FB);
+  static const _muted = Color(0xFFB8C2D3);
+  static const _line = Color(0xFF3D4B62);
+  static const _canvas = Color(0xFF111722);
 
   List<Map<String, dynamic>> _assets = [];
   List<Map<String, dynamic>> _orders = [];
@@ -151,7 +151,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               child: _hasSession
                   ? RefreshIndicator(
                       onRefresh: _loadDashboard,
-                      color: const Color(0xFF0D8580),
+                      color: const Color(0xFF4AD6C8),
                       child: _dashboardBody(MediaQuery.of(context).size.width),
                     )
                   : _connectionRequired(),
@@ -230,7 +230,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         height: 74,
         padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 18),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF1B2533),
           border: Border(bottom: BorderSide(color: _line)),
         ),
         child: Row(
@@ -240,7 +240,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 height: 40,
                 width: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF123C49),
+                  color: const Color(0xFF344A7D),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Center(
@@ -286,8 +286,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               FilledButton.tonalIcon(
                 onPressed: () => _open(const WorkOrdersPage()),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE6F1F1),
-                  foregroundColor: const Color(0xFF176B70),
+                  backgroundColor: const Color(0xFF2D3C55),
+                  foregroundColor: const Color(0xFF6F91FF),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
                 icon: const Icon(Icons.add_task_rounded, size: 17),
@@ -302,8 +302,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               onPressed: _loading ? null : _loadDashboard,
               tooltip: 'همگام‌سازی داده‌ها',
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFEAF2F3),
-                foregroundColor: const Color(0xFF176B70),
+                backgroundColor: const Color(0xFF2D3C55),
+                foregroundColor: const Color(0xFF6F91FF),
               ),
               icon: _loading
                   ? const SizedBox(
@@ -348,8 +348,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _sidebar() => Container(
         width: 252,
         decoration: const BoxDecoration(
-          color: Color(0xFF102D39),
-          border: Border(left: BorderSide(color: Color(0xFF23434F))),
+          color: Color(0xFF151E2B),
+          border: Border(left: BorderSide(color: Color(0xFF3D4B62))),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -438,7 +438,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 2),
       child: Material(
-        color: selected ? const Color(0xFF176D70) : Colors.transparent,
+        color: selected ? const Color(0xFF6F91FF) : Colors.transparent,
         borderRadius: BorderRadius.circular(11),
         child: InkWell(
           onTap: onTap,
@@ -472,8 +472,8 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _bottomNavigation() => NavigationBar(
         height: 68,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE3F2EF),
+        backgroundColor: const Color(0xFF1B2533),
+        indicatorColor: const Color(0xFF344A7D),
         selectedIndex: _activeSection <= _ordersSection ? _activeSection : 4,
         onDestinationSelected: (index) {
           if (index == 4) {
@@ -494,7 +494,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Future<void> _showMoreMenu() async {
     final section = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF1B2533),
       showDragHandle: true,
       builder: (sheetContext) => Directionality(
         textDirection: TextDirection.rtl,
@@ -525,7 +525,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _moreMenuItem(BuildContext sheetContext, IconData icon, String title, String subtitle, int section) =>
       ListTile(
-        leading: Icon(icon, color: const Color(0xFF176B70)),
+        leading: Icon(icon, color: const Color(0xFF6F91FF)),
         title: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 10)),
         onTap: () => Navigator.pop(sheetContext, section),
@@ -725,7 +725,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _metricCards(MaintenanceInsightSnapshot insights, double width) {
     final metrics = [
-      _Metric('تجهیزات فعال', insights.totalAssets.toString(), 'در بانک دارایی', Icons.precision_manufacturing_rounded, const Color(0xFF16877F), () => _open(const AssetRegistryPage())),
+      _Metric('تجهیزات فعال', insights.totalAssets.toString(), 'در بانک دارایی', Icons.precision_manufacturing_rounded, const Color(0xFF4AD6C8), () => _open(const AssetRegistryPage())),
       _Metric('تجهیزات اولویت‌دار', insights.highRiskCount.toString(), 'نیازمند بازبینی فنی', Icons.warning_amber_rounded, const Color(0xFFCC754D), () => _open(const AssetRegistryPage())),
       _Metric('دستورکارهای باز', insights.totalOpenOrders.toString(), insights.unassignedOrders.length.toString() + ' مورد بدون مسئول', Icons.assignment_late_rounded, const Color(0xFF4F7DB7), () => _open(const WorkOrdersPage())),
       _Metric('برنامه‌های سررسید', insights.duePlanCount.toString(), insights.overduePlans.length.toString() + ' مورد عقب‌افتاده', Icons.event_repeat_rounded, const Color(0xFF8B70B8), () => _open(const PreventiveMaintenancePage())),
@@ -743,7 +743,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   }
 
   Widget _metricCard(_Metric metric) => Material(
-        color: Colors.white,
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: metric.onTap,
@@ -763,7 +763,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   children: [
                     Container(width: 35, height: 35, decoration: BoxDecoration(color: metric.accent.withValues(alpha: .10), borderRadius: BorderRadius.circular(11)), child: Icon(metric.icon, color: metric.accent, size: 19)),
                     const Spacer(),
-                    const Icon(Icons.north_west_rounded, size: 14, color: Color(0xFF9AAAB1)),
+                    const Icon(Icons.north_west_rounded, size: 14, color: Color(0xFFB8C2D3)),
                   ],
                 ),
                 Text(metric.value, style: const TextStyle(color: _ink, fontSize: 27, fontWeight: FontWeight.w900, height: 1)),
@@ -801,7 +801,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _panel({required String title, required String subtitle, required Widget child, Widget? trailing}) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF202B3B),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: _line),
           boxShadow: const [BoxShadow(color: Color(0x060B2632), blurRadius: 16, offset: Offset(0, 5))],
@@ -866,7 +866,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF5F8F9), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: const Color(0xFF263449), borderRadius: BorderRadius.circular(12)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -895,7 +895,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
       children: [
         Row(
           children: [
-            Expanded(child: Text(title, style: const TextStyle(color: Color(0xFF506570), fontSize: 10, fontWeight: FontWeight.w700))),
+            Expanded(child: Text(title, style: const TextStyle(color: Color(0xFFB8C2D3), fontSize: 10, fontWeight: FontWeight.w700))),
             Text(value, style: const TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w900)),
           ],
         ),
@@ -905,7 +905,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           child: LinearProgressIndicator(
             minHeight: 8,
             value: progress,
-            backgroundColor: const Color(0xFFF0F3F5),
+            backgroundColor: const Color(0xFF344258),
             valueColor: AlwaysStoppedAnimation(color),
           ),
         ),
@@ -977,7 +977,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         'فعلاً موردی با اولویت بالا از روی داده‌های ثبت‌شده پیدا نشد؛ برنامه‌ها و نتایج بازرسی را مرور کن.',
         'مرور PM',
         Icons.fact_check_outlined,
-        const Color(0xFF16877F),
+        const Color(0xFF4AD6C8),
         () => _open(const PreventiveMaintenancePage()),
       ));
     }
@@ -996,7 +996,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         child: Container(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: const Color(0xFFFAFBFC),
+            color: const Color(0xFF263449),
             border: Border.all(color: _line),
             borderRadius: BorderRadius.circular(13),
           ),
@@ -1044,7 +1044,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: const Color(0xFFFAFBFC),
+        color: const Color(0xFF263449),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () => _showRiskDetails(risk),
@@ -1072,7 +1072,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                 ),
                 _smallTag(risk.level, color),
                 const SizedBox(width: 4),
-                const Icon(Icons.chevron_left_rounded, color: Color(0xFF9AAAB1), size: 18),
+                const Icon(Icons.chevron_left_rounded, color: Color(0xFFB8C2D3), size: 18),
               ],
             ),
           ),
@@ -1091,7 +1091,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
         textDirection: TextDirection.rtl,
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          decoration: const BoxDecoration(color: Color(0xFF1B2533), borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
           child: SafeArea(
             top: false,
             child: Column(
@@ -1116,7 +1116,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                         children: [
                           const Icon(Icons.circle, color: Color(0xFFB47A3A), size: 7),
                           const SizedBox(width: 8),
-                          Expanded(child: Text(factor, style: const TextStyle(color: Color(0xFF506570), fontSize: 10, height: 1.6))),
+                          Expanded(child: Text(factor, style: const TextStyle(color: Color(0xFFB8C2D3), fontSize: 10, height: 1.6))),
                         ],
                       ),
                     )),
@@ -1276,7 +1276,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: const Color(0xFFFAFBFC),
+        color: const Color(0xFF263449),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () => _open(const WorkOrdersPage()),
@@ -1359,9 +1359,9 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _assistantBanner(MaintenanceInsightSnapshot insights) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFE9F4F2), Color(0xFFF4F8FA)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+          gradient: const LinearGradient(colors: [Color(0xFF183D43), Color(0xFF142833)], begin: Alignment.topRight, end: Alignment.bottomLeft),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFD8EAE6)),
+          border: Border.all(color: const Color(0xFF345E5B)),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -1371,7 +1371,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.auto_awesome_rounded, color: Color(0xFF16877F), size: 18),
+                    Icon(Icons.auto_awesome_rounded, color: Color(0xFF4AD6C8), size: 18),
                     SizedBox(width: 8),
                     Text('دستیار هوشمند نگهداری', style: TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w900)),
                     SizedBox(width: 8),
@@ -1383,13 +1383,13 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   insights.totalAssets == 0
                       ? 'سؤال بپرس، وضعیت سایت را تحلیل کن یا برای تولید کارهای تکراری از دستیار کمک بگیر.'
                       : 'داده‌های این سایت آماده تحلیل است: ' + insights.totalAssets.toString() + ' تجهیز، ' + insights.openOrders.length.toString() + ' دستورکار باز و ' + insights.duePlans.length.toString() + ' برنامه نزدیک موعد.',
-                  style: const TextStyle(color: Color(0xFF617780), fontSize: 10, height: 1.7),
+                  style: const TextStyle(color: Color(0xFFB8C2D3), fontSize: 10, height: 1.7),
                 ),
               ],
             );
             final button = FilledButton.icon(
               onPressed: _openCopilot,
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F7778), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4AD6C8), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13)),
               icon: const Icon(Icons.forum_rounded, size: 17),
               label: const Text('باز کردن دستیار', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
             );
@@ -1403,7 +1403,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
   Widget _workflowGuide() => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF202B3B),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: _line),
         ),
@@ -1437,7 +1437,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                             if (index < steps.length - 1)
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 3),
-                                child: Icon(Icons.south_rounded, color: Color(0xFF9BAEB5), size: 17),
+                                child: Icon(Icons.south_rounded, color: Color(0xFFB8C2D3), size: 17),
                               ),
                           ],
                         ],
@@ -1449,7 +1449,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                             if (index < steps.length - 1)
                               const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 5),
-                                child: Icon(Icons.chevron_left_rounded, color: Color(0xFF9BAEB5)),
+                                child: Icon(Icons.chevron_left_rounded, color: Color(0xFFB8C2D3)),
                               ),
                           ],
                         ],
@@ -1462,7 +1462,7 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _workflowStep(String number, String title, String detail, IconData icon, VoidCallback action) =>
       Material(
-        color: const Color(0xFFF7F9FA),
+        color: const Color(0xFF2A374A),
         borderRadius: BorderRadius.circular(13),
         child: InkWell(
           onTap: action,
@@ -1476,10 +1476,10 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE4F1EF),
+                    color: const Color(0xFF2D3C55),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, size: 18, color: const Color(0xFF176F70)),
+                  child: Icon(icon, size: 18, color: const Color(0xFF4AD6C8)),
                 ),
                 const SizedBox(width: 9),
                 Expanded(
@@ -1501,11 +1501,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
 
   Widget _engineeringNote() => Container(
         padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: const Color(0xFFEAF0F2), borderRadius: BorderRadius.circular(13)),
+        decoration: BoxDecoration(color: const Color(0xFF263449), borderRadius: BorderRadius.circular(13)),
         child: const Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.science_outlined, color: Color(0xFF52747E), size: 17),
+            Icon(Icons.science_outlined, color: Color(0xFFB8C2D3), size: 17),
             SizedBox(width: 9),
             Expanded(
               child: Text(
@@ -1534,11 +1534,11 @@ class _ExecutiveCommandPageState extends State<ExecutiveCommandPage> {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 470),
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
+            decoration: BoxDecoration(color: const Color(0xFF202B3B), borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFFE7F3F1), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.cloud_off_rounded, color: Color(0xFF167A78), size: 28)),
+                Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFF2D3C55), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.cloud_off_rounded, color: Color(0xFF167A78), size: 28)),
                 const SizedBox(height: 16),
                 const Text('اتصال به محیط کاری برقرار نیست', style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),

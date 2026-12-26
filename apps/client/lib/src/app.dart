@@ -180,12 +180,10 @@ class _AppHomePageState extends State<AppHomePage> {
             constraints: const BoxConstraints(maxWidth: 470),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
-                border: Border.all(color: const Color(0xFFDCE6EA)),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x12132D3A), blurRadius: 28, offset: Offset(0, 12)),
-                ],
+                color: const Color(0xFF202B3B),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: const Color(0xFF3D4B62)),
+                boxShadow: const [],
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -194,11 +192,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(25, 28, 25, 26),
                     decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF173946), Color(0xFF0F7778)],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      ),
+                      color: const Color(0xFF2A374A),
                     ),
                     child: Column(
                       children: [
@@ -206,17 +200,17 @@ class _AppHomePageState extends State<AppHomePage> {
                           width: 66,
                           height: 66,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                            color: const Color(0xFF2D3C55),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF3D4B62)),
                           ),
-                          child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 34),
+                          child: const Icon(Icons.factory_outlined, color: Color(0xFF6F91FF), size: 32),
                         ),
                         const SizedBox(height: 13),
                         const Text(
                           'ورود به DABERIA',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFFF2F5FB),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
@@ -224,7 +218,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 5),
                         const Text(
                           'سامانه مهندسی دارایی و نگهداری',
-                          style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 11),
+                          style: TextStyle(color: Color(0xFFB8C2D3), fontSize: 11),
                         ),
                       ],
                     ),
@@ -238,7 +232,7 @@ class _AppHomePageState extends State<AppHomePage> {
                           'اتصال به سامانه سازمان',
                           textAlign: TextAlign.right,
                           style: TextStyle(
-                            color: Color(0xFF183B48),
+                            color: Color(0xFFF2F5FB),
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
                           ),
@@ -246,7 +240,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 7),
                         const Text(
                           'برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.',
-                          style: TextStyle(color: Color(0xFF718790), fontSize: 11, height: 1.7),
+                          style: TextStyle(color: Color(0xFFB8C2D3), fontSize: 11, height: 1.7),
                         ),
                         const SizedBox(height: 20),
                         TextField(
@@ -264,9 +258,9 @@ class _AppHomePageState extends State<AppHomePage> {
                           Container(
                             padding: const EdgeInsets.all(11),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFF0EE),
+                              color: const Color(0xFF422B2B),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFF2D3CF)),
+                              border: Border.all(color: const Color(0xFF725143)),
                             ),
                             child: Text(
                               _authError!,
@@ -388,7 +382,57 @@ class _AppHomePageState extends State<AppHomePage> {
   }
 
   bool get _guidedSetupComplete => _onboardingLoaded &&
-      _requiredSetupSteps.every((step) => _setupCompletion[step] == true);
+      (_onboarding['hasContinuedToWorkspace'] == true ||
+          _requiredSetupSteps.every((step) => _setupCompletion[step] == true));
+
+  Future<void> _continueToWorkspace(BuildContext context) async {
+    if (_loading || !_sessionAvailable) return;
+    setState(() => _loading = true);
+    try {
+      await DemoApiSession.client.continueToWorkspace();
+      if (!mounted) return;
+      await _loadDashboard();
+      if (!mounted) return;
+
+      if (_onboardingLoaded && _onboarding['hasContinuedToWorkspace'] == true) {
+        setState(() {
+          _selectedDestination = 0;
+          _activeWorkspace = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('راه‌اندازی پایان یافت؛ به محیط عملیاتی وارد شدی.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ثبت ادامه از سرور تأیید نشد؛ اتصال را بررسی و دوباره تلاش کن.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ثبت پایان راه‌اندازی انجام نشد: $error')),
+      );
+    } finally {
+      if (mounted && _loading) setState(() => _loading = false);
+    }
+  }
+
+  Widget _guidedSetupPage(BuildContext context) => GuidedSetupPage(
+        requiredSteps: _requiredSetupSteps,
+        completion: _setupCompletion,
+        hasContinuedToWorkspace: _onboarding['hasContinuedToWorkspace'] == true,
+        onContinueToWorkspace: _loading ? null : () => _continueToWorkspace(context),
+        canManageSettings: _canManageOnboarding,
+        onOpenSettings: () => _openSetupStep(
+          context,
+          const OnboardingSettingsPage(),
+        ),
+        onOpenStep: (step) => _openSetupStep(
+          context,
+          _pageForSetupStep(step),
+        ),
+        onRefresh: _loading ? () {} : _loadDashboard,
+      );
 
   Widget _pageForSetupStep(String step) {
     switch (step) {
@@ -483,13 +527,13 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF151D29),
           appBar: (!_sessionAvailable ||
                   !_onboardingLoaded ||
                   !_guidedSetupComplete ||
                   (_selectedDestination == 0 && _activeWorkspace == null))
               ? AppBar(
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF151D29),
             surfaceTintColor: Colors.transparent,
             titleSpacing: 20,
             title: Row(
@@ -499,7 +543,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   height: 39,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0B5961), Color(0xFF16877F)],
+                      colors: [Color(0xFF5C7FF5), Color(0xFF4AD6C8)],
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
                     ),
@@ -518,7 +562,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     Text(
                       'DABERIA',
                       style: TextStyle(
-                        color: Color(0xFF153946),
+                        color: Color(0xFFF2F5FB),
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.1,
@@ -527,7 +571,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     Text(
                       'مدیریت نگهداری تأسیسات',
                       style: TextStyle(
-                        color: Color(0xFF80939C),
+                        color: Color(0xFF9DAAC0),
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
                       ),
@@ -564,7 +608,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFF718790)),
+                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFFB8C2D3)),
                           const SizedBox(height: 12),
                           Text(
                             _onboardingError ?? 'در حال دریافت تنظیمات راه‌اندازی سازمان...',
@@ -583,20 +627,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   );
                 }
                 if (!_guidedSetupComplete) {
-                  return GuidedSetupPage(
-                    requiredSteps: _requiredSetupSteps,
-                    completion: _setupCompletion,
-                    canManageSettings: _canManageOnboarding,
-                    onOpenSettings: () => _openSetupStep(
-                      context,
-                      const OnboardingSettingsPage(),
-                    ),
-                    onOpenStep: (step) => _openSetupStep(
-                      context,
-                      _pageForSetupStep(step),
-                    ),
-                    onRefresh: _loading ? () {} : _loadDashboard,
-                  );
+                  return _guidedSetupPage(context);
                 }
                 final isWide = constraints.maxWidth >= 900;
                 final workspace = _workspaceForDestination(context);
@@ -604,7 +635,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 return Row(
                   children: [
                     _navigationRail(),
-                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE2EAED)),
+                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF3D4B62)),
                     Expanded(child: workspace),
                   ],
                 );
@@ -646,6 +677,7 @@ class _AppHomePageState extends State<AppHomePage> {
           duePlans: _duePlans,
           onDataChanged: _loadDashboard,
           onOpen: (page) => _open(context, page),
+          onOpenSetupChecklist: () => _open(context, _guidedSetupPage(context)),
           onSignOut: _signOut,
         );
       default:
@@ -667,17 +699,17 @@ class _AppHomePageState extends State<AppHomePage> {
         selectedIndex: _selectedDestination,
         onDestinationSelected: _selectDestination,
         labelType: NavigationRailLabelType.all,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDCEFED),
-        selectedIconTheme: const IconThemeData(color: Color(0xFF126A6B)),
-        unselectedIconTheme: const IconThemeData(color: Color(0xFF718790)),
+        backgroundColor: const Color(0xFF202B3B),
+        indicatorColor: const Color(0xFF344A7D),
+        selectedIconTheme: const IconThemeData(color: Color(0xFF6F91FF)),
+        unselectedIconTheme: const IconThemeData(color: Color(0xFFB8C2D3)),
         selectedLabelTextStyle: const TextStyle(
-          color: Color(0xFF165D62),
+          color: Color(0xFF6F91FF),
           fontSize: 11,
           fontWeight: FontWeight.w900,
         ),
         unselectedLabelTextStyle: const TextStyle(
-          color: Color(0xFF718790),
+          color: Color(0xFFB8C2D3),
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ),
@@ -690,7 +722,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 height: 42,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF0B5961), Color(0xFF16877F)],
+                    colors: [Color(0xFF5C7FF5), Color(0xFF4AD6C8)],
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
                   ),
@@ -702,7 +734,7 @@ class _AppHomePageState extends State<AppHomePage> {
               const Text(
                 'DABERIA',
                 style: TextStyle(
-                  color: Color(0xFF153946),
+                  color: Color(0xFFF2F5FB),
                   fontSize: 9,
                   fontWeight: FontWeight.w900,
                   letterSpacing: .7,
@@ -751,8 +783,8 @@ class _AppHomePageState extends State<AppHomePage> {
   NavigationBar _mobileNavigationBar() => NavigationBar(
         selectedIndex: _selectedDestination,
         onDestinationSelected: _selectDestination,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDCEFED),
+        backgroundColor: const Color(0xFF202B3B),
+        indicatorColor: const Color(0xFF344A7D),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         height: 66,
         destinations: const [
@@ -828,216 +860,132 @@ class _AppHomePageState extends State<AppHomePage> {
     final statusLabel = _connected
         ? 'متصل به سرور سازمان'
         : (DemoApiSession.offlineReadOnlyMode ? 'حالت آفلاین' : 'اتصال بررسی شود');
+    final statusColor = _connected
+        ? const Color(0xFF287A5A)
+        : const Color(0xFFB97822);
 
     return Container(
-      padding: EdgeInsets.all(isWide ? 27 : 18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF102E3B), Color(0xFF0D5961), Color(0xFF117C76)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x24102E3B),
-            blurRadius: 28,
-            offset: Offset(0, 13),
-          ),
-        ],
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 22 : 15,
+        vertical: isWide ? 20 : 15,
       ),
-      child: Stack(
+      decoration: BoxDecoration(
+        color: const Color(0xFF202B3B),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFF3D4B62)),
+      ),
+      child: Row(
         children: [
-          Positioned(
-            left: -48,
-            top: -72,
-            child: Container(
-              width: 210,
-              height: 210,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: .07), width: 1.2),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 18,
-            bottom: -96,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: .035),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(color: Colors.white.withValues(alpha: .16)),
-                          ),
-                          child: const Icon(Icons.factory_rounded, color: Color(0xFFFFC46B), size: 19),
-                        ),
-                        const SizedBox(width: 10),
-                        const Flexible(
-                          child: Text(
-                            'DABERIA  /  OPERATIONS CONTROL',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Color(0xFFB7D7D5),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.05,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 19),
-                    Text(
-                      'مرکز فرماندهی نگهداری',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: isWide ? 29 : 22,
-                        fontWeight: FontWeight.w900,
-                        height: 1.25,
+                    Container(
+                      width: 4,
+                      height: 15,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF6F91FF),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
-                      style: TextStyle(
-                        color: Color(0xFFD0E2E2),
-                        fontSize: 12,
-                        height: 1.8,
-                        fontWeight: FontWeight.w500,
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: Text(
+                        'DABERIA  /  OPERATIONS CONTROL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Color(0xFFAAB8CB),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: .9,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 17),
-                    Wrap(
-                      spacing: 9,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: Colors.white.withValues(alpha: .15)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _connected ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
-                                color: _connected ? const Color(0xFF8BE0B5) : const Color(0xFFFFD18A),
-                                size: 14,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                statusLabel,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          _updatedLabel,
-                          style: const TextStyle(color: Color(0xFFB7D0D1), fontSize: 10),
-                        ),
-                      ],
                     ),
                   ],
                 ),
-              ),
-              SizedBox(width: isWide ? 20 : 8),
-              _heroEquipmentGraphic(compact: !isWide),
-            ],
+                const SizedBox(height: 11),
+                Text(
+                  'مرکز کنترل نگهداری و دارایی',
+                  style: TextStyle(
+                    color: const Color(0xFFF2F5FB),
+                    fontSize: isWide ? 25 : 19,
+                    fontWeight: FontWeight.w900,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
+                  style: TextStyle(
+                    color: Color(0xFFB8C2D3),
+                    fontSize: 11,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 7,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: .08),
+                        border: Border.all(color: statusColor.withValues(alpha: .2)),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _connected ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+                            color: statusColor,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            statusLabel,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      _updatedLabel,
+                      style: const TextStyle(color: Color(0xFF9DAAC0), fontSize: 10),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _heroEquipmentGraphic({required bool compact}) {
-    final size = compact ? 76.0 : 142.0;
-    return SizedBox(
-      width: compact ? 78 : 164,
-      height: compact ? 86 : 158,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
+          const SizedBox(width: 12),
           Container(
-            width: size,
-            height: size,
+            width: isWide ? 70 : 48,
+            height: isWide ? 70 : 48,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: .075),
-              border: Border.all(color: Colors.white.withValues(alpha: .17), width: 1.2),
+              color: const Color(0xFF29384F),
+              border: Border.all(color: const Color(0xFF334852)),
+              borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(
-              Icons.precision_manufacturing_rounded,
-              color: const Color(0xFFFFC46B),
-              size: compact ? 38 : 70,
+              Icons.precision_manufacturing_outlined,
+              color: const Color(0xFF6F91FF),
+              size: isWide ? 36 : 25,
             ),
           ),
-          if (!compact) ...[
-            Positioned(
-              top: 0,
-              right: 2,
-              child: _heroOrbitIcon(Icons.monitor_heart_rounded),
-            ),
-            Positioned(
-              bottom: 1,
-              left: 0,
-              child: _heroOrbitIcon(Icons.settings_suggest_rounded),
-            ),
-            Positioned(
-              top: 47,
-              right: -1,
-              child: Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(color: Color(0xFF8BE0B5), shape: BoxShape.circle),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
-
-  Widget _heroOrbitIcon(IconData icon) => Container(
-        width: 37,
-        height: 37,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1C6970),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: .22)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33102E3B), blurRadius: 12, offset: Offset(0, 4)),
-          ],
-        ),
-        child: Icon(icon, color: Colors.white, size: 18),
-      );
 
   Widget _dashboardMetrics() => LayoutBuilder(
         builder: (context, constraints) {
@@ -1056,7 +1004,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 value: _assets.length.toString(),
                 caption: 'دارایی‌های شناسایی‌شده سازمان',
                 icon: Icons.precision_manufacturing_rounded,
-                accent: const Color(0xFF16847F),
+                accent: const Color(0xFF4AD6C8),
               ),
               _dashboardMetricCard(
                 width: width,
@@ -1091,7 +1039,7 @@ class _AppHomePageState extends State<AppHomePage> {
         width: width,
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFF202B3B),
           borderRadius: BorderRadius.circular(19),
           border: Border.all(color: accent.withValues(alpha: .16)),
           boxShadow: const [
@@ -1172,7 +1120,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 title: 'ثبت تجهیز جدید',
                 subtitle: 'افزودن دارایی به شناسنامه سازمان',
                 icon: Icons.add_box_rounded,
-                accent: const Color(0xFF16847F),
+                accent: const Color(0xFF4AD6C8),
                 onTap: () => _open(context, const AssetRegistryPage()),
               ),
               _quickActionTile(
@@ -1205,7 +1153,7 @@ class _AppHomePageState extends State<AppHomePage> {
     required VoidCallback onTap,
   }) =>
       Material(
-        color: Colors.white,
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
@@ -1215,7 +1163,7 @@ class _AppHomePageState extends State<AppHomePage> {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE5ECEF)),
+              border: Border.all(color: const Color(0xFF2C414B)),
             ),
             child: Row(
               children: [
@@ -1272,7 +1220,7 @@ class _AppHomePageState extends State<AppHomePage> {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF3DF),
+            color: const Color(0xFF3B321F),
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Icon(
@@ -1289,7 +1237,7 @@ class _AppHomePageState extends State<AppHomePage> {
               const Text(
                 'صف دستورکارها',
                 style: TextStyle(
-                  color: Color(0xFF214653),
+                  color: Color(0xFF35445D),
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
                 ),
@@ -1300,7 +1248,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ? 'در حال حاضر دستورکار بازی برای پیگیری ندارید.'
                     : '$_openOrders دستورکار باز برای پیگیری و اجرا وجود دارد.',
                 style: const TextStyle(
-                  color: Color(0xFF718790),
+                  color: Color(0xFFB8C2D3),
                   fontSize: 11,
                   height: 1.5,
                 ),
@@ -1324,9 +1272,9 @@ class _AppHomePageState extends State<AppHomePage> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE3EAED)),
+        border: Border.all(color: const Color(0xFF3D4B62)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0B173E4A),
@@ -1364,18 +1312,18 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget _footer() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFE8EFF2),
+          color: const Color(0xFF263449),
           borderRadius: BorderRadius.circular(16),
         ),
         child: const Row(
           children: [
-            Icon(Icons.shield_outlined, color: Color(0xFF47717E), size: 18),
+            Icon(Icons.shield_outlined, color: Color(0xFF6F91FF), size: 18),
             SizedBox(width: 9),
             Expanded(
               child: Text(
                 'DABERIA  •  دابریا | مهندسی دارایی و نگهداری',
                 style: TextStyle(
-                  color: Color(0xFF607D88),
+                  color: Color(0xFFAFC0C8),
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),

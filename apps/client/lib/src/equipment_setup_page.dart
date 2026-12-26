@@ -95,7 +95,7 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF173946), Color(0xFF0F7778)],
+            colors: [Color(0xFF344A7D), Color(0xFF4AD6C8)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
@@ -123,7 +123,7 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                 children: [
                   Text(
                     widget.title,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                    style: const TextStyle(color: const Color(0xFF202B3B), fontSize: 15, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -159,10 +159,10 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: Text(widget.title),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF111722),
             actions: [
               IconButton(
                 tooltip: 'بازخوانی تجهیزات',
@@ -190,13 +190,13 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                                 const Icon(
                                   Icons.precision_manufacturing_outlined,
                                   size: 48,
-                                  color: Color(0xFF78909C),
+                                  color: Color(0xFFAAB8CB),
                                 ),
                                 const SizedBox(height: 12),
                                 const Text(
                                   'هنوز تجهیزی ثبت نشده است.',
                                   style: TextStyle(
-                                    color: Color(0xFF214653),
+                                    color: Color(0xFF35445D),
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
@@ -205,7 +205,7 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                                   'ابتدا شناسنامه یک تجهیز واقعی را ثبت کنید؛ سپس همین مرحله را برای همان تجهیز ادامه دهید.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: Color(0xFF718790),
+                                    color: Color(0xFFAAB8CB),
                                     height: 1.7,
                                   ),
                                 ),
@@ -247,16 +247,16 @@ class _EquipmentSetupPageState extends State<EquipmentSetupPage> {
                                 color: Colors.white,
                                 child: ListTile(
                                   leading: const CircleAvatar(
-                                    backgroundColor: Color(0xFFEAF2F3),
+                                    backgroundColor: Color(0xFF2D3C55),
                                     child: Icon(
                                       Icons.precision_manufacturing_rounded,
-                                      color: Color(0xFF176D70),
+                                      color: Color(0xFF6F91FF),
                                     ),
                                   ),
                                   title: Text(
                                     name,
                                     style: const TextStyle(
-                                      color: Color(0xFF214653),
+                                      color: Color(0xFF35445D),
                                       fontWeight: FontWeight.w900,
                                     ),
                                   ),

@@ -303,10 +303,10 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                           margin: const EdgeInsets.only(top: 10),
                           padding: const EdgeInsets.all(13),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0F6F6),
+                            color: const Color(0xFF26384B),
                             borderRadius: BorderRadius.circular(15),
                             border: Border.all(
-                              color: const Color(0xFFDCE9E9),
+                              color: const Color(0xFF30494E),
                             ),
                           ),
                           child: Column(
@@ -316,7 +316,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                 children: [
                                   const Icon(
                                     Icons.engineering_rounded,
-                                    color: Color(0xFF16777A),
+                                    color: Color(0xFF4AD6C8),
                                     size: 18,
                                   ),
                                   const SizedBox(width: 7),
@@ -324,7 +324,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                     child: Text(
                                       'خلاصه الگوی مهندسی انتخاب‌شده',
                                       style: TextStyle(
-                                        color: Color(0xFF17434D),
+                                        color: Color(0xFFF2F5FB),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
                                       ),
@@ -372,7 +372,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                                   metric(
                                     Icons.view_agenda_outlined,
                                     preset.groups.length.toString() + ' بخش',
-                                    const Color(0xFF607D8B),
+                                    const Color(0xFFAAB8CB),
                                   ),
                                 ],
                               ),
@@ -845,7 +845,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     child: Container(
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5F8F9),
+                        color: const Color(0xFF263449),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Column(
@@ -927,22 +927,23 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
       }
     }
 
-    Widget metric(String value, String label, IconData icon) => Container(
+    Widget metric(String value, String label, IconData icon, Color accent) =>
+        Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: Colors.white.withValues(alpha: .13)),
+            color: const Color(0xFF263449),
+            border: Border.all(color: const Color(0xFF3D4B62)),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: const Color(0xFF9BE5D8)),
-              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: accent),
+              const SizedBox(width: 7),
               Text(
                 value,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: accent,
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
                 ),
@@ -951,9 +952,9 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               Text(
                 label,
                 style: const TextStyle(
-                  color: Color(0xFFD6E8E8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFB8C2D3),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -961,41 +962,26 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
         );
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF123441), Color(0xFF0F7778)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1C123441),
-            blurRadius: 22,
-            offset: Offset(0, 9),
-          ),
-        ],
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFDCE4E7)),
+        borderRadius: BorderRadius.circular(11),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
-                width: 43,
-                height: 43,
+                width: 3,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.fact_check_rounded,
-                  color: Color(0xFFA5E6DA),
-                  size: 24,
+                  color: const Color(0xFF4AD6C8),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1003,18 +989,17 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                     Text(
                       'مرکز کنترل بازرسی و فرم‌های اجرایی',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
+                        color: Color(0xFFF2F5FB),
+                        fontSize: 14,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 3),
                     Text(
-                      'چک‌لیست مهندسی، اندازه‌گیری، عدم‌انطباق و سوابق نسخه‌دار',
+                      'قالب‌های اجرایی، اندازه‌گیری و سوابق نسخه‌دار',
                       style: TextStyle(
-                        color: Color(0xFFD0E4E4),
+                        color: Color(0xFFAAB8CB),
                         fontSize: 10,
-                        height: 1.6,
                       ),
                     ),
                   ],
@@ -1022,18 +1007,37 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 13),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 7,
+            runSpacing: 7,
             children: [
-              metric(_templates.length.toString(), 'قالب فعال', Icons.library_books_outlined),
-              metric(pointCount.toString(), 'قلم بازرسی', Icons.checklist_rounded),
-              metric(measurementCount.toString(), 'فیلد اندازه‌گیری', Icons.speed_rounded),
-              metric(criticalCount.toString(), 'کنترل بحرانی', Icons.warning_amber_rounded),
+              metric(
+                _templates.length.toString(),
+                'قالب',
+                Icons.library_books_outlined,
+                const Color(0xFF245965),
+              ),
+              metric(
+                pointCount.toString(),
+                'قلم بازرسی',
+                Icons.checklist_outlined,
+                const Color(0xFF4AD6C8),
+              ),
+              metric(
+                measurementCount.toString(),
+                'اندازه‌گیری',
+                Icons.speed_outlined,
+                const Color(0xFF4779B9),
+              ),
+              metric(
+                criticalCount.toString(),
+                'کنترل بحرانی',
+                Icons.warning_amber_outlined,
+                const Color(0xFFB95048),
+              ),
             ],
           ),
-          const SizedBox(height: 13),
         ],
       ),
     );
@@ -1315,10 +1319,10 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     final accent = _formCategoryColor(template['category']);
     return Card(
       color: Colors.white,
-      elevation: .7,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(17),
-        side: const BorderSide(color: Color(0xFFE5ECF0)),
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: Color(0xFFDCE4E7)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1332,7 +1336,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   height: 43,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: .11),
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(_formCategoryIcon(template['category']), color: accent),
                 ),
@@ -1341,7 +1345,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                   child: Text(
                     (template['title'] ?? '').toString(),
                     style: const TextStyle(
-                      color: Color(0xFF214653),
+                      color: Color(0xFF35445D),
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
                     ),
@@ -1388,7 +1392,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                 if (points > 0) _templateMetric(points.toString() + ' قلم بازرسی', Icons.checklist_rounded, accent),
                 if (measurements > 0) _templateMetric(measurements.toString() + ' اندازه‌گیری', Icons.speed_rounded, const Color(0xFF4779B9)),
                 if (criticalPoints > 0) _templateMetric(criticalPoints.toString() + ' کنترل بحرانی', Icons.warning_amber_rounded, const Color(0xFFB95C52)),
-                if (groups.isNotEmpty) _templateMetric(groups.length.toString() + ' بخش', Icons.view_agenda_outlined, const Color(0xFF607D8B)),
+                if (groups.isNotEmpty) _templateMetric(groups.length.toString() + ' بخش', Icons.view_agenda_outlined, const Color(0xFFAAB8CB)),
                 _templateMetric(
                   applicableTypes.isEmpty
                       ? 'قالب عمومی'
@@ -1397,7 +1401,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
                               .map(_assetTypeDisplayLabel)
                               .join('، '),
                   Icons.precision_manufacturing_outlined,
-                  const Color(0xFF607D8B),
+                  const Color(0xFFAAB8CB),
                 ),
                 if (points == 0 && measurements == 0)
                   _templateMetric(fields.length.toString() + ' فیلد', Icons.article_outlined, accent),
@@ -1499,7 +1503,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       child: Card(
-        color: const Color(0xFFFFF4DE),
+        color: const Color(0xFF3B321F),
         margin: EdgeInsets.zero,
         child: ListTile(
           dense: true,
@@ -1523,7 +1527,7 @@ class _FormsDocumentsPageState extends State<FormsDocumentsPage> {
   }
 
   Widget _offlineCacheBanner() => const Card(
-        color: Color(0xFFFFF3CD),
+        color: Color(0xFF3B321F),
         child: ListTile(
           dense: true,
           leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),
@@ -1774,7 +1778,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
       constraints: const BoxConstraints(minHeight: 76),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: rowIndex.isEven ? const Color(0xFFF7F8FA) : Colors.white,
+        color: rowIndex.isEven ? const Color(0xFF29384F) : Colors.white,
         border: Border.all(color: const Color(0xFFCCD2D8), width: 0.6),
       ),
       child: Row(
@@ -1808,7 +1812,7 @@ class _PrintableFormPageState extends State<_PrintableFormPage> {
               padding: const EdgeInsetsDirectional.only(start: 9),
               decoration: const BoxDecoration(
                 border: BorderDirectional(
-                  start: BorderSide(color: Color(0xFFD8E0E4)),
+                  start: BorderSide(color: Color(0xFF3D4B62)),
                 ),
               ),
               child: Text(
@@ -2339,8 +2343,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
               selectedColor: option == 'نامطلوب'
                   ? const Color(0xFFFFE8E5)
                   : option == 'مطلوب'
-                      ? const Color(0xFFE2F3EC)
-                      : const Color(0xFFEAF0F2),
+                      ? const Color(0xFF203B33)
+                      : const Color(0xFF29384F),
               onSelected: (selected) => setState(
                 () => _values[code] = selected ? option : null,
               ),
@@ -2410,8 +2414,8 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: isInspectionPoint
-              ? const Color(0xFFDCE8E9)
-              : const Color(0xFFE8EEF1),
+              ? const Color(0xFF30494E)
+              : const Color(0xFF2C414B),
         ),
         boxShadow: const [
           BoxShadow(
@@ -2587,9 +2591,9 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F6F6),
+        color: const Color(0xFF26384B),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDCE9E9)),
+        border: Border.all(color: const Color(0xFF30494E)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2597,7 +2601,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
           const Text(
             'این گزارش به همان دستورکار متصل خواهد شد',
             style: TextStyle(
-              color: Color(0xFF17434D),
+              color: Color(0xFFF2F5FB),
               fontSize: 11,
               fontWeight: FontWeight.w900,
             ),
@@ -2669,7 +2673,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFE7F3F1), Color(0xFFF4F8FA)],
+                      colors: [Color(0xFF1C3B3D), Color(0xFF202B3B)],
                     ),
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -2680,7 +2684,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                         children: [
                           const Icon(
                             Icons.fact_check_rounded,
-                            color: Color(0xFF0F7778),
+                            color: Color(0xFF6F91FF),
                           ),
                           const SizedBox(width: 7),
                           Expanded(
@@ -2704,7 +2708,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                                   .toString() +
                                   '٪',
                               style: const TextStyle(
-                                color: Color(0xFF0F7778),
+                                color: Color(0xFF6F91FF),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -2719,7 +2723,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                               : _completedRequiredCount / _requiredCount,
                           minHeight: 7,
                           backgroundColor: Colors.white,
-                          color: const Color(0xFF0F7778),
+                          color: const Color(0xFF6F91FF),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -2728,7 +2732,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                             ? 'فیلدهای الزامی را تکمیل کنید و قبل از ثبت، مقادیر را بازبینی کنید.'
                             : 'هر قلم را جداگانه ارزیابی کنید. در صورت انتخاب «نامطلوب»، ثبت شرح یافته و اقدام پیشنهادی اجباری است. تکمیل الزامات پنهان‌شده تا زمان فعال شدن شرط لازم نیست.',
                         style: const TextStyle(
-                          color: Color(0xFF5E737D),
+                          color: Color(0xFFB8C2D3),
                           fontSize: 10,
                           height: 1.65,
                         ),
@@ -2738,7 +2742,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                         Text(
                           'اقلام بازرسی تعیین‌تکلیف‌شده: $_completedPoints از ${_inspectionPoints.length}',
                           style: const TextStyle(
-                            color: Color(0xFF5E737D),
+                            color: Color(0xFFB8C2D3),
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                           ),
@@ -2862,7 +2866,7 @@ class _FormSubmissionDialogState extends State<FormSubmissionDialog> {
                           width: 5,
                           height: 22,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0F7778),
+                            color: const Color(0xFF6F91FF),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),

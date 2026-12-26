@@ -22,74 +22,100 @@ class DashboardMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE7EDF2)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x080D3142),
-                  blurRadius: 18,
-                  offset: Offset(0, 7),
-                ),
-              ],
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF28384F), Color(0xFF202B3B)],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: .11),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, color: accent, size: 23),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF40516A)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .18),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                    const Spacer(),
-                    if (onTap != null)
-                      Icon(
-                        Icons.north_west_rounded,
-                        size: 16,
-                        color: Colors.blueGrey.shade300,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 17),
-                Text(
-                  value,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF183746),
-                        height: 1,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: const Color(0xFF526B78),
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                if (caption != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    caption!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFF8799A2),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: const Color(0xFFB8C2D3),
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
+                        const SizedBox(height: 5),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              value,
+                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFFF2F5FB),
+                                    height: 1,
+                                  ),
+                            ),
+                            if (caption != null) ...[
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  caption!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF9DAAC0),
+                                    fontSize: 9,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: .15),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: accent.withValues(alpha: .28)),
+                    ),
+                    child: Icon(icon, color: accent, size: 22),
                   ),
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -110,27 +136,37 @@ class DashboardSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 13),
+        padding: const EdgeInsets.only(bottom: 11),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            Container(
+              width: 3,
+              height: subtitle == null ? 23 : 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFF6F91FF),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: const Color(0xFF183746),
-                          fontWeight: FontWeight.w800,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: const Color(0xFFF2F5FB),
+                          fontWeight: FontWeight.w900,
                         ),
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFF80929B),
+                            color: const Color(0xFFAAB8CB),
+                            height: 1.45,
                           ),
                     ),
                   ],
@@ -157,16 +193,20 @@ class DashboardChartPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFE7EDF2)),
-          boxShadow: const [
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF243349), Color(0xFF1E2938)],
+          ),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: const Color(0xFF3D4B62)),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x070D3142),
+              color: Colors.black.withValues(alpha: .15),
               blurRadius: 18,
-              offset: Offset(0, 7),
+              offset: const Offset(0, 7),
             ),
           ],
         ),
@@ -176,8 +216,8 @@ class DashboardChartPanel extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF183746),
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFFF2F5FB),
                   ),
             ),
             if (subtitle != null) ...[
@@ -185,11 +225,11 @@ class DashboardChartPanel extends StatelessWidget {
               Text(
                 subtitle!,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: const Color(0xFF81939C),
+                      color: const Color(0xFFAAB8CB),
                     ),
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             child,
           ],
         ),
@@ -243,7 +283,7 @@ class DashboardDonutChart extends StatelessWidget {
                           item.label,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF526B78),
+                            color: Color(0xFFB8C2D3),
                           ),
                         ),
                       ),
@@ -252,7 +292,7 @@ class DashboardDonutChart extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF183746),
+                          color: Color(0xFFF2F5FB),
                         ),
                       ),
                     ],
@@ -272,14 +312,14 @@ class DashboardDonutChart extends StatelessWidget {
                     Text(
                       total.toString(),
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: const Color(0xFF183746),
+                            color: const Color(0xFFF2F5FB),
                             fontWeight: FontWeight.w800,
                           ),
                     ),
                     Text(
                       centerLabel,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFF81939C),
+                            color: const Color(0xFF9DAAC0),
                           ),
                     ),
                   ],
@@ -319,7 +359,7 @@ class _DonutPainter extends CustomPainter {
     final rect = Offset(stroke / 2, stroke / 2) &
         Size(size.width - stroke, size.height - stroke);
     final background = Paint()
-      ..color = const Color(0xFFEAF0F3)
+      ..color = const Color(0xFF344258)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
     canvas.drawArc(rect, 0, math.pi * 2, false, background);
@@ -378,7 +418,7 @@ class DashboardBarChart extends StatelessWidget {
                     item.label,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF526B78),
+                      color: Color(0xFFB8C2D3),
                     ),
                   ),
                 ),
@@ -390,7 +430,7 @@ class DashboardBarChart extends StatelessWidget {
                         children: [
                           Container(
                             height: 11,
-                            color: const Color(0xFFF0F4F6),
+                            color: const Color(0xFF344258),
                           ),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 650),
@@ -417,7 +457,7 @@ class DashboardBarChart extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF183746),
+                      color: Color(0xFFF2F5FB),
                     ),
                   ),
                 ),

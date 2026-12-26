@@ -30,6 +30,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   List<Map<String, dynamic>> _sites = [];
   List<Map<String, dynamic>> _families = [];
   List<Map<String, dynamic>> _locations = [];
+  final Set<String> _loadedLocationSiteIds = <String>{};
   List<Map<String, dynamic>>? _referenceEquipmentCandidates;
   bool _loading = false;
   String _search = '';
@@ -93,33 +94,50 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
+      // Functional locations are requested only when the user enters a form
+      // that needs them; loading the registry no longer fans out per site.
       final results = await Future.wait([
         api.listAssetRegistry(),
         api.listSites(),
         api.listAssetFamilies(),
       ]);
-      final sites = results[1];
-      final locationLists = await Future.wait(
-        sites.map((site) => api.listFunctionalLocations(site['id'].toString())),
-      );
-      final locations = <Map<String, dynamic>>[];
-      for (var index = 0; index < locationLists.length; index++) {
-        for (final location in locationLists[index]) {
-          locations.add({...location, 'siteId': sites[index]['id']});
-        }
-      }
       if (!mounted) return;
       setState(() {
         _assets = results[0];
-        _sites = sites;
+        _sites = results[1];
         _families = results[2];
-        _locations = locations;
       });
     } catch (error) {
       _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadLocationsForSite(
+    PreventiveMaintenanceApiClient api,
+    String siteId,
+  ) async {
+    if (_loadedLocationSiteIds.contains(siteId)) {
+      return _locations
+          .where((location) => location['siteId'].toString() == siteId)
+          .toList();
+    }
+
+    final fetched = await api.listFunctionalLocations(siteId);
+    final siteLocations = fetched
+        .map((location) => {...location, 'siteId': siteId})
+        .toList(growable: false);
+    _loadedLocationSiteIds.add(siteId);
+    if (mounted) {
+      setState(() {
+        _locations.removeWhere(
+          (location) => location['siteId'].toString() == siteId,
+        );
+        _locations.addAll(siteLocations);
+      });
+    }
+    return siteLocations;
   }
 
   Future<void> _createFamily() async {
@@ -616,6 +634,13 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     final name = TextEditingController();
     final description = TextEditingController();
     var siteId = _sites.first['id'].toString();
+    try {
+      await _loadLocationsForSite(api, siteId);
+    } catch (error) {
+      _message(_errorText(error));
+      return;
+    }
+    if (!mounted) return;
     String? parentLocationId;
 
     final body = await showDialog<Map<String, dynamic>>(
@@ -645,12 +670,19 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                 child: Text(item['name'].toString()),
                               ))
                           .toList(),
-                      onChanged: (value) => setDialogState(() {
-                        if (value != null) {
-                          siteId = value;
-                          parentLocationId = null;
+                      onChanged: (value) async {
+                        if (value == null) return;
+                        try {
+                          await _loadLocationsForSite(api, value);
+                          if (!dialogContext.mounted) return;
+                          setDialogState(() {
+                            siteId = value;
+                            parentLocationId = null;
+                          });
+                        } catch (error) {
+                          _message(_errorText(error));
                         }
-                      }),
+                      },
                     ),
                     TextField(
                       controller: code,
@@ -727,9 +759,14 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (body == null || !mounted) return;
     setState(() => _loading = true);
     try {
+      final createdSiteId = body['siteId'].toString();
       await api.createFunctionalLocation(
-        body['siteId'].toString(),
+        createdSiteId,
         Map<String, dynamic>.from(body['body'] as Map),
+      );
+      _loadedLocationSiteIds.remove(createdSiteId);
+      _locations.removeWhere(
+        (location) => location['siteId'].toString() == createdSiteId,
       );
       await _load();
       _message('مکان عملکردی در درخت سایت ثبت شد.');
@@ -1075,7 +1112,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     if (normalizedQuery.isEmpty)
                       const Text(
                         'چند پیشنهاد مرجع؛ برای جست‌وجوی نوع‌های دیگر نام تجهیز را وارد کن.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF667C85)),
+                        style: TextStyle(fontSize: 11, color: Color(0xFFB8C2D3)),
                       ),
                     if (matches.isEmpty)
                       const Card(
@@ -1173,7 +1210,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                       ),
                     if (selectedIdentity != null)
                       const Card(
-                        color: Color(0xFFFFF7E8),
+                        color: Color(0xFF3B321F),
                         child: Padding(
                           padding: EdgeInsets.all(12),
                           child: Text(
@@ -1585,9 +1622,14 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       _message('سایت تجهیز والد پیدا نشد. ابتدا اطلاعات سایت را بازخوانی کنید.');
       return;
     }
-    var locations = _locations
-        .where((location) => location['siteId'].toString() == siteId)
-        .toList();
+    List<Map<String, dynamic>> locations;
+    try {
+      locations = await _loadLocationsForSite(api, siteId);
+    } catch (error) {
+      _message(_errorText(error));
+      return;
+    }
+    if (!mounted) return;
     String? functionalLocationId = initialParent?['functionalLocationId']?.toString();
     String? parentAssetId = initialParentAssetId;
     var criticality = 'medium';
@@ -1671,7 +1713,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF2F3),
+                          color: const Color(0xFF2D3C55),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFD8E5E8)),
                         ),
@@ -1711,17 +1753,20 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                               ))
                           .toList(),
                       onChanged: initialParent == null
-                          ? (value) {
-                              if (value != null) {
+                          ? (value) async {
+                              if (value == null) return;
+                              try {
+                                final siteLocations =
+                                    await _loadLocationsForSite(api, value);
+                                if (!dialogContext.mounted) return;
                                 setDialogState(() {
                                   siteId = value;
-                                  locations = _locations
-                                      .where((location) =>
-                                          location['siteId'].toString() == siteId)
-                                      .toList();
+                                  locations = siteLocations;
                                   functionalLocationId = null;
                                   parentAssetId = null;
                                 });
+                              } catch (error) {
+                                _message(_errorText(error));
                               }
                             }
                           : null,
@@ -2112,7 +2157,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       case 'retired':
         return const Color(0xFFB95C52);
       default:
-        return const Color(0xFF607D8B);
+        return const Color(0xFFAAB8CB);
     }
   }
 
@@ -2155,6 +2200,28 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
+
+  Widget _registryCount(String label, int value) => Row(
+        children: [
+          Text(
+            value.toString(),
+            style: const TextStyle(
+              color: Color(0xFFF2F5FB),
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFAAB8CB),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -2267,24 +2334,24 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
               if (_loading) const LinearProgressIndicator(),
               if (DemoApiSession.offlineReadOnlyMode) _offlineCacheBanner(),
               if (apiConnected)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 7),
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF202B3B),
+                    border: Border.all(color: const Color(0xFF3D4B62)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              'تجهیزات: ' + _assets.length.toString(),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          Text('سایت‌ها: ' + _sites.length.toString()),
-                          const SizedBox(width: 12),
-                          Text('خانواده‌ها: ' + _families.length.toString()),
+                          Expanded(child: _registryCount('تجهیز', _assets.length)),
+                          Expanded(child: _registryCount('سایت', _sites.length)),
+                          Expanded(child: _registryCount('خانواده', _families.length)),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _searchController,
                         decoration: InputDecoration(
@@ -2297,6 +2364,10 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                   icon: const Icon(Icons.clear),
                                 ),
                           border: const OutlineInputBorder(),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
                         ),
                       ),
                     ],
@@ -2329,27 +2400,27 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                     asset['criticality'] == 'high';
                                 final accent = critical
                                     ? const Color(0xFFB95C52)
-                                    : const Color(0xFF197C83);
+                                    : const Color(0xFF4AD6C8);
                                 return Padding(
                                   padding: EdgeInsetsDirectional.only(start: depth * 18.0),
                                   child: Card(
-                                    color: Colors.white,
-                                    elevation: .7,
-                                    shadowColor: const Color(0x120D3142),
+                                    color: const Color(0xFF202B3B),
+                                    elevation: 0,
+                                    shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(17),
-                                      side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                      borderRadius: BorderRadius.circular(11),
+                                      side: const BorderSide(color: Color(0xFF3D4B62)),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => _showAssetDetails(asset),
                                       child: Padding(
-                                        padding: const EdgeInsets.all(13),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                                         child: Row(
                                           children: [
                                             Container(
-                                              width: 48,
-                                              height: 48,
+                                              width: 40,
+                                              height: 40,
                                               decoration: BoxDecoration(
                                                 color: accent.withValues(alpha: .10),
                                                 borderRadius: BorderRadius.circular(15),
@@ -2372,7 +2443,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                                     maxLines: 2,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                      color: Color(0xFF214653),
+                                                      color: Color(0xFF35445D),
                                                       fontSize: 13,
                                                       fontWeight: FontWeight.w800,
                                                     ),
@@ -2402,7 +2473,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                                       if ((asset['model'] ?? '').toString().isNotEmpty)
                                                         _assetBadge(
                                                           'مدل ' + asset['model'].toString(),
-                                                          const Color(0xFF607D8B),
+                                                          const Color(0xFFAAB8CB),
                                                         ),
                                                     ],
                                                   ),
@@ -2432,7 +2503,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
   }
 
   Widget _offlineCacheBanner() => const Card(
-        color: Color(0xFFFFF3CD),
+        color: Color(0xFF3B321F),
         child: ListTile(
           dense: true,
           leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),

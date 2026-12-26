@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
@@ -52,12 +54,22 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     if (api == null) return;
     if (mounted) setState(() => _loading = true);
     try {
-      var syncSummary = const OfflineSyncSummary();
-      try {
-        syncSummary = await api.syncPendingOfflineOperations();
-      } catch (_) {
-        // Keep cached work orders visible when the secure outbox cannot be read.
-      }
+      // Queue synchronization can involve several network operations. Start it
+      // now, but do not make the user wait for it before loading the workspace.
+      final syncFuture = api.syncPendingOfflineOperations().catchError(
+        (_) => const OfflineSyncSummary(),
+      );
+      final assetTypesFuture = api.listAllAssetTypes().catchError(
+        (_) => <Map<String, dynamic>>[],
+      );
+      final assigneesFuture = api.listWorkOrderAssignees().catchError(
+        (error) {
+          if (error is ApiException && error.statusCode == 403) {
+            return <Map<String, dynamic>>[];
+          }
+          throw error;
+        },
+      );
       final results = await Future.wait([
         api.listWorkOrders(
           assetId: _assetFilterId,
@@ -67,42 +79,55 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         api.listSites(),
         api.listAssetRegistry(),
         api.listFormTemplates(includeInactive: true),
+        assetTypesFuture,
+        assigneesFuture,
       ]);
-      var assetTypes = <Map<String, dynamic>>[];
-      try {
-        final families = await api.listAssetFamilies();
-        final typeLists = await Future.wait(
-          families.map((family) => api.listAssetTypes(family['id'].toString())),
-        );
-        for (var index = 0; index < typeLists.length; index++) {
-          assetTypes.addAll(typeLists[index].map(
-            (assetType) => {...assetType, 'familyCode': families[index]['code']},
-          ));
-        }
-      } catch (_) {
-        // Equipment-scoped forms remain protected by server validation when type lookup fails.
-      }
-      List<Map<String, dynamic>> assignees = [];
-      try {
-        assignees = await api.listWorkOrderAssignees();
-      } on ApiException catch (error) {
-        if (error.statusCode != 403) rethrow;
-      }
+
+      // Types and their family codes are returned together by one tenant-scoped query.
       if (!mounted) return;
       setState(() {
         _orders = results[0];
         _sites = results[1];
         _assets = results[2];
         _templates = results[3];
-        _assetTypes = assetTypes;
-        _assignees = assignees;
-        _offlinePendingCount = syncSummary.pendingCount;
-        _offlineBlockedCount = syncSummary.blockedCount;
+        _assetTypes = results[4];
+        _assignees = results[5];
       });
+
+      // The background sync updates the banner after the initial workspace is ready.
+      unawaited(_refreshOfflineStatus(syncFuture, api));
     } catch (error) {
       _message(_errorText(error));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshOfflineStatus(
+    Future<OfflineSyncSummary> syncFuture,
+    PreventiveMaintenanceApiClient api,
+  ) async {
+    try {
+      final summary = await syncFuture;
+      if (!mounted) return;
+      setState(() {
+        _offlinePendingCount = summary.pendingCount;
+        _offlineBlockedCount = summary.blockedCount;
+      });
+
+      // A successful queued transition may have changed order status on the
+      // server, so refresh just the visible order list after sync completes.
+      if (summary.syncedCount > 0) {
+        final refreshedOrders = await api.listWorkOrders(
+          assetId: _assetFilterId,
+          assignedToMe: _assignedToMe,
+          includeClosed: _statusFilter == 'closed' || _statusFilter == 'all',
+        );
+        if (!mounted) return;
+        setState(() => _orders = refreshedOrders);
+      }
+    } catch (_) {
+      // Initial data is already available; the next sync attempt can retry.
     }
   }
 
@@ -271,9 +296,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0F6F6),
+                        color: const Color(0xFF26384B),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFDCE9E9)),
+                        border: Border.all(color: const Color(0xFF30494E)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -281,7 +306,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           const Row(
                             children: [
                               Icon(Icons.fact_check_rounded,
-                                  size: 18, color: Color(0xFF16777A)),
+                                  size: 18, color: Color(0xFF4AD6C8)),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -334,9 +359,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF5F0),
+                        color: const Color(0xFF422B2B),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFF0D7C8)),
+                        border: Border.all(color: const Color(0xFF725143)),
                       ),
                       child: const Text(
                         'برای نوع تجهیز انتخاب‌شده چک‌لیست سازگار وجود ندارد. ابتدا از بخش «فرم‌ها و مدارک» قالب همان تجهیز را منتشر کنید.',
@@ -978,7 +1003,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       case 'cancelled':
         return const Color(0xFF87949A);
       default:
-        return const Color(0xFF607D8B);
+        return const Color(0xFFAAB8CB);
     }
   }
 
@@ -1111,7 +1136,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 Text(
                                   visibleOrders.length.toString() + ' دستورکار',
                                   style: const TextStyle(
-                                    color: Color(0xFF214653),
+                                    color: Color(0xFF35445D),
                                     fontSize: 15,
                                     fontWeight: FontWeight.w900,
                                   ),
@@ -1120,7 +1145,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 Text(
                                   _sites.length.toString() + ' سایت سازمان',
                                   style: const TextStyle(
-                                    color: Color(0xFF82949B),
+                                    color: Color(0xFF9DAAC0),
                                     fontSize: 10,
                                   ),
                                 ),
@@ -1229,7 +1254,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                         ? 'فعلاً دستورکاری به حساب شما ارجاع نشده است.'
                                         : 'در این فیلتر دستورکاری وجود ندارد. برای دیدن سوابق، «بسته‌شده» یا «همه» را انتخاب کن.',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(height: 1.7, color: Color(0xFF71858E)),
+                                style: const TextStyle(height: 1.7, color: Color(0xFFAAB8CB)),
                               ),
                             ),
                           )
@@ -1246,12 +1271,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 final statusColor = _workOrderStatusColor(status);
                                 final priorityColor = _workOrderPriorityColor(order['priority']);
                                 return Card(
-                                  color: Colors.white,
+                                  color: const Color(0xFF202B3B),
                                   elevation: 1,
                                   shadowColor: const Color(0x140D3142),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(18),
-                                    side: const BorderSide(color: Color(0xFFE5ECF0)),
+                                    side: const BorderSide(color: Color(0xFF3D4B62)),
                                   ),
                                   clipBehavior: Clip.antiAlias,
                                   child: IntrinsicHeight(
@@ -1319,7 +1344,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                     ),
                                                     _workOrderPill(
                                                       _assetLabel(order),
-                                                      const Color(0xFF607D8B),
+                                                      const Color(0xFFAAB8CB),
                                                     ),
                                                     if (order['assignedToUserId'] != null)
                                                       _workOrderPill(
@@ -1329,7 +1354,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                     if (order['dueAtUtc'] != null)
                                                       _workOrderPill(
                                                         'موعد: ' + order['dueAtUtc'].toString().substring(0, 10),
-                                                        const Color(0xFF71858E),
+                                                        const Color(0xFFAAB8CB),
                                                       ),
                                                     if (_isOverdue(order))
                                                       _workOrderPill(
@@ -1366,17 +1391,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     final overdue = _orders.where(_isOverdue).length;
 
     return Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF173946), Color(0xFF0F7778)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(color: Color(0x20132D3A), blurRadius: 19, offset: Offset(0, 8)),
-        ],
+        color: const Color(0xFF202B3B),
+        border: Border.all(color: const Color(0xFF3D4B62)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1384,58 +1403,96 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
           Row(
             children: [
               Container(
-                width: 43,
-                height: 43,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withValues(alpha: .15)),
+                  color: const Color(0xFF29384F),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFFFFC46B), size: 23),
+                child: const Icon(
+                  Icons.assignment_outlined,
+                  color: Color(0xFF6F91FF),
+                  size: 21,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'میز کنترل دستورکارها',
-                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
+                      'کنترل اجرای دستورکار',
+                      style: TextStyle(
+                        color: Color(0xFFF2F5FB),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 3),
                     Text(
-                      'از صدور و ارجاع تا اجرا، چاپ و ثبت نتیجه',
-                      style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 10, height: 1.5),
+                      'صدور، ارجاع، اجرا، چاپ برگه و ثبت نتیجه',
+                      style: TextStyle(
+                        color: Color(0xFFAAB8CB),
+                        fontSize: 10,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(13),
+                  color: const Color(0xFF2A374A),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF3D4B62)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       visibleCount.toString(),
-                      style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
+                      style: const TextStyle(
+                        color: Color(0xFFF2F5FB),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        height: 1.1,
+                      ),
                     ),
-                    const Text('در فیلتر', style: TextStyle(color: Color(0xFFD0E2E2), fontSize: 9)),
+                    const Text(
+                      'نمایش',
+                      style: TextStyle(color: Color(0xFFAAB8CB), fontSize: 9),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 13),
           Row(
             children: [
-              Expanded(child: _workOrderHeroMetric('در حال اجرا', running, const Color(0xFF91D8C1))),
-              const SizedBox(width: 8),
-              Expanded(child: _workOrderHeroMetric('ارجاع‌شده', assigned, const Color(0xFFFFD18A))),
-              const SizedBox(width: 8),
-              Expanded(child: _workOrderHeroMetric('عقب‌افتاده', overdue, const Color(0xFFFFA59C))),
+              Expanded(
+                child: _workOrderHeroMetric(
+                  'در حال اجرا',
+                  running,
+                  const Color(0xFF287A5A),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _workOrderHeroMetric(
+                  'ارجاع‌شده',
+                  assigned,
+                  const Color(0xFFB97822),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _workOrderHeroMetric(
+                  'عقب‌افتاده',
+                  overdue,
+                  const Color(0xFFB95048),
+                ),
+              ),
             ],
           ),
         ],
@@ -1446,24 +1503,43 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   Widget _workOrderHeroMetric(String label, int value, Color accent) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .09),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+          color: const Color(0xFF1A2B35),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF3D4B62)),
         ),
         child: Row(
           children: [
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+            Container(
+              width: 3,
+              height: 28,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(width: 7),
             Expanded(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFFD4E4E4), fontSize: 9, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: Color(0xFFB8C2D3),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
               ),
             ),
             const SizedBox(width: 4),
-            Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+            Text(
+              value.toString(),
+              style: TextStyle(
+                color: accent,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
           ],
         ),
       );
@@ -1626,7 +1702,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       child: Card(
-        color: const Color(0xFFFFF4DE),
+        color: const Color(0xFF3B321F),
         margin: EdgeInsets.zero,
         child: ListTile(
           dense: true,
@@ -1650,7 +1726,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
   }
 
   Widget _offlineCacheBanner() => const Card(
-        color: Color(0xFFFFF3CD),
+        color: Color(0xFF3B321F),
         child: ListTile(
           dense: true,
           leading: Icon(Icons.cloud_off_outlined, color: Color(0xFF795B00)),

@@ -98,10 +98,10 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: const Text('تنظیم مراحل اجباری ورود اولیه'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF1B2533),
             actions: [
               IconButton(
                 tooltip: 'بازخوانی تنظیمات',
@@ -120,8 +120,9 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                     Container(
                       padding: const EdgeInsets.all(19),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF123F4C),
-                        borderRadius: BorderRadius.circular(20),
+                        color: const Color(0xFF202B3B),
+                        border: Border.all(color: const Color(0xFF3D4B62)),
+                        borderRadius: BorderRadius.circular(11),
                       ),
                       child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,17 +130,17 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                           Text(
                             'شما تعیین می‌کنید کاربر قبل از ورود به داشبورد چه کارهایی را انجام دهد.',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
+                              color: Color(0xFFF2F5FB),
+                              fontSize: 16,
                               fontWeight: FontWeight.w900,
                               height: 1.6,
                             ),
                           ),
                           SizedBox(height: 8),
                           Text(
-                            'راهنمای آشنایی همیشه اجباری و اولین گام است. شما سایر مراحل موردنیاز کارخانه را انتخاب می‌کنید؛ تکمیل هر مرحله از اطلاعات واقعی سازمان کنترل می‌شود و پیشرفت کاربر روی ویندوز و موبایل مشترک است.',
+                            'دابریا ۱۱ گام راه‌اندازی دارد. راهنمای آشنایی همیشه اجباری و اولین گام است؛ از ۱۰ گام عملیاتی دیگر فقط مواردی را که واقعاً برای کارخانه لازم‌اند اجباری کنید. موارد بدون تیک در فهرست مراحل به‌صورت اختیاری باقی می‌مانند و بعداً هم قابل انجام‌اند.',
                             style: TextStyle(
-                              color: Color(0xFFD5E5E8),
+                              color: Color(0xFFB8C2D3),
                               fontSize: 11,
                               height: 1.8,
                             ),
@@ -151,7 +152,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                     if (_loading && !_loaded) const LinearProgressIndicator(),
                     if (_error != null)
                       Card(
-                        color: const Color(0xFFFFF0ED),
+                        color: const Color(0xFF422B2B),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
@@ -167,7 +168,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                             child: Text(
                               'مراحل قابل اجباری‌کردن',
                               style: TextStyle(
-                                color: Color(0xFF214653),
+                                color: Color(0xFF35445D),
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -176,7 +177,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                           Text(
                             '${_required.length} انتخاب',
                             style: const TextStyle(
-                              color: Color(0xFF176D70),
+                              color: Color(0xFF6F91FF),
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
@@ -203,7 +204,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                               step['title'].toString(),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF214653),
+                                color: Color(0xFF35445D),
                               ),
                             ),
                             subtitle: Text(
@@ -211,7 +212,7 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                                   ? 'همیشه اجباری است و پیش از سایر مراحل اجرا می‌شود.'
                                   : step['description'].toString(),
                               style: const TextStyle(
-                                color: Color(0xFF718790),
+                                color: Color(0xFFB8C2D3),
                                 fontSize: 11,
                                 height: 1.6,
                               ),
@@ -223,11 +224,11 @@ class _OnboardingSettingsPageState extends State<OnboardingSettingsPage> {
                       }),
                       const SizedBox(height: 8),
                       const Card(
-                        color: Color(0xFFEAF2F3),
+                        color: Color(0xFF2D3C55),
                         child: const Padding(
                           padding: EdgeInsets.all(13),
                           child: Text(
-                            'نکته: راهنمای شروع برای همه کاربران اجباری است. می‌توانید همه مراحل عملیاتی دیگر را اختیاری کنید. هیچ PM یا چک‌لیست مرجعی به‌صورت خودکار نصب نمی‌شود.',
+                            'نکته: این تنظیمات مراحل را حذف نمی‌کند؛ فقط مشخص می‌کند کدام‌یک پیش‌نیاز ورود به داشبورد باشند. مراحل بدون تیک در فهرست ۱۱گانه با وضعیت «اختیاری • بعداً» دیده می‌شوند. تکمیل مراحل عملیاتی فقط پس از ثبت واقعی اطلاعات تأیید می‌شود و هیچ PM یا چک‌لیست مرجعی خودکار نصب نمی‌شود.',
                             style: TextStyle(
                               color: Color(0xFF47636D),
                               fontSize: 11,

@@ -19,6 +19,7 @@ class MoreWorkspacePage extends StatelessWidget {
     required this.duePlans,
     required this.onDataChanged,
     required this.onOpen,
+    required this.onOpenSetupChecklist,
     required this.onSignOut,
   });
 
@@ -28,22 +29,48 @@ class MoreWorkspacePage extends StatelessWidget {
   final List<Map<String, dynamic>> duePlans;
   final Future<void> Function() onDataChanged;
   final ValueChanged<Widget> onOpen;
+  final VoidCallback onOpenSetupChecklist;
   final Future<void> Function() onSignOut;
 
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: const Text('بخش‌های تکمیلی'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF202B3B),
             surfaceTintColor: Colors.transparent,
           ),
           body: SafeArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
               children: [
+                const Text(
+                  'راه‌اندازی و تکمیل اطلاعات',
+                  style: TextStyle(
+                    color: Color(0xFF173E4A),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'فهرست ۱۱ گام اولیه سازمان؛ وضعیت مراحل اجباری و اختیاری را ببینید و هر زمان لازم شد ادامه دهید.',
+                  style: TextStyle(
+                    color: Color(0xFFB8C2D3),
+                    fontSize: 11,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _MoreActionTile(
+                  icon: Icons.checklist_rounded,
+                  title: 'مراحل اولیه سازمان (۱۱ گام)',
+                  subtitle: 'شروع، بازبینی و تأیید وضعیت هر مرحله',
+                  onTap: onOpenSetupChecklist,
+                ),
+                const SizedBox(height: 26),
                 const Text(
                   'برنامه‌ریزی و مستندات',
                   style: TextStyle(
@@ -56,7 +83,7 @@ class MoreWorkspacePage extends StatelessWidget {
                 const Text(
                   'ماژول‌های تخصصی در این بخش هستند؛ مسیرهای پرتکرار در نوار اصلی باقی می‌مانند.',
                   style: TextStyle(
-                    color: Color(0xFF718790),
+                    color: Color(0xFFB8C2D3),
                     fontSize: 11,
                     height: 1.7,
                   ),
@@ -95,7 +122,7 @@ class MoreWorkspacePage extends StatelessWidget {
                 const Text(
                   'گزارش‌ها و تنظیمات مدیریتی از عملیات روزانه جدا شده‌اند.',
                   style: TextStyle(
-                    color: Color(0xFF718790),
+                    color: Color(0xFFB8C2D3),
                     fontSize: 11,
                     height: 1.7,
                   ),
@@ -170,27 +197,27 @@ class _MoreActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        color: const Color(0xFF202B3B),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(color: const Color(0xFFE3EAED)),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF3D4B62)),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 43,
-                  height: 43,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF2F3),
-                    borderRadius: BorderRadius.circular(13),
+                    color: const Color(0xFF2D3C55),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon, color: const Color(0xFF176D70)),
+                  child: Icon(icon, color: const Color(0xFF6F91FF)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -200,8 +227,8 @@ class _MoreActionTile extends StatelessWidget {
                       Text(
                         title,
                         style: const TextStyle(
-                          color: Color(0xFF214653),
-                          fontSize: 13,
+                          color: Color(0xFF35445D),
+                          fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -209,7 +236,7 @@ class _MoreActionTile extends StatelessWidget {
                       Text(
                         subtitle,
                         style: const TextStyle(
-                          color: Color(0xFF718790),
+                          color: Color(0xFFB8C2D3),
                           fontSize: 10,
                           height: 1.5,
                         ),

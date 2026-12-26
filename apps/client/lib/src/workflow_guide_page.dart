@@ -32,10 +32,10 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F6F8),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: const Text('آشنایی با گردش‌کار دابریا'),
-            backgroundColor: const Color(0xFFF3F6F8),
+            backgroundColor: const Color(0xFF111722),
           ),
           body: SafeArea(
             child: Center(
@@ -115,7 +115,7 @@ class _WorkflowGuidePageState extends State<WorkflowGuidePage> {
                     ),
                     const SizedBox(height: 8),
                     const Card(
-                      color: Color(0xFFFFF5E5),
+                      color: Color(0xFF3B321F),
                       child: Padding(
                         padding: EdgeInsets.all(14),
                         child: Text(
@@ -173,10 +173,10 @@ class _GuideCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2F3),
+                  color: const Color(0xFF2D3C55),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Icon(icon, color: const Color(0xFF176D70)),
+                child: Icon(icon, color: const Color(0xFF6F91FF)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -186,7 +186,7 @@ class _GuideCard extends StatelessWidget {
                     Text(
                       '$number. $title',
                       style: const TextStyle(
-                        color: Color(0xFF214653),
+                        color: Color(0xFF35445D),
                         fontWeight: FontWeight.w900,
                         fontSize: 13,
                       ),
@@ -195,7 +195,7 @@ class _GuideCard extends StatelessWidget {
                     Text(
                       description,
                       style: const TextStyle(
-                        color: Color(0xFF718790),
+                        color: Color(0xFFAAB8CB),
                         fontSize: 11,
                         height: 1.8,
                       ),

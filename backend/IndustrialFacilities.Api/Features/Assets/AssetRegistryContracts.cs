@@ -45,7 +45,8 @@ public sealed record AssetTypeResponse(
     string? Description,
     JsonElement SpecificationSchema,
     bool IsActive,
-    int Version);
+    int Version,
+    string? FamilyCode = null);
 
 public sealed record CreateFunctionalLocationRequest(
     string Code,
