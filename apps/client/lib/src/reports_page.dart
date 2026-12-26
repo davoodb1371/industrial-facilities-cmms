@@ -110,10 +110,10 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFF0B141B),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: const Text('گزارش‌های مدیریتی'),
-            backgroundColor: const Color(0xFF152630),
+            backgroundColor: const Color(0xFF1B2533),
             surfaceTintColor: Colors.transparent,
             actions: [
               IconButton(
@@ -182,7 +182,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                   title: 'کل تجهیزات',
                                   value: _assets.length.toString(),
                                   icon: Icons.precision_manufacturing_rounded,
-                                  accent: const Color(0xFF197C83),
+                                  accent: const Color(0xFF4AD6C8),
                                   caption: 'دارایی‌های ثبت‌شده',
                                 ),
                                 DashboardMetricCard(
@@ -216,7 +216,7 @@ class _ReportsPageState extends State<ReportsPage> {
                               trailing: Text(
                                 _duePlans.length.toString() + ' برنامه سررسیدشده',
                                 style: const TextStyle(
-                                  color: Color(0xFF718790),
+                                  color: Color(0xFFAAB8CB),
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -240,7 +240,7 @@ class _ReportsPageState extends State<ReportsPage> {
                             Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF263B45),
+                                color: const Color(0xFF344258),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(

@@ -57,7 +57,7 @@ class EquipmentTreeActionCard extends StatelessWidget {
                       const Text(
                         'تجهیز والد انتخاب‌شده',
                         style: TextStyle(
-                          color: Color(0xFF73858D),
+                          color: Color(0xFFAAB8CB),
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -68,7 +68,7 @@ class EquipmentTreeActionCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF172F3A),
+                          color: Color(0xFFF2F5FB),
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
                         ),
@@ -110,7 +110,7 @@ class EquipmentTreeActionCard extends StatelessWidget {
             const Text(
               'برای نمونه، زیر یک کمپرسور می‌توانید الکتروموتور، فیلتر و خشک‌کن را ثبت کنید. با زدن دکمه، فرم ثبت باز می‌شود و سایت و تجهیز والد از قبل انتخاب شده‌اند.',
               style: TextStyle(
-                color: Color(0xFF73858D),
+                color: Color(0xFFAAB8CB),
                 fontSize: 10,
                 height: 1.7,
               ),

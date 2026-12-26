@@ -145,10 +145,10 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFF0B141B),
+          backgroundColor: const Color(0xFF111722),
           appBar: AppBar(
             title: const Text('راه‌اندازی کارخانه مرجع'),
-            backgroundColor: const Color(0xFF152630),
+            backgroundColor: const Color(0xFF1B2533),
             actions: [
               IconButton(
                 tooltip: 'بازخوانی سایت‌ها',
@@ -201,7 +201,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
                               : const Icon(Icons.factory_rounded),
                           label: Text(_loading ? 'در حال ثبت اطلاعات...' : 'نصب تجهیزات و برنامه‌های کارخانه مرجع'),
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D7072),
+                            backgroundColor: const Color(0xFF4AD6C8),
                             foregroundColor: Colors.white,
                           ),
                         ),
@@ -219,7 +219,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF123C4B), Color(0xFF0D7778)],
+            colors: [Color(0xFF344A7D), Color(0xFF4AD6C8)],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
@@ -254,7 +254,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _siteCard() => Card(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -281,7 +281,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _familyCard() => Card(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -289,7 +289,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
             children: [
               const Text('۲. انتخاب خانواده‌های تجهیز', style: TextStyle(fontWeight: FontWeight.w900)),
               const SizedBox(height: 5),
-              const Text('هر کدام از بخش‌های کارخانه را جداگانه می‌توانی اضافه کنی.', style: TextStyle(color: Color(0xFF71858E), fontSize: 11)),
+              const Text('هر کدام از بخش‌های کارخانه را جداگانه می‌توانی اضافه کنی.', style: TextStyle(color: Color(0xFFAAB8CB), fontSize: 11)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -322,8 +322,8 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
                             }
                           }),
                   secondary: CircleAvatar(
-                    backgroundColor: const Color(0xFF203B43),
-                    child: Icon(family.icon, color: const Color(0xFF58C4BE), size: 20),
+                    backgroundColor: const Color(0xFF2D3C55),
+                    child: Icon(family.icon, color: const Color(0xFF6F91FF), size: 20),
                   ),
                   title: Text(family.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(family.description),
@@ -335,7 +335,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _optionsCard() => Card(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -386,7 +386,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
       );
 
   Widget _resultCard(Map<String, dynamic> result) => Card(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         child: Padding(
           padding: const EdgeInsets.all(17),
           child: Column(
@@ -421,7 +421,7 @@ class _ReferencePlantPageState extends State<ReferencePlantPage> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            Expanded(child: Text(label, style: const TextStyle(color: Color(0xFF5C727C), fontSize: 12))),
+            Expanded(child: Text(label, style: const TextStyle(color: Color(0xFFB8C2D3), fontSize: 12))),
             Text((value ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
           ],
         ),

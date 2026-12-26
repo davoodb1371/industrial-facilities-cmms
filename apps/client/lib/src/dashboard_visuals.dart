@@ -22,7 +22,7 @@ class DashboardMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(11),
         child: InkWell(
           onTap: onTap,
@@ -31,7 +31,7 @@ class DashboardMetricCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: const Color(0xFF344A55)),
+              border: Border.all(color: const Color(0xFF3D4B62)),
             ),
             child: Row(
               children: [
@@ -54,7 +54,7 @@ class DashboardMetricCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: const Color(0xFF687C84),
+                              color: const Color(0xFFB8C2D3),
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -67,7 +67,7 @@ class DashboardMetricCard extends StatelessWidget {
                             value,
                             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                   fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF172F3A),
+                                  color: const Color(0xFFF2F5FB),
                                   height: 1,
                                 ),
                           ),
@@ -79,7 +79,7 @@ class DashboardMetricCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFF87969C),
+                                  color: Color(0xFF9DAAC0),
                                   fontSize: 9,
                                 ),
                               ),
@@ -91,7 +91,16 @@ class DashboardMetricCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(icon, color: accent, size: 21),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: accent.withValues(alpha: .22)),
+                  ),
+                  child: Icon(icon, color: accent, size: 21),
+                ),
               ],
             ),
           ),
@@ -121,7 +130,7 @@ class DashboardSectionTitle extends StatelessWidget {
               width: 3,
               height: subtitle == null ? 23 : 34,
               decoration: BoxDecoration(
-                color: const Color(0xFF176B72),
+                color: const Color(0xFF4AD6C8),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -133,7 +142,7 @@ class DashboardSectionTitle extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: const Color(0xFF172F3A),
+                          color: const Color(0xFFF2F5FB),
                           fontWeight: FontWeight.w900,
                         ),
                   ),
@@ -142,7 +151,7 @@ class DashboardSectionTitle extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFF73858D),
+                            color: const Color(0xFFAAB8CB),
                             height: 1.45,
                           ),
                     ),
@@ -172,9 +181,9 @@ class DashboardChartPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF172A34),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF344A55)),
+          color: const Color(0xFF202B3B),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF3D4B62)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +192,7 @@ class DashboardChartPanel extends StatelessWidget {
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w900,
-                    color: const Color(0xFF172F3A),
+                    color: const Color(0xFFF2F5FB),
                   ),
             ),
             if (subtitle != null) ...[
@@ -191,7 +200,7 @@ class DashboardChartPanel extends StatelessWidget {
               Text(
                 subtitle!,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: const Color(0xFF73858D),
+                      color: const Color(0xFFAAB8CB),
                     ),
               ),
             ],
@@ -249,7 +258,7 @@ class DashboardDonutChart extends StatelessWidget {
                           item.label,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF526B78),
+                            color: Color(0xFFB8C2D3),
                           ),
                         ),
                       ),
@@ -258,7 +267,7 @@ class DashboardDonutChart extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF183746),
+                          color: Color(0xFFF2F5FB),
                         ),
                       ),
                     ],
@@ -278,14 +287,14 @@ class DashboardDonutChart extends StatelessWidget {
                     Text(
                       total.toString(),
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: const Color(0xFF183746),
+                            color: const Color(0xFFF2F5FB),
                             fontWeight: FontWeight.w800,
                           ),
                     ),
                     Text(
                       centerLabel,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFF81939C),
+                            color: const Color(0xFF9DAAC0),
                           ),
                     ),
                   ],
@@ -325,7 +334,7 @@ class _DonutPainter extends CustomPainter {
     final rect = Offset(stroke / 2, stroke / 2) &
         Size(size.width - stroke, size.height - stroke);
     final background = Paint()
-      ..color = const Color(0xFF2A3D47)
+      ..color = const Color(0xFF344258)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
     canvas.drawArc(rect, 0, math.pi * 2, false, background);
@@ -384,7 +393,7 @@ class DashboardBarChart extends StatelessWidget {
                     item.label,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF526B78),
+                      color: Color(0xFFB8C2D3),
                     ),
                   ),
                 ),
@@ -396,7 +405,7 @@ class DashboardBarChart extends StatelessWidget {
                         children: [
                           Container(
                             height: 11,
-                            color: const Color(0xFF263B45),
+                            color: const Color(0xFF344258),
                           ),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 650),
@@ -423,7 +432,7 @@ class DashboardBarChart extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF183746),
+                      color: Color(0xFFF2F5FB),
                     ),
                   ),
                 ),

@@ -296,7 +296,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1B3437),
+                        color: const Color(0xFF26384B),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: const Color(0xFF30494E)),
                       ),
@@ -306,7 +306,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                           const Row(
                             children: [
                               Icon(Icons.fact_check_rounded,
-                                  size: 18, color: Color(0xFF16777A)),
+                                  size: 18, color: Color(0xFF4AD6C8)),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -1003,7 +1003,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
       case 'cancelled':
         return const Color(0xFF87949A);
       default:
-        return const Color(0xFF607D8B);
+        return const Color(0xFFAAB8CB);
     }
   }
 
@@ -1136,7 +1136,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 Text(
                                   visibleOrders.length.toString() + ' دستورکار',
                                   style: const TextStyle(
-                                    color: Color(0xFF214653),
+                                    color: Color(0xFF35445D),
                                     fontSize: 15,
                                     fontWeight: FontWeight.w900,
                                   ),
@@ -1145,7 +1145,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 Text(
                                   _sites.length.toString() + ' سایت سازمان',
                                   style: const TextStyle(
-                                    color: Color(0xFF82949B),
+                                    color: Color(0xFF9DAAC0),
                                     fontSize: 10,
                                   ),
                                 ),
@@ -1254,7 +1254,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                         ? 'فعلاً دستورکاری به حساب شما ارجاع نشده است.'
                                         : 'در این فیلتر دستورکاری وجود ندارد. برای دیدن سوابق، «بسته‌شده» یا «همه» را انتخاب کن.',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(height: 1.7, color: Color(0xFF71858E)),
+                                style: const TextStyle(height: 1.7, color: Color(0xFFAAB8CB)),
                               ),
                             ),
                           )
@@ -1271,12 +1271,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                 final statusColor = _workOrderStatusColor(status);
                                 final priorityColor = _workOrderPriorityColor(order['priority']);
                                 return Card(
-                                  color: const Color(0xFF172A34),
+                                  color: const Color(0xFF202B3B),
                                   elevation: 1,
                                   shadowColor: const Color(0x140D3142),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(18),
-                                    side: const BorderSide(color: Color(0xFF344A55)),
+                                    side: const BorderSide(color: Color(0xFF3D4B62)),
                                   ),
                                   clipBehavior: Clip.antiAlias,
                                   child: IntrinsicHeight(
@@ -1344,7 +1344,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                     ),
                                                     _workOrderPill(
                                                       _assetLabel(order),
-                                                      const Color(0xFF607D8B),
+                                                      const Color(0xFFAAB8CB),
                                                     ),
                                                     if (order['assignedToUserId'] != null)
                                                       _workOrderPill(
@@ -1354,7 +1354,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                                                     if (order['dueAtUtc'] != null)
                                                       _workOrderPill(
                                                         'موعد: ' + order['dueAtUtc'].toString().substring(0, 10),
-                                                        const Color(0xFF71858E),
+                                                        const Color(0xFFAAB8CB),
                                                       ),
                                                     if (_isOverdue(order))
                                                       _workOrderPill(
@@ -1393,8 +1393,8 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: const Color(0xFF172A34),
-        border: Border.all(color: const Color(0xFF344A55)),
+        color: const Color(0xFF202B3B),
+        border: Border.all(color: const Color(0xFF3D4B62)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -1406,12 +1406,12 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF20333D),
+                  color: const Color(0xFF29384F),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
                   Icons.assignment_outlined,
-                  color: Color(0xFF58C4BE),
+                  color: Color(0xFF6F91FF),
                   size: 21,
                 ),
               ),
@@ -1423,7 +1423,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Text(
                       'کنترل اجرای دستورکار',
                       style: TextStyle(
-                        color: Color(0xFFE7EFF3),
+                        color: Color(0xFFF2F5FB),
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1432,7 +1432,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     Text(
                       'صدور، ارجاع، اجرا، چاپ برگه و ثبت نتیجه',
                       style: TextStyle(
-                        color: Color(0xFF73858D),
+                        color: Color(0xFFAAB8CB),
                         fontSize: 10,
                         height: 1.4,
                       ),
@@ -1443,16 +1443,16 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1D303A),
+                  color: const Color(0xFF2A374A),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFF314651)),
+                  border: Border.all(color: const Color(0xFF3D4B62)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       visibleCount.toString(),
                       style: const TextStyle(
-                        color: Color(0xFFE7EFF3),
+                        color: Color(0xFFF2F5FB),
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                         height: 1.1,
@@ -1460,7 +1460,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                     ),
                     const Text(
                       'نمایش',
-                      style: TextStyle(color: Color(0xFF73858D), fontSize: 9),
+                      style: TextStyle(color: Color(0xFFAAB8CB), fontSize: 9),
                     ),
                   ],
                 ),
@@ -1505,7 +1505,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
         decoration: BoxDecoration(
           color: const Color(0xFF1A2B35),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFF344A55)),
+          border: Border.all(color: const Color(0xFF3D4B62)),
         ),
         child: Row(
           children: [
@@ -1524,7 +1524,7 @@ class _WorkOrdersPageState extends State<WorkOrdersPage> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: Color(0xFFA8BBC3),
+                  color: Color(0xFFB8C2D3),
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                   height: 1.3,

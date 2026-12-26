@@ -542,7 +542,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
               padding: EdgeInsets.only(top: 8),
               child: Text(
                 'برای نصب برنامه‌های آماده، یک تجهیز مشخص را از فهرست بالا انتخاب کنید.',
-                style: TextStyle(fontSize: 10, color: Color(0xFF738A94)),
+                style: TextStyle(fontSize: 10, color: Color(0xFFAAB8CB)),
               ),
             ),
           const SizedBox(height: 12),
@@ -554,7 +554,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              const Text('صدور فقط برای برنامه انتخاب‌شده', style: TextStyle(fontSize: 10, color: Color(0xFF738A94))),
+              const Text('صدور فقط برای برنامه انتخاب‌شده', style: TextStyle(fontSize: 10, color: Color(0xFFAAB8CB))),
             ],
           ),
           if (_plans.where((plan) => _assetFilterId == null || plan['assetId'].toString() == _assetFilterId).isEmpty)
@@ -593,7 +593,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 ? const Color(0xFFE6A34A)
                 : const Color(0xFF4779B9);
             return Card(
-              color: const Color(0xFF172A34),
+              color: const Color(0xFF202B3B),
               elevation: .7,
               shadowColor: const Color(0x120D3142),
               shape: RoundedRectangleBorder(
@@ -618,7 +618,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                 title: Text(
                   title,
                   style: const TextStyle(
-                    color: Color(0xFFE7EFF3),
+                    color: Color(0xFFF2F5FB),
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
                   ),
@@ -628,7 +628,7 @@ class _PreventiveMaintenancePageState extends State<PreventiveMaintenancePage> {
                   child: Text(
                     subtitle,
                     style: const TextStyle(
-                      color: Color(0xFF738A94),
+                      color: Color(0xFFAAB8CB),
                       fontSize: 11,
                       height: 1.65,
                     ),
@@ -781,7 +781,7 @@ class _ChecklistEditorDialogState extends State<_ChecklistEditorDialog> {
               children: [
                 Text(
                   'کد ${widget.template['code']} • نسخه فعلی ${widget.template['version']}',
-                  style: const TextStyle(fontSize: 10, color: Color(0xFF71858E)),
+                  style: const TextStyle(fontSize: 10, color: Color(0xFFAAB8CB)),
                 ),
                 const SizedBox(height: 7),
                 const Text(

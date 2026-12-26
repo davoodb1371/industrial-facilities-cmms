@@ -856,7 +856,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     const SizedBox(height: 8),
                     const Text(
                       'برنامه در ابتدا به‌صورت پیش‌نویس اجرایی ثبت می‌شود و دستورکار خودکار صادر نمی‌کند. پس از تأیید تناوب، روش سازنده و ایمنی سایت، آن را در برنامه‌ریزی فعال کنید.',
-                      style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF71858E)),
+                      style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFFAAB8CB)),
                     ),
                   ],
                 ),
@@ -1075,7 +1075,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 const SizedBox(height: 8),
                 const Text(
                   'بستن دستورکار فقط پس از ثبت فرم اجرایی متصل امکان‌پذیر است.',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF71858E)),
+                  style: TextStyle(fontSize: 11, color: Color(0xFFAAB8CB)),
                 ),
               ],
             ),
@@ -1268,7 +1268,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           children: [
             SizedBox(
               width: 115,
-              child: Text(label, style: const TextStyle(color: Color(0xFF71858E), fontSize: 11)),
+              child: Text(label, style: const TextStyle(color: Color(0xFFAAB8CB), fontSize: 11)),
             ),
             Expanded(
               child: SelectableText(
@@ -1301,9 +1301,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       margin: const EdgeInsets.fromLTRB(14, 12, 14, 7),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF344A55)),
+        border: Border.all(color: const Color(0xFF3D4B62)),
       ),
       child: Row(
         children: [
@@ -1311,12 +1311,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             width: 45,
             height: 45,
             decoration: BoxDecoration(
-              color: const Color(0xFF20333D),
+              color: const Color(0xFF29384F),
               borderRadius: BorderRadius.circular(9),
             ),
             child: const Icon(
               Icons.precision_manufacturing_outlined,
-              color: Color(0xFF58C4BE),
+              color: Color(0xFF6F91FF),
               size: 25,
             ),
           ),
@@ -1332,7 +1332,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFFE7EFF3),
+                    color: Color(0xFFF2F5FB),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1341,7 +1341,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       '  •  تگ ' + (widget.asset['tagNumber'] ?? '—').toString(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, color: Color(0xFF73858D)),
+                  style: const TextStyle(fontSize: 10, color: Color(0xFFAAB8CB)),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -1351,7 +1351,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     _pill('بحرانیّت: ' + criticality, color),
                     _pill(
                       'مدل: ' + (widget.asset['model'] ?? 'ثبت نشده').toString(),
-                      const Color(0xFF607D8B),
+                      const Color(0xFFAAB8CB),
                     ),
                   ],
                 ),
@@ -1401,16 +1401,16 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('گردش‌کار همین تجهیز', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653))),
+              const Text('گردش‌کار همین تجهیز', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D))),
               const SizedBox(height: 9),
               const Row(
                 children: [
                   _StepChip(number: '۱', label: 'انتخاب برنامه'),
-                  Icon(Icons.chevron_left, size: 16, color: Color(0xFF78909C)),
+                  Icon(Icons.chevron_left, size: 16, color: Color(0xFFAAB8CB)),
                   _StepChip(number: '۲', label: 'صدور دستورکار'),
-                  Icon(Icons.chevron_left, size: 16, color: Color(0xFF78909C)),
+                  Icon(Icons.chevron_left, size: 16, color: Color(0xFFAAB8CB)),
                   _StepChip(number: '۳', label: 'اجرای تکنسین'),
-                  Icon(Icons.chevron_left, size: 16, color: Color(0xFF78909C)),
+                  Icon(Icons.chevron_left, size: 16, color: Color(0xFFAAB8CB)),
                   _StepChip(number: '۴', label: 'ثبت و بستن'),
                 ],
               ),
@@ -1436,7 +1436,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               children: [
                 Text(
                   'برنامه‌های همین تجهیز (' + _plans.length.toString() + ')',
-                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
+                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D)),
                 ),
                 Wrap(
                   spacing: 6,
@@ -1498,7 +1498,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
     final dueDate = DateTime.tryParse(plan['nextDueOn']?.toString() ?? '');
     final isOverdue = dueDate != null && dueDate.isBefore(DateTime.now()) && active;
     return Card(
-      color: const Color(0xFF172A34),
+      color: const Color(0xFF202B3B),
       elevation: .6,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -1514,7 +1514,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 Expanded(
                   child: Text(
                     plan['title'].toString(),
-                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653), fontSize: 13),
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D), fontSize: 13),
                   ),
                 ),
                 _pill(activity, accent),
@@ -1526,7 +1526,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               runSpacing: 6,
               children: [
                 _pill(_frequencyLabel(plan), const Color(0xFF4779B9)),
-                _pill('موعد بعدی: ' + due, isOverdue ? const Color(0xFFB95C52) : const Color(0xFF607D8B)),
+                _pill('موعد بعدی: ' + due, isOverdue ? const Color(0xFFB95C52) : const Color(0xFFAAB8CB)),
                 _pill(active ? 'فعال' : 'غیرفعال', active ? const Color(0xFF528A69) : const Color(0xFF899BA2)),
               ],
             ),
@@ -1569,7 +1569,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 Expanded(
                   child: Text(
                     'دستورکارهای این تجهیز (' + _orders.length.toString() + ')',
-                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D)),
                   ),
                 ),
                 OutlinedButton.icon(
@@ -1615,7 +1615,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
       orElse: () => null,
     );
     return Card(
-      color: const Color(0xFF172A34),
+      color: const Color(0xFF202B3B),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         leading: CircleAvatar(
@@ -1624,7 +1624,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         ),
         title: Text(
           order['title'].toString(),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF214653)),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF35445D)),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 5),
@@ -1635,7 +1635,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 '  •  سررسید: ' + _dateLabel(order['dueAtUtc']) +
                 '\nفرم: ' + (template?['title']?.toString() ?? 'ندارد') +
                 (plan == null ? '' : '\nبرنامه: ' + plan['code'].toString()),
-            style: const TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF71858E)),
+            style: const TextStyle(fontSize: 10, height: 1.6, color: Color(0xFFAAB8CB)),
           ),
         ),
         isThreeLine: true,
@@ -1653,7 +1653,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
               Expanded(
                 child: Text(
                   'قالب‌های مرتبط با همین تجهیز (' + _assetTemplates.length.toString() + ')',
-                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
+                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D)),
                 ),
               ),
               OutlinedButton.icon(
@@ -1675,7 +1675,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             ),
           for (final template in _assetTemplates)
             Card(
-              color: const Color(0xFF172A34),
+              color: const Color(0xFF202B3B),
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
                 title: Text(template['title'].toString()),
@@ -1697,7 +1697,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           const Divider(height: 28),
           Text(
             'سوابق ثبت‌شده برای این تجهیز (' + _submissions.length.toString() + ')',
-            style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653)),
+            style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D)),
           ),
           const SizedBox(height: 7),
           if (_submissions.isEmpty)
@@ -1709,7 +1709,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             ),
           for (final item in _submissions)
             Card(
-              color: const Color(0xFF172A34),
+              color: const Color(0xFF202B3B),
               child: ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: Text(item['templateTitle'].toString()),
@@ -2247,9 +2247,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF172A34),
+              color: const Color(0xFF202B3B),
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: const Color(0xFF344A55)),
+              border: Border.all(color: const Color(0xFF3D4B62)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2260,7 +2260,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       width: 3,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF58C4BE),
+                        color: const Color(0xFF6F91FF),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -2272,7 +2272,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           const Text(
                             'ساختار قطعات و مجموعه‌ها',
                             style: TextStyle(
-                              color: Color(0xFFE7EFF3),
+                              color: Color(0xFFF2F5FB),
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
                             ),
@@ -2281,7 +2281,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           Text(
                             '${_bomItems.length} قلم در BOM مهندسی این تجهیز',
                             style: const TextStyle(
-                              color: Color(0xFF73858D),
+                              color: Color(0xFFAAB8CB),
                               fontSize: 10,
                             ),
                           ),
@@ -2291,14 +2291,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1D303A),
+                        color: const Color(0xFF2A374A),
                         borderRadius: BorderRadius.circular(7),
                         border: Border.all(color: const Color(0xFF334852)),
                       ),
                       child: Text(
                         _bomItems.length.toString(),
                         style: const TextStyle(
-                          color: Color(0xFF58C4BE),
+                          color: Color(0xFF6F91FF),
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
                         ),
@@ -2351,16 +2351,16 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         margin: const EdgeInsets.only(bottom: 9),
                         padding: const EdgeInsets.all(11),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1B2A34),
+                          color: const Color(0xFF263449),
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: const Color(0xFF344A55)),
+                          border: Border.all(color: const Color(0xFF3D4B62)),
                         ),
                         child: const Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.info_outline_rounded,
-                              color: Color(0xFFB7C7CF),
+                              color: Color(0xFFCAD3E0),
                               size: 17,
                             ),
                             SizedBox(width: 8),
@@ -2370,7 +2370,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   height: 1.7,
-                                  color: Color(0xFFB7C7CF),
+                                  color: Color(0xFFCAD3E0),
                                 ),
                               ),
                             ),
@@ -2432,14 +2432,14 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           quantityLabel,
           quantity == null
               ? const Color(0xFFB97822)
-              : const Color(0xFFB7C7CF),
+              : const Color(0xFFCAD3E0),
         ),
         if (item['isConsumable'] == true)
           _bomMetaTag('مصرفی', const Color(0xFF4779B9)),
         if (linked != null)
           _bomMetaTag(
             'زیرتجهیز: ${linked['code']}',
-            const Color(0xFF58C4BE),
+            const Color(0xFF6F91FF),
           ),
         if (needsReview)
           _bomMetaTag(
@@ -2456,12 +2456,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF172A34),
+              color: const Color(0xFF202B3B),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: critical
                     ? const Color(0xFFE5C8C5)
-                    : const Color(0xFF344A55),
+                    : const Color(0xFF3D4B62),
               ),
             ),
             child: Row(
@@ -2473,7 +2473,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   decoration: BoxDecoration(
                     color: critical
                         ? const Color(0xFFB95048)
-                        : const Color(0xFF58C4BE),
+                        : const Color(0xFF6F91FF),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -2484,7 +2484,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   decoration: BoxDecoration(
                     color: critical
                         ? const Color(0xFF422B2B)
-                        : const Color(0xFF20333D),
+                        : const Color(0xFF29384F),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -2493,7 +2493,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         : Icons.settings_outlined,
                     color: critical
                         ? const Color(0xFFB95048)
-                        : const Color(0xFF58C4BE),
+                        : const Color(0xFF6F91FF),
                     size: 19,
                   ),
                 ),
@@ -2507,7 +2507,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF73858D),
+                          color: Color(0xFFAAB8CB),
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                         ),
@@ -2518,7 +2518,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFFE7EFF3),
+                          color: Color(0xFFF2F5FB),
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
@@ -2588,12 +2588,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         Container(
           margin: const EdgeInsets.only(bottom: 5),
           decoration: BoxDecoration(
-            color: const Color(0xFF172A34),
+            color: const Color(0xFF202B3B),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isCurrent
                   ? const Color(0xFF8BBABB)
-                  : const Color(0xFF344A55),
+                  : const Color(0xFF3D4B62),
               width: isCurrent ? 1.3 : 1,
             ),
           ),
@@ -2617,7 +2617,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       color: isCritical
                           ? const Color(0xFFB95048)
                           : isCurrent
-                              ? const Color(0xFF58C4BE)
+                              ? const Color(0xFF6F91FF)
                               : const Color(0xFFB8C6CB),
                       borderRadius: BorderRadius.circular(2),
                     ),
@@ -2629,7 +2629,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     decoration: BoxDecoration(
                       color: isCritical
                           ? const Color(0xFF422B2B)
-                          : const Color(0xFF20333D),
+                          : const Color(0xFF29384F),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -2638,7 +2638,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           : Icons.precision_manufacturing_outlined,
                       color: isCritical
                           ? const Color(0xFFB95048)
-                          : const Color(0xFF58C4BE),
+                          : const Color(0xFF6F91FF),
                       size: 19,
                     ),
                   ),
@@ -2652,7 +2652,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFF73858D),
+                            color: Color(0xFFAAB8CB),
                             fontSize: 9,
                             fontWeight: FontWeight.w800,
                           ),
@@ -2663,7 +2663,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFFE7EFF3),
+                            color: Color(0xFFF2F5FB),
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                           ),
@@ -2679,17 +2679,17 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                               if ((asset['model'] ?? '').toString().isNotEmpty)
                                 _bomMetaTag(
                                   'مدل: ${asset['model']}',
-                                  const Color(0xFF607D8B),
+                                  const Color(0xFFAAB8CB),
                                 ),
                               if ((asset['serialNumber'] ?? '').toString().isNotEmpty)
                                 _bomMetaTag(
                                   'سریال: ${asset['serialNumber']}',
-                                  const Color(0xFF607D8B),
+                                  const Color(0xFFAAB8CB),
                                 ),
                               if (children.isNotEmpty)
                                 _bomMetaTag(
                                   '${children.length} زیرتجهیز',
-                                  const Color(0xFF58C4BE),
+                                  const Color(0xFF6F91FF),
                                 ),
                             ],
                           ),
@@ -2701,12 +2701,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   isCurrent
                       ? const Icon(
                           Icons.radio_button_checked_rounded,
-                          color: Color(0xFF58C4BE),
+                          color: Color(0xFF6F91FF),
                           size: 18,
                         )
                       : const Icon(
                           Icons.open_in_new_rounded,
-                          color: Color(0xFF87969C),
+                          color: Color(0xFF9DAAC0),
                           size: 16,
                         ),
                 ],
@@ -2979,8 +2979,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            color: const Color(0xFF172A34),
-            border: Border.all(color: const Color(0xFF344A55)),
+            color: const Color(0xFF202B3B),
+            border: Border.all(color: const Color(0xFF3D4B62)),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Column(
@@ -2992,12 +2992,12 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF20333D),
+                      color: const Color(0xFF29384F),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.auto_awesome_outlined,
-                      color: Color(0xFF58C4BE),
+                      color: Color(0xFF6F91FF),
                       size: 19,
                     ),
                   ),
@@ -3006,7 +3006,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     child: Text(
                       'پیشنهاد مهندسی درخت و BOM',
                       style: TextStyle(
-                        color: Color(0xFFE7EFF3),
+                        color: Color(0xFFF2F5FB),
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                       ),
@@ -3015,7 +3015,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   const Text(
 'مرجع',
                     style: TextStyle(
-                      color: Color(0xFF58C4BE),
+                      color: Color(0xFF6F91FF),
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
                     ),
@@ -3028,7 +3028,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                 style: TextStyle(
                   fontSize: 10,
                   height: 1.7,
-                  color: Color(0xFFA8BBC3),
+                  color: Color(0xFFB8C2D3),
                 ),
               ),
               const SizedBox(height: 10),
@@ -3049,16 +3049,16 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
         Container(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: const Color(0xFF1B2A34),
+            color: const Color(0xFF263449),
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: const Color(0xFF344A55)),
+            border: Border.all(color: const Color(0xFF3D4B62)),
           ),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 Icons.account_tree_outlined,
-                color: Color(0xFFB7C7CF),
+                color: Color(0xFFCAD3E0),
                 size: 17,
               ),
               SizedBox(width: 8),
@@ -3068,7 +3068,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                   style: TextStyle(
                     fontSize: 10,
                     height: 1.8,
-                    color: Color(0xFFB7C7CF),
+                    color: Color(0xFFCAD3E0),
                   ),
                 ),
               ),
@@ -3080,7 +3080,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF172A34),
+              color: const Color(0xFF202B3B),
               borderRadius: BorderRadius.circular(9),
               border: Border.all(color: const Color(0xFFE5D4AF)),
             ),
@@ -3098,7 +3098,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                     style: TextStyle(
                       fontSize: 10,
                       height: 1.7,
-                      color: Color(0xFFA8BBC3),
+                      color: Color(0xFFB8C2D3),
                     ),
                   ),
                 ),
@@ -3157,9 +3157,9 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
           const SizedBox(height: 28),
           Icon(icon, size: 52, color: const Color(0xFF91A4AB)),
           const SizedBox(height: 14),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF214653))),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35445D))),
           const SizedBox(height: 8),
-          Text(detail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.7, color: Color(0xFF71858E))),
+          Text(detail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.7, color: Color(0xFFAAB8CB))),
           if (action != null) ...[
             const SizedBox(height: 18),
             Center(child: action),
@@ -3171,7 +3171,7 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFF0F1B23),
+          backgroundColor: const Color(0xFF151D29),
           appBar: AppBar(
             title: const Text('پرونده تجهیز و گردش‌کار'),
             actions: [
@@ -3216,8 +3216,8 @@ class _AssetWorkbenchPageState extends State<AssetWorkbenchPage> {
                       children: [
                         const TabBar(
                           isScrollable: true,
-                          labelColor: Color(0xFF0D7778),
-                          unselectedLabelColor: Color(0xFF71858E),
+                          labelColor: Color(0xFF4AD6C8),
+                          unselectedLabelColor: Color(0xFFAAB8CB),
                           tabs: [
                             Tab(text: 'برنامه‌های این تجهیز'),
                             Tab(text: 'درخت تجهیز'),
@@ -3279,7 +3279,7 @@ class _EquipmentTreeConnectorPainter extends CustomPainter {
     canvas.drawLine(Offset(trunkX, middleY), Offset(joinX, middleY), line);
 
     final dot = Paint()
-      ..color = const Color(0xFF16877F)
+      ..color = const Color(0xFF4AD6C8)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(joinX, middleY), 3, dot);
   }
@@ -3301,7 +3301,7 @@ class _StepChip extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 11,
-              backgroundColor: const Color(0xFF0D7778),
+              backgroundColor: const Color(0xFF4AD6C8),
               child: Text(number, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
             ),
             const SizedBox(width: 4),
@@ -3471,7 +3471,7 @@ class _EquipmentFormDialogState extends State<_EquipmentFormDialog> {
               children: [
                 Text(
                   widget.template['code'].toString() + '  •  نسخه ' + widget.template['version'].toString(),
-                  style: const TextStyle(color: Color(0xFF71858E), fontSize: 11),
+                  style: const TextStyle(color: Color(0xFFAAB8CB), fontSize: 11),
                 ),
                 const Divider(height: 20),
                 for (final field in _fields) _field(field),

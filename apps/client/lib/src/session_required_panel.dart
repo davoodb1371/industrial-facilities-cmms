@@ -35,7 +35,7 @@ class SessionRequiredPanel extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.lock_clock_rounded,
-                  color: Color(0xFF176D70),
+                  color: Color(0xFF6F91FF),
                   size: 38,
                 ),
                 const SizedBox(height: 12),
@@ -43,7 +43,7 @@ class SessionRequiredPanel extends StatelessWidget {
                   title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Color(0xFF214653),
+                    color: Color(0xFF35445D),
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
                   ),
@@ -53,7 +53,7 @@ class SessionRequiredPanel extends StatelessWidget {
                   message,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Color(0xFF718790),
+                    color: Color(0xFFAAB8CB),
                     fontSize: 11,
                     height: 1.7,
                   ),

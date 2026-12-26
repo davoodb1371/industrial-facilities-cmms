@@ -180,9 +180,9 @@ class _AppHomePageState extends State<AppHomePage> {
             constraints: const BoxConstraints(maxWidth: 470),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF172A34),
+                color: const Color(0xFF202B3B),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0xFF344A55)),
+                border: Border.all(color: const Color(0xFF3D4B62)),
                 boxShadow: const [],
               ),
               clipBehavior: Clip.antiAlias,
@@ -192,7 +192,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(25, 28, 25, 26),
                     decoration: const BoxDecoration(
-                      color: const Color(0xFF1D303A),
+                      color: const Color(0xFF2A374A),
                     ),
                     child: Column(
                       children: [
@@ -200,17 +200,17 @@ class _AppHomePageState extends State<AppHomePage> {
                           width: 66,
                           height: 66,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF203B43),
+                            color: const Color(0xFF2D3C55),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF344A55)),
+                            border: Border.all(color: const Color(0xFF3D4B62)),
                           ),
-                          child: const Icon(Icons.factory_outlined, color: Color(0xFF58C4BE), size: 32),
+                          child: const Icon(Icons.factory_outlined, color: Color(0xFF6F91FF), size: 32),
                         ),
                         const SizedBox(height: 13),
                         const Text(
                           'ورود به DABERIA',
                           style: TextStyle(
-                            color: Color(0xFFE7EFF3),
+                            color: Color(0xFFF2F5FB),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
@@ -218,7 +218,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 5),
                         const Text(
                           'سامانه مهندسی دارایی و نگهداری',
-                          style: TextStyle(color: Color(0xFFA8BBC3), fontSize: 11),
+                          style: TextStyle(color: Color(0xFFB8C2D3), fontSize: 11),
                         ),
                       ],
                     ),
@@ -232,7 +232,7 @@ class _AppHomePageState extends State<AppHomePage> {
                           'اتصال به سامانه سازمان',
                           textAlign: TextAlign.right,
                           style: TextStyle(
-                            color: Color(0xFFE7EFF3),
+                            color: Color(0xFFF2F5FB),
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
                           ),
@@ -240,7 +240,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         const SizedBox(height: 7),
                         const Text(
                           'برای دسترسی به اطلاعات کارخانه، به سرور سازمان خود متصل شوید.',
-                          style: TextStyle(color: Color(0xFFA8BBC3), fontSize: 11, height: 1.7),
+                          style: TextStyle(color: Color(0xFFB8C2D3), fontSize: 11, height: 1.7),
                         ),
                         const SizedBox(height: 20),
                         TextField(
@@ -527,13 +527,13 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFF0F1B23),
+          backgroundColor: const Color(0xFF151D29),
           appBar: (!_sessionAvailable ||
                   !_onboardingLoaded ||
                   !_guidedSetupComplete ||
                   (_selectedDestination == 0 && _activeWorkspace == null))
               ? AppBar(
-            backgroundColor: const Color(0xFF0F1B23),
+            backgroundColor: const Color(0xFF151D29),
             surfaceTintColor: Colors.transparent,
             titleSpacing: 20,
             title: Row(
@@ -543,7 +543,7 @@ class _AppHomePageState extends State<AppHomePage> {
                   height: 39,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0B5961), Color(0xFF16877F)],
+                      colors: [Color(0xFF5C7FF5), Color(0xFF4AD6C8)],
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
                     ),
@@ -562,7 +562,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     Text(
                       'DABERIA',
                       style: TextStyle(
-                        color: Color(0xFF153946),
+                        color: Color(0xFFF2F5FB),
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.1,
@@ -571,7 +571,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     Text(
                       'مدیریت نگهداری تأسیسات',
                       style: TextStyle(
-                        color: Color(0xFF80939C),
+                        color: Color(0xFF9DAAC0),
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
                       ),
@@ -608,7 +608,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFFA8BBC3)),
+                          const Icon(Icons.cloud_off_outlined, size: 42, color: Color(0xFFB8C2D3)),
                           const SizedBox(height: 12),
                           Text(
                             _onboardingError ?? 'در حال دریافت تنظیمات راه‌اندازی سازمان...',
@@ -635,7 +635,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 return Row(
                   children: [
                     _navigationRail(),
-                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF314651)),
+                    const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF3D4B62)),
                     Expanded(child: workspace),
                   ],
                 );
@@ -699,17 +699,17 @@ class _AppHomePageState extends State<AppHomePage> {
         selectedIndex: _selectedDestination,
         onDestinationSelected: _selectDestination,
         labelType: NavigationRailLabelType.all,
-        backgroundColor: const Color(0xFF172A34),
-        indicatorColor: const Color(0xFF24524F),
-        selectedIconTheme: const IconThemeData(color: Color(0xFF126A6B)),
-        unselectedIconTheme: const IconThemeData(color: Color(0xFFA8BBC3)),
+        backgroundColor: const Color(0xFF202B3B),
+        indicatorColor: const Color(0xFF344A7D),
+        selectedIconTheme: const IconThemeData(color: Color(0xFF6F91FF)),
+        unselectedIconTheme: const IconThemeData(color: Color(0xFFB8C2D3)),
         selectedLabelTextStyle: const TextStyle(
-          color: Color(0xFF165D62),
+          color: Color(0xFF6F91FF),
           fontSize: 11,
           fontWeight: FontWeight.w900,
         ),
         unselectedLabelTextStyle: const TextStyle(
-          color: Color(0xFFA8BBC3),
+          color: Color(0xFFB8C2D3),
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ),
@@ -722,7 +722,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 height: 42,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF0B5961), Color(0xFF16877F)],
+                    colors: [Color(0xFF5C7FF5), Color(0xFF4AD6C8)],
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
                   ),
@@ -734,7 +734,7 @@ class _AppHomePageState extends State<AppHomePage> {
               const Text(
                 'DABERIA',
                 style: TextStyle(
-                  color: Color(0xFF153946),
+                  color: Color(0xFFF2F5FB),
                   fontSize: 9,
                   fontWeight: FontWeight.w900,
                   letterSpacing: .7,
@@ -783,8 +783,8 @@ class _AppHomePageState extends State<AppHomePage> {
   NavigationBar _mobileNavigationBar() => NavigationBar(
         selectedIndex: _selectedDestination,
         onDestinationSelected: _selectDestination,
-        backgroundColor: const Color(0xFF172A34),
-        indicatorColor: const Color(0xFF24524F),
+        backgroundColor: const Color(0xFF202B3B),
+        indicatorColor: const Color(0xFF344A7D),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         height: 66,
         destinations: const [
@@ -870,9 +870,9 @@ class _AppHomePageState extends State<AppHomePage> {
         vertical: isWide ? 20 : 15,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFF344A55)),
+        border: Border.all(color: const Color(0xFF3D4B62)),
       ),
       child: Row(
         children: [
@@ -886,7 +886,7 @@ class _AppHomePageState extends State<AppHomePage> {
                       width: 4,
                       height: 15,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF58C4BE),
+                        color: const Color(0xFF6F91FF),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -897,7 +897,7 @@ class _AppHomePageState extends State<AppHomePage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Color(0xFF73858D),
+                          color: Color(0xFFAAB8CB),
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           letterSpacing: .9,
@@ -910,7 +910,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 Text(
                   'مرکز کنترل نگهداری و دارایی',
                   style: TextStyle(
-                    color: const Color(0xFFE7EFF3),
+                    color: const Color(0xFFF2F5FB),
                     fontSize: isWide ? 25 : 19,
                     fontWeight: FontWeight.w900,
                     height: 1.25,
@@ -920,7 +920,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 const Text(
                   'وضعیت تجهیزات، اولویت‌های تعمیراتی و جریان اجرای کار را از یک نقطه مدیریت کنید.',
                   style: TextStyle(
-                    color: Color(0xFFA8BBC3),
+                    color: Color(0xFFB8C2D3),
                     fontSize: 11,
                     height: 1.7,
                   ),
@@ -960,7 +960,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ),
                     Text(
                       _updatedLabel,
-                      style: const TextStyle(color: Color(0xFF87969C), fontSize: 10),
+                      style: const TextStyle(color: Color(0xFF9DAAC0), fontSize: 10),
                     ),
                   ],
                 ),
@@ -972,13 +972,13 @@ class _AppHomePageState extends State<AppHomePage> {
             width: isWide ? 70 : 48,
             height: isWide ? 70 : 48,
             decoration: BoxDecoration(
-              color: const Color(0xFF20333D),
+              color: const Color(0xFF29384F),
               border: Border.all(color: const Color(0xFF334852)),
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(
               Icons.precision_manufacturing_outlined,
-              color: const Color(0xFF58C4BE),
+              color: const Color(0xFF6F91FF),
               size: isWide ? 36 : 25,
             ),
           ),
@@ -1004,7 +1004,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 value: _assets.length.toString(),
                 caption: 'دارایی‌های شناسایی‌شده سازمان',
                 icon: Icons.precision_manufacturing_rounded,
-                accent: const Color(0xFF16847F),
+                accent: const Color(0xFF4AD6C8),
               ),
               _dashboardMetricCard(
                 width: width,
@@ -1039,7 +1039,7 @@ class _AppHomePageState extends State<AppHomePage> {
         width: width,
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          color: const Color(0xFF172A34),
+          color: const Color(0xFF202B3B),
           borderRadius: BorderRadius.circular(19),
           border: Border.all(color: accent.withValues(alpha: .16)),
           boxShadow: const [
@@ -1120,7 +1120,7 @@ class _AppHomePageState extends State<AppHomePage> {
                 title: 'ثبت تجهیز جدید',
                 subtitle: 'افزودن دارایی به شناسنامه سازمان',
                 icon: Icons.add_box_rounded,
-                accent: const Color(0xFF16847F),
+                accent: const Color(0xFF4AD6C8),
                 onTap: () => _open(context, const AssetRegistryPage()),
               ),
               _quickActionTile(
@@ -1153,7 +1153,7 @@ class _AppHomePageState extends State<AppHomePage> {
     required VoidCallback onTap,
   }) =>
       Material(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
@@ -1237,7 +1237,7 @@ class _AppHomePageState extends State<AppHomePage> {
               const Text(
                 'صف دستورکارها',
                 style: TextStyle(
-                  color: Color(0xFF214653),
+                  color: Color(0xFF35445D),
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
                 ),
@@ -1248,7 +1248,7 @@ class _AppHomePageState extends State<AppHomePage> {
                     ? 'در حال حاضر دستورکار بازی برای پیگیری ندارید.'
                     : '$_openOrders دستورکار باز برای پیگیری و اجرا وجود دارد.',
                 style: const TextStyle(
-                  color: Color(0xFFA8BBC3),
+                  color: Color(0xFFB8C2D3),
                   fontSize: 11,
                   height: 1.5,
                 ),
@@ -1272,9 +1272,9 @@ class _AppHomePageState extends State<AppHomePage> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF172A34),
+        color: const Color(0xFF202B3B),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF314651)),
+        border: Border.all(color: const Color(0xFF3D4B62)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0B173E4A),
@@ -1312,12 +1312,12 @@ class _AppHomePageState extends State<AppHomePage> {
   Widget _footer() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1B2A34),
+          color: const Color(0xFF263449),
           borderRadius: BorderRadius.circular(16),
         ),
         child: const Row(
           children: [
-            Icon(Icons.shield_outlined, color: Color(0xFF58C4BE), size: 18),
+            Icon(Icons.shield_outlined, color: Color(0xFF6F91FF), size: 18),
             SizedBox(width: 9),
             Expanded(
               child: Text(

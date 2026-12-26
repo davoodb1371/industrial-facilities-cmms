@@ -1112,7 +1112,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                     if (normalizedQuery.isEmpty)
                       const Text(
                         'چند پیشنهاد مرجع؛ برای جست‌وجوی نوع‌های دیگر نام تجهیز را وارد کن.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF667C85)),
+                        style: TextStyle(fontSize: 11, color: Color(0xFFB8C2D3)),
                       ),
                     if (matches.isEmpty)
                       const Card(
@@ -1713,7 +1713,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF203B43),
+                          color: const Color(0xFF2D3C55),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFD8E5E8)),
                         ),
@@ -2157,7 +2157,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
       case 'retired':
         return const Color(0xFFB95C52);
       default:
-        return const Color(0xFF607D8B);
+        return const Color(0xFFAAB8CB);
     }
   }
 
@@ -2206,7 +2206,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           Text(
             value.toString(),
             style: const TextStyle(
-              color: Color(0xFFE7EFF3),
+              color: Color(0xFFF2F5FB),
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
@@ -2215,7 +2215,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
           Text(
             label,
             style: const TextStyle(
-              color: Color(0xFF73858D),
+              color: Color(0xFFAAB8CB),
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -2338,8 +2338,8 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 7),
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF172A34),
-                    border: Border.all(color: const Color(0xFF344A55)),
+                    color: const Color(0xFF202B3B),
+                    border: Border.all(color: const Color(0xFF3D4B62)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -2400,16 +2400,16 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                     asset['criticality'] == 'high';
                                 final accent = critical
                                     ? const Color(0xFFB95C52)
-                                    : const Color(0xFF197C83);
+                                    : const Color(0xFF4AD6C8);
                                 return Padding(
                                   padding: EdgeInsetsDirectional.only(start: depth * 18.0),
                                   child: Card(
-                                    color: const Color(0xFF172A34),
+                                    color: const Color(0xFF202B3B),
                                     elevation: 0,
                                     shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(11),
-                                      side: const BorderSide(color: Color(0xFF344A55)),
+                                      side: const BorderSide(color: Color(0xFF3D4B62)),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
@@ -2443,7 +2443,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                                     maxLines: 2,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                      color: Color(0xFF214653),
+                                                      color: Color(0xFF35445D),
                                                       fontSize: 13,
                                                       fontWeight: FontWeight.w800,
                                                     ),
@@ -2473,7 +2473,7 @@ class _AssetRegistryPageState extends State<AssetRegistryPage> {
                                                       if ((asset['model'] ?? '').toString().isNotEmpty)
                                                         _assetBadge(
                                                           'مدل ' + asset['model'].toString(),
-                                                          const Color(0xFF607D8B),
+                                                          const Color(0xFFAAB8CB),
                                                         ),
                                                     ],
                                                   ),
